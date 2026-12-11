@@ -1,0 +1,9 @@
+# Replace with GitHub handles. Every area has a primary owner (course team structure).
+/docs/product/            @PRODUCT_LEAD
+/apps/                    @FULLSTACK_LEAD
+/docs/specs/              @FULLSTACK_LEAD
+/agents/                  @AI_AGENT_ENGINEER
+/.claude/                 @AI_AGENT_ENGINEER
+/infra/                   @PLATFORM_SRE_LEAD
+/load-testing/            @PLATFORM_SRE_LEAD
+/.github/workflows/       @PLATFORM_SRE_LEAD
