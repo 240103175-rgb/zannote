@@ -19,7 +19,6 @@ resource "yandex_mdb_postgresql_cluster" "main" {
       disk_size          = 64
     }
     pooler_config {
-      pool_discard = true
       pooling_mode = "TRANSACTION"
     }
     backup_window_start {
@@ -28,7 +27,9 @@ resource "yandex_mdb_postgresql_cluster" "main" {
     }
     backup_retain_period_days = 14
     performance_diagnostics {
-      enabled = true
+      enabled                      = true
+      sessions_sampling_interval   = 60
+      statements_sampling_interval = 600
     }
     postgresql_config = { max_connections = 400, shared_preload_libraries = "SHARED_PRELOAD_LIBRARIES_PG_STAT_STATEMENTS", log_min_duration_statement = 500 }
   }
