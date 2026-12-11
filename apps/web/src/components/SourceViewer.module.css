@@ -1,0 +1,5 @@
+.viewer { border-left: 1px solid var(--rule); background: var(--sheet); padding: 24px 28px; overflow-y: auto; }
+.head { display: flex; justify-content: space-between; gap: 12px; align-items: start; margin-bottom: 12px; }
+.doc { margin: 0; font-size: var(--t-sm); color: var(--graphite); }
+.path { font-size: var(--t-md); margin: 2px 0 0; }
+@media (max-width: 1080px) { .viewer { border-left: 0; border-top: 1px solid var(--rule); } }

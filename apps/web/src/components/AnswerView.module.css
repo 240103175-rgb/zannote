@@ -1,0 +1,6 @@
+.answer { display: grid; gap: 8px; max-width: 72ch; }
+.question { margin: 0; font-weight: 600; padding-left: 12px; border-left: 3px solid var(--ink); }
+.body { margin: 0; line-height: 1.75; }
+.refusal { margin: 0; color: var(--graphite); }
+.actions { font-size: var(--t-sm); }
+.link { background: none; border: 0; padding: 0; color: var(--seal); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font: inherit; }

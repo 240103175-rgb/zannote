@@ -1,0 +1,86 @@
+"use client";
+
+import { use, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { SiteHeader } from "@/components/SiteHeader";
+import { SourcesPanel } from "@/components/SourcesPanel";
+import { AnswerView } from "@/components/AnswerView";
+import { SourceViewer, type Selected } from "@/components/SourceViewer";
+import { AskBox } from "@/components/AskBox";
+import { api, type Answer, type Notebook, type Source } from "@/lib/api/client";
+import styles from "./workspace.module.css";
+
+export default function Workspace({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const [nb, setNb] = useState<Notebook | null>(null);
+  const [sources, setSources] = useState<Source[]>([]);
+  const [answers, setAnswers] = useState<Answer[]>([]);
+  const [selected, setSelected] = useState<Selected | null>(null);
+
+  const loadSources = useCallback(async () => {
+    const { data } = await api.GET("/v1/notebooks/{notebook_id}/sources", { params: { path: { notebook_id: id } } });
+    setSources(data?.items ?? []);
+    return data?.items ?? [];
+  }, [id]);
+
+  useEffect(() => {
+    api.GET("/v1/notebooks/{notebook_id}", { params: { path: { notebook_id: id } } }).then(({ data, response }) => {
+      if (response.status === 401) window.location.href = "/login";
+      setNb(data ?? null);
+    });
+    api.GET("/v1/notebooks/{notebook_id}/answers", { params: { path: { notebook_id: id }, query: { limit: 20 } } })
+      .then(({ data }) => setAnswers((data?.items ?? []).reverse()));
+    void loadSources();
+  }, [id, loadSources]);
+
+  // Poll while any source is still being processed.
+  useEffect(() => {
+    if (!sources.some((s) => s.status === "queued" || s.status === "processing")) return;
+    const t = setTimeout(() => void loadSources(), 1500);
+    return () => clearTimeout(t);
+  }, [sources, loadSources]);
+
+  const onAnswer = useCallback((data: Answer) => {
+    setAnswers((a) => [...a, data]);
+    const first = data.sentences[0];
+    const c = first?.citations[0];
+    if (first && c) setSelected({ citation: c, claim: first.text });
+  }, []);
+
+  const readyCount = sources.filter((s) => s.status === "ready").length;
+  const canEdit = canEditRole(nb);
+
+  return (
+    <>
+      <SiteHeader right={<Link href="/app">Все блокноты</Link>} />
+      <main className={styles.grid}>
+        <aside className={styles.sources} aria-label="Источники">
+          <h1 className={styles.title}>{nb?.title}</h1>
+          <SourcesPanel notebookId={id} sources={sources} canEdit={canEdit} onChange={loadSources} />
+        </aside>
+
+        <section className={styles.chat} aria-label="Вопросы и ответы">
+          <div className={styles.thread} aria-live="polite">
+            {answers.length === 0 && (
+              <p className="muted">
+                {readyCount === 0
+                  ? "Добавьте хотя бы один источник слева, затем задайте вопрос."
+                  : "Задайте вопрос по источникам этого блокнота."}
+              </p>
+            )}
+            {answers.map((a) => (
+              <AnswerView key={a.id} answer={a} selected={selected} onSelect={setSelected} />
+            ))}
+          </div>
+          <AskBox notebookId={id} disabled={readyCount === 0} onAnswer={onAnswer} className={styles.ask} />
+        </section>
+
+        <SourceViewer notebookId={id} selected={selected} onClose={() => setSelected(null)} />
+      </main>
+    </>
+  );
+}
+
+function canEditRole(nb: Notebook | null): boolean {
+  return nb?.role === "owner" || nb?.role === "editor";
+}
