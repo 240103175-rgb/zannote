@@ -1,0 +1,89 @@
+{
+  "_model": "Little's Law. Users U are active in the peak hour; avg session S=6 min => concurrent sessions C = U*S/60 = 0.1U. Each session loops action -> think time Z (8 s avg) -> action; with response time R~0.3 s a session issues 1/(Z+R) ~= 0.12 req/s, so target RPS = C*0.12. Protocol VUs = C (closed model: one VU = one session). Browser VUs are a small fixed sample of real Chromium sessions that measure Core Web Vitals under that load.",
+  "session_minutes": 6,
+  "think_time_s": 8,
+  "tiers": {
+    "smoke": {
+      "users": 100,
+      "protocol_vus": 2,
+      "browser_vus": 1,
+      "ramp": "30s",
+      "hold": "30s",
+      "k6_pods": 1
+    },
+    "1k": {
+      "users": 1000,
+      "protocol_vus": 100,
+      "browser_vus": 2,
+      "ramp": "2m",
+      "hold": "5m",
+      "k6_pods": 1
+    },
+    "5k": {
+      "users": 5000,
+      "protocol_vus": 500,
+      "browser_vus": 3,
+      "ramp": "3m",
+      "hold": "5m",
+      "k6_pods": 1
+    },
+    "10k": {
+      "users": 10000,
+      "protocol_vus": 1000,
+      "browser_vus": 5,
+      "ramp": "3m",
+      "hold": "8m",
+      "k6_pods": 2
+    },
+    "25k": {
+      "users": 25000,
+      "protocol_vus": 2500,
+      "browser_vus": 8,
+      "ramp": "5m",
+      "hold": "8m",
+      "k6_pods": 3
+    },
+    "50k": {
+      "users": 50000,
+      "protocol_vus": 5000,
+      "browser_vus": 10,
+      "ramp": "5m",
+      "hold": "10m",
+      "k6_pods": 4
+    },
+    "75k": {
+      "users": 75000,
+      "protocol_vus": 7500,
+      "browser_vus": 12,
+      "ramp": "7m",
+      "hold": "10m",
+      "k6_pods": 6
+    },
+    "100k": {
+      "users": 100000,
+      "protocol_vus": 10000,
+      "browser_vus": 15,
+      "ramp": "10m",
+      "hold": "10m",
+      "k6_pods": 8
+    }
+  },
+  "personas": {
+    "reader": {
+      "weight": 0.6,
+      "does": "list notebooks, open one, read sources, open cited chunks, open public answer pages"
+    },
+    "creator": {
+      "weight": 0.25,
+      "does": "create notebook, paste a source, wait for ingestion, ask 1-2 questions"
+    },
+    "power": {
+      "weight": 0.1,
+      "does": "rapid questions in an existing notebook, follows citations (search-heavy)"
+    },
+    "async": {
+      "weight": 0.05,
+      "does": "PDF-sized text uploads that load the ingestion worker + queue"
+    }
+  }
+}
