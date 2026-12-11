@@ -1,0 +1,7 @@
+title = "zannote"
+[extend]
+useDefault = true
+[allowlist]
+description = "documented dev-only placeholders"
+regexes = ['''dev-only-change-me''', '''whsec_dev''', '''tg-dev-secret''']
+paths = ['''\.env\.example$''', '''tests/''']
