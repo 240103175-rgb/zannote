@@ -6,10 +6,10 @@ resource "random_password" "db" {
 # Managed PostgreSQL 16 with pgvector and the built-in Odyssey connection pooler
 # (transaction mode) — the RDS Proxy / PgBouncer equivalent required for 10K-100K load.
 resource "yandex_mdb_postgresql_cluster" "main" {
-  name               = "zannote-pg"
-  environment        = "PRODUCTION"
-  network_id         = yandex_vpc_network.main.id
-  security_group_ids = [yandex_vpc_security_group.data.id]
+  name                = "zannote-pg"
+  environment         = "PRODUCTION"
+  network_id          = yandex_vpc_network.main.id
+  security_group_ids  = [yandex_vpc_security_group.data.id]
   deletion_protection = true
   config {
     version = 16
@@ -30,11 +30,7 @@ resource "yandex_mdb_postgresql_cluster" "main" {
     performance_diagnostics {
       enabled = true
     }
-    postgresql_config = {
-      max_connections                   = 400
-      shared_preload_libraries          = "SHARED_PRELOAD_LIBRARIES_PG_STAT_STATEMENTS"
-      log_min_duration_statement        = 500
-    }
+    postgresql_config = { max_connections = 400, shared_preload_libraries = "SHARED_PRELOAD_LIBRARIES_PG_STAT_STATEMENTS", log_min_duration_statement = 500 }
   }
   host {
     zone      = var.zone
@@ -57,15 +53,21 @@ resource "yandex_mdb_postgresql_database" "app" {
   cluster_id = yandex_mdb_postgresql_cluster.main.id
   name       = "zannote"
   owner      = yandex_mdb_postgresql_user.app.name
-  extension { name = "vector" }
-  extension { name = "pg_stat_statements" }
+  extension {
+    name = "vector"
+  }
+  extension {
+    name = "pg_stat_statements"
+  }
 }
 
 resource "yandex_mdb_postgresql_database" "app_dev" {
   cluster_id = yandex_mdb_postgresql_cluster.main.id
   name       = "zannote_dev"
   owner      = yandex_mdb_postgresql_user.app.name
-  extension { name = "vector" }
+  extension {
+    name = "vector"
+  }
 }
 
 resource "random_password" "valkey" {
@@ -100,7 +102,9 @@ resource "yandex_storage_bucket" "backups" {
   lifecycle_rule {
     id      = "expire-old"
     enabled = true
-    expiration { days = 30 }
+    expiration {
+      days = 30
+    }
   }
   server_side_encryption_configuration {
     rule {

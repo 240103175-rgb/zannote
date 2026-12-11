@@ -87,12 +87,12 @@ resource "yandex_resourcemanager_folder_iam_member" "ci_roles" {
 }
 
 resource "yandex_iam_workload_identity_oidc_federation" "github" {
-  name        = "github-actions"
-  folder_id   = var.folder_id
-  issuer      = "https://token.actions.githubusercontent.com"
-  audiences   = ["https://github.com/${split("/", var.github_repo)[0]}"]
-  jwks_url    = "https://token.actions.githubusercontent.com/.well-known/jwks"
-  disabled    = false
+  name      = "github-actions"
+  folder_id = var.folder_id
+  issuer    = "https://token.actions.githubusercontent.com"
+  audiences = ["https://github.com/${split("/", var.github_repo)[0]}"]
+  jwks_url  = "https://token.actions.githubusercontent.com/.well-known/jwks"
+  disabled  = false
 }
 
 resource "yandex_iam_workload_identity_federated_credential" "github_main" {
