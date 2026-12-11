@@ -130,7 +130,7 @@ jobs:
           - { name: oncall, context: agents }
     steps:
       - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
       - uses: docker/build-push-action@v6
         with: { context: "${{ matrix.context }}", load: true, tags: "zannote/${{ matrix.name }}:${{ github.sha }}", cache-from: type=gha, cache-to: "type=gha,mode=max" }
       - name: Trivy image scan — block CRITICAL
