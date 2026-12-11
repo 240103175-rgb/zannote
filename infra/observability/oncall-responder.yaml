@@ -1,0 +1,36 @@
+# AI On-Call Responder: read-only. Its tokens: Grafana-stack URLs are in-cluster (no write APIs
+# used, enforced by ReadOnlyClient), GitHub token is fine-grained `contents:read, actions:read`.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: oncall-responder, namespace: observability, labels: { app: oncall-responder } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: oncall-responder } }
+  template:
+    metadata: { labels: { app: oncall-responder } }
+    spec:
+      automountServiceAccountToken: false   # no Kubernetes API access at all
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: responder
+          image: cr.yandexcloud.kz/REGISTRY_ID/oncall:latest
+          command: ["uvicorn", "oncall.responder:app", "--host", "0.0.0.0", "--port", "8080"]
+          ports: [{ name: http, containerPort: 8080 }]
+          env:
+            - { name: PROM_URL, value: http://kube-prometheus-stack-prometheus.observability:9090 }
+            - { name: LOKI_URL, value: http://loki-gateway.observability }
+            - { name: TEMPO_URL, value: http://tempo.observability:3100 }
+            - { name: GRAFANA_URL, value: https://obs.zannote.kz }
+            - { name: GH_REPO, value: ORG/zannote }
+          envFrom: [{ secretRef: { name: oncall-responder } }]   # GEMINI_API_KEY, GH_READ_TOKEN, ONCALL_*
+          readinessProbe: { httpGet: { path: /healthz, port: http } }
+          livenessProbe: { httpGet: { path: /healthz, port: http } }
+          resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { cpu: 500m, memory: 256Mi } }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: oncall-responder, namespace: observability }
+spec:
+  selector: { app: oncall-responder }
+  ports: [{ port: 80, targetPort: http }]
