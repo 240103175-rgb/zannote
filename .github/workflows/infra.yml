@@ -15,11 +15,11 @@ jobs:
       TF_VAR_folder_id: ${{ vars.YC_FOLDER_ID }}
       TF_VAR_github_repo: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - id: yc
         uses: ./.github/actions/yc-oidc
         with: { service-account-id: "${{ vars.YC_TF_SA_ID }}" }
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
       - run: terraform init
         env: { AWS_ACCESS_KEY_ID: "${{ secrets.TFSTATE_ACCESS_KEY }}", AWS_SECRET_ACCESS_KEY: "${{ secrets.TFSTATE_SECRET_KEY }}" }
       - id: plan
@@ -27,7 +27,7 @@ jobs:
         env: { YC_TOKEN: "${{ steps.yc.outputs.iam-token }}", AWS_ACCESS_KEY_ID: "${{ secrets.TFSTATE_ACCESS_KEY }}", AWS_SECRET_ACCESS_KEY: "${{ secrets.TFSTATE_SECRET_KEY }}" }
       - name: Comment plan on PR
         if: github.event_name == 'pull_request'
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         with:
           script: |
             const plan = require('fs').readFileSync('infra/terraform/plan.txt', 'utf8').slice(-60000);

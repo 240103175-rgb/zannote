@@ -10,13 +10,16 @@ runs:
   steps:
     - id: x
       shell: bash
+      env:
+        AUTH_URL: ${{ inputs.auth-url }}
+        SA_ID: ${{ inputs.service-account-id }}
       run: |
         GH_JWT=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
           "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://github.com/${GITHUB_REPOSITORY_OWNER}" | jq -r .value)
-        TOKEN=$(curl -sSf -X POST "${{ inputs.auth-url }}" \
+        TOKEN=$(curl -sSf -X POST "$AUTH_URL" \
           --data-urlencode "grant_type=urn:ietf:params:oauth:grant-type:token-exchange" \
           --data-urlencode "requested_token_type=urn:ietf:params:oauth:token-type:access_token" \
-          --data-urlencode "audience=${{ inputs.service-account-id }}" \
+          --data-urlencode "audience=${SA_ID}" \
           --data-urlencode "subject_token=${GH_JWT}" \
           --data-urlencode "subject_token_type=urn:ietf:params:oauth:token-type:id_token" | jq -r .access_token)
         echo "::add-mask::$TOKEN"
