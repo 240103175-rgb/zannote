@@ -1,0 +1,40 @@
+# Third-party GitHub skills, pinned by commit. `scripts/install-skills.sh` installs them into
+# .claude/skills/vendor/ (git-ignored) so Claude Code / Codex / OpenCode discover them per repo.
+# Our own skills live in .claude/skills/zannote-* and are committed.
+sources:
+  gstack:
+    repo: https://github.com/garrytan/gstack
+    ref: 87de8cc
+    install: setup          # gstack ships its own ./setup (browser binary, slash commands)
+    skills: [office-hours, plan-ceo-review, plan-design-review, plan-eng-review, qa, review]
+  anthropic:
+    repo: https://github.com/anthropics/skills
+    ref: c82f95b
+    skills: [skills/webapp-testing, skills/frontend-design]
+  superpowers:
+    repo: https://github.com/obra/superpowers
+    ref: 22f0b46
+    skills: [skills/test-driven-development, skills/systematic-debugging]
+  trailofbits:
+    repo: https://github.com/trailofbits/skills
+    ref: c8b8821
+    skills:
+      - plugins/static-analysis/skills/semgrep
+      - plugins/differential-review/skills/differential-review
+      - plugins/supply-chain-risk-auditor/skills/supply-chain-risk-auditor
+  hashicorp:
+    repo: https://github.com/hashicorp/agent-skills
+    ref: 5e30fa5
+    skills: [plugins/terraform/skills/terraform-style-guide, plugins/terraform/skills/terraform-test]
+  terraform-skill:
+    repo: https://github.com/antonbabenko/terraform-skill
+    ref: f5a1959
+    skills: [skills/terraform-skill]
+  dash0:
+    repo: https://github.com/dash0hq/agent-skills
+    ref: 845df26
+    skills: [skills/otel-instrumentation, skills/otel-collector]
+  k6:
+    repo: https://github.com/grafana/xk6-subcommand-agent
+    ref: a331442
+    skills: [agents/skills/k6-browser-test, agents/skills/k6-playwright-converter, agents/skills/k6-load-test]
