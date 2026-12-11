@@ -1,0 +1,24 @@
+# Forward-only migrations run BEFORE new pods roll out; a failed migration fails the release.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-migrate-{{ .Values.image.tag | trunc 12 }}
+  labels: {{- include "zn.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+    argocd.argoproj.io/hook: PreSync
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 600
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext: {{- toYaml .Values.podSecurity | nindent 8 }}
+      containers:
+        - name: migrate
+          image: {{ include "zn.image" (dict "root" . "name" "api") }}
+          command: ["alembic", "upgrade", "head"]
+          {{- include "zn.envFrom" . | nindent 10 }}
+          securityContext: {{- toYaml .Values.containerSecurity | nindent 12 }}

@@ -1,0 +1,45 @@
+# helm repo add ingress-nginx https://kubernetes.github.io/ingress-nginx  (chart 4.11.x)
+controller:
+  replicaCount: 2
+  nodeSelector: { pool: system }
+  service:
+    type: LoadBalancer
+    loadBalancerIP: INGRESS_IP          # terraform output ingress_ip (DDoS-protected, KZ-announced)
+    externalTrafficPolicy: Local        # keep real client IPs for per-IP rate limiting
+  config:
+    ssl-protocols: "TLSv1.2 TLSv1.3"
+    ssl-ciphers: "ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305"
+    ssl-prefer-server-ciphers: "true"
+    hsts: "true"
+    hsts-max-age: "63072000"
+    hsts-include-subdomains: "true"
+    hsts-preload: "true"
+    use-gzip: "true"
+    gzip-types: "application/json text/css application/javascript text/plain image/svg+xml"
+    enable-brotli: "true"
+    brotli-types: "application/json text/css application/javascript text/plain image/svg+xml"
+    server-tokens: "false"
+    proxy-body-size: "1m"
+    limit-req-status-code: "429"
+    allow-snippet-annotations: "true"
+    annotations-risk-level: Critical    # required for configuration-snippet security headers
+    enable-modsecurity: "true"
+    enable-owasp-modsecurity-crs: "true"
+    modsecurity-snippet: |
+      SecRuleEngine On
+      SecRequestBodyLimit 22020096
+      SecAuditLogParts ABZ
+    # OpenTelemetry: the proxy starts the trace; trace_id propagates to the API (traceparent)
+    enable-opentelemetry: "true"
+    otlp-collector-host: otel-collector.observability.svc
+    otlp-collector-port: "4317"
+    opentelemetry-trust-incoming-span: "false"
+    otel-service-name: ingress-nginx
+    log-format-escape-json: "true"
+    log-format-upstream: '{"time":"$time_iso8601","remote_addr":"$remote_addr","request_id":"$req_id","trace_id":"$opentelemetry_trace_id","host":"$host","method":"$request_method","path":"$uri","status":$status,"bytes":$bytes_sent,"duration":$request_time,"upstream":"$upstream_addr","upstream_duration":"$upstream_response_time"}'
+  metrics:
+    enabled: true
+    serviceMonitor: { enabled: true, additionalLabels: { release: kube-prometheus-stack } }
+  podDisruptionBudget: { enabled: true, minAvailable: 1 }
+  resources:
+    requests: { cpu: 200m, memory: 256Mi }

@@ -1,0 +1,77 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-worker
+  labels: {{- include "zn.labels" . | nindent 4 }}
+    app: worker
+spec:
+  replicas: {{ .Values.worker.replicas }}
+  selector: { matchLabels: { app: worker, release: {{ .Release.Name }} } }
+  template:
+    metadata:
+      labels: { app: worker, release: {{ .Release.Name }} }
+    spec:
+      securityContext: {{- toYaml .Values.podSecurity | nindent 8 }}
+      nodeSelector: { pool: apps }
+      terminationGracePeriodSeconds: 120   # let in-flight ingestion jobs finish
+      containers:
+        - name: worker
+          image: {{ include "zn.image" (dict "root" . "name" "api") }}
+          command: ["arq", "app.workers.worker.WorkerSettings"]
+          {{- include "zn.envFrom" . | nindent 10 }}
+          startupProbe:
+            exec: { command: ["arq", "--check", "app.workers.worker.WorkerSettings"] }
+            periodSeconds: 10
+            failureThreshold: 12
+          livenessProbe:
+            exec: { command: ["arq", "--check", "app.workers.worker.WorkerSettings"] }
+            periodSeconds: 60
+            timeoutSeconds: 10
+          readinessProbe:
+            exec: { command: ["python", "-c", "import redis,os; redis.Redis.from_url(os.environ['ZN_REDIS_URL']).ping()"] }
+            periodSeconds: 15
+          resources: {{- toYaml .Values.worker.resources | nindent 12 }}
+          securityContext: {{- toYaml .Values.containerSecurity | nindent 12 }}
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-web
+  labels: {{- include "zn.labels" . | nindent 4 }}
+    app: web
+spec:
+  replicas: {{ .Values.web.replicas }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector: { matchLabels: { app: web, release: {{ .Release.Name }} } }
+  template:
+    metadata:
+      labels: { app: web, release: {{ .Release.Name }} }
+    spec:
+      securityContext: {{- toYaml .Values.podSecurity | nindent 8 }}
+      nodeSelector: { pool: apps }
+      containers:
+        - name: web
+          image: {{ include "zn.image" (dict "root" . "name" (printf "web-%s" .Values.env)) }}
+          ports: [{ name: http, containerPort: 3000 }]
+          env:
+            - { name: API_INTERNAL_URL, value: "http://{{ .Release.Name }}-api" }
+          startupProbe: { httpGet: { path: /, port: http }, periodSeconds: 3, failureThreshold: 20 }
+          livenessProbe: { httpGet: { path: /robots.txt, port: http }, periodSeconds: 15 }
+          readinessProbe: { httpGet: { path: /robots.txt, port: http }, periodSeconds: 5 }
+          resources: {{- toYaml .Values.web.resources | nindent 12 }}
+          securityContext: {{- toYaml .Values.containerSecurity | nindent 12 }}
+          volumeMounts: [{ name: cache, mountPath: /app/.next/cache }]
+      volumes: [{ name: cache, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-web
+  labels: {{- include "zn.labels" . | nindent 4 }}
+spec:
+  selector: { app: web, release: {{ .Release.Name }} }
+  ports: [{ name: http, port: 80, targetPort: http }]

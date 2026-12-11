@@ -1,0 +1,90 @@
+{{- $canary := .Values.api.canary.enabled }}
+apiVersion: {{ if $canary }}argoproj.io/v1alpha1{{ else }}apps/v1{{ end }}
+kind: {{ if $canary }}Rollout{{ else }}Deployment{{ end }}
+metadata:
+  name: {{ .Release.Name }}-api
+  labels: {{- include "zn.labels" . | nindent 4 }}
+    app: api
+spec:
+  replicas: {{ .Values.api.replicas }}
+  revisionHistoryLimit: 5
+  selector: { matchLabels: { app: api, release: {{ .Release.Name }} } }
+  {{- if $canary }}
+  strategy:
+    canary:
+      maxUnavailable: 0
+      analysis:
+        templates: [{ templateName: {{ .Release.Name }}-api-health }]
+        startingStep: 1
+      steps:
+        {{- range .Values.api.canary.steps }}
+        - setWeight: {{ . }}
+        - pause: { duration: 2m }
+        {{- end }}
+  {{- else }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  {{- end }}
+  template:
+    metadata:
+      labels: { app: api, release: {{ .Release.Name }} }
+      annotations:
+        checksum/config: {{ toYaml .Values.config | sha256sum }}
+    spec:
+      securityContext: {{- toYaml .Values.podSecurity | nindent 8 }}
+      nodeSelector: { pool: apps }
+      topologySpreadConstraints:
+        - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway,
+            labelSelector: { matchLabels: { app: api } } }
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: api
+          image: {{ include "zn.image" (dict "root" . "name" "api") }}
+          ports: [{ name: http, containerPort: 8000 }]
+          {{- include "zn.envFrom" . | nindent 10 }}
+          {{- include "zn.apiProbes" . | nindent 10 }}
+          resources: {{- toYaml .Values.api.resources | nindent 12 }}
+          securityContext: {{- toYaml .Values.containerSecurity | nindent 12 }}
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+          lifecycle:
+            preStop: { exec: { command: ["sleep", "5"] } }  # let the LB drain before SIGTERM
+      volumes: [{ name: tmp, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-api
+  labels: {{- include "zn.labels" . | nindent 4 }}
+    app: api
+spec:
+  selector: { app: api, release: {{ .Release.Name }} }
+  ports: [{ name: http, port: 80, targetPort: http }]
+{{- if $canary }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: {{ .Release.Name }}-api-health
+spec:
+  metrics:
+    - name: error-rate
+      interval: 1m
+      failureLimit: 1
+      successCondition: result[0] <= {{ .Values.api.canary.maxErrorRate }}
+      provider:
+        prometheus:
+          address: http://kube-prometheus-stack-prometheus.observability:9090
+          query: |
+            sum(rate(zn_http_request_duration_seconds_count{namespace="{{ .Release.Namespace }}",status=~"5.."}[2m]))
+            / clamp_min(sum(rate(zn_http_request_duration_seconds_count{namespace="{{ .Release.Namespace }}"}[2m])), 1e-9)
+    - name: p95-latency
+      interval: 1m
+      failureLimit: 1
+      successCondition: result[0] <= {{ .Values.api.canary.maxP95Seconds }}
+      provider:
+        prometheus:
+          address: http://kube-prometheus-stack-prometheus.observability:9090
+          query: |
+            histogram_quantile(0.95, sum by (le) (rate(zn_http_request_duration_seconds_bucket{namespace="{{ .Release.Namespace }}",route!~"/v1/notebooks/{notebook_id}/questions"}[2m])))
+{{- end }}

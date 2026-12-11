@@ -1,0 +1,32 @@
+{{- if .Values.networkPolicy.enabled }}
+# Default-deny ingress; only ingress-nginx reaches api/web, only Prometheus scrapes metrics.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-allow-ingress
+spec:
+  podSelector: { matchExpressions: [{ key: app, operator: In, values: [api, web] }] }
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-nginx } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: observability } }
+        - podSelector: { matchLabels: { app: web } }   # SSR public pages call the api
+{{- end }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ .Release.Name }}-api
+  labels: {{- include "zn.labels" . | nindent 4 }}
+    release: kube-prometheus-stack
+spec:
+  selector: { matchLabels: { app: api } }
+  endpoints: [{ port: http, path: /metrics, interval: 15s }]
