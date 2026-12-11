@@ -10,7 +10,7 @@ COPY migrations ./migrations
 COPY alembic.ini ./
 
 # ---- runtime: slim, non-root, no build tools ----
-FROM python:3.12-slim-bookworm AS runtime
+FROM python:3.13-slim-bookworm AS runtime
 RUN groupadd --system --gid 10001 app && useradd --system --uid 10001 --gid app --no-create-home app
 WORKDIR /app
 COPY --from=build --chown=app:app /app /app
