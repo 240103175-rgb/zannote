@@ -1,0 +1,99 @@
+# Issue plan. `python scripts/ship.py bootstrap` creates these issues IN THIS ORDER on a fresh
+# repo, so the numbers below match. `python scripts/ship.py ship <n> [<n>...]` (run by the
+# owner of the issue, from their own machine/account) commits the issue's paths on a branch,
+# pushes it and opens a PR with "Closes #n". Owners: product | ai | fullstack | sre.
+issues:
+  - n: 1
+    title: "Product validation plan: Mom Test script, competitive teardown, kill criteria, AI-era proofs"
+    labels: [product]
+    owner: product
+    paths: [docs/product, CHANGELOG.md]
+  - n: 2
+    title: "Spec-driven harness: PRD, architecture, data model, acceptance criteria, ADRs, AGENTS.md"
+    labels: [spec, docs]
+    owner: fullstack
+    paths: [AGENTS.md, CLAUDE.md, docs/specs, docs/adr, Makefile, .env.example, .pre-commit-config.yaml, .gitleaks.toml]
+  - n: 3
+    title: "Backend: notebooks, roles, ingestion, structure-aware chunking, hybrid RAG with verified citations"
+    labels: [feature, integration-test]
+    owner: fullstack
+    paths: [apps/api]
+    exclude: [apps/api/evals, apps/api/app/integrations, apps/api/app/core/resilience.py, apps/api/tests/unit/test_fetcher_resilience.py, apps/api/Dockerfile, apps/api/.dockerignore]
+  - n: 4
+    title: "External APIs with resilience: Gemini, Google OAuth, Polar (signed webhooks), Telegram, adilet fetch"
+    labels: [feature, integration-test, security]
+    owner: fullstack
+    paths: [apps/api/app/integrations, apps/api/app/core/resilience.py, apps/api/tests/unit/test_fetcher_resilience.py]
+  - n: 5
+    title: "Frontend: landing with pricing fake door, workspace, citation viewer, generated OpenAPI client"
+    labels: [feature]
+    owner: fullstack
+    paths: [apps/web]
+    exclude: [apps/web/e2e, apps/web/playwright.config.ts, apps/web/Dockerfile, apps/web/.dockerignore]
+  - n: 6
+    title: "Playwright E2E for the core workflow (cited answer, refusal, landing)"
+    labels: [e2e-test]
+    owner: fullstack
+    paths: [apps/web/e2e, apps/web/playwright.config.ts]
+  - n: 7
+    title: "Graph-engineered orchestrator: state graph, budgets, worktrees, GitHub issues, FinOps"
+    labels: [ai-agent]
+    owner: ai
+    paths: [agents/orchestrator, agents/tests/test_orchestrator.py, agents/tests/__init__.py, agents/pyproject.toml, agents/uv.lock, docs/agents/ORCHESTRATOR.md]
+  - n: 8
+    title: "Phone-to-dev pipeline: Telegram text/voice → orchestrator → dev deploy"
+    labels: [ai-agent, phone-triggered]
+    owner: ai
+    paths: [agents/telegram_devbot]
+  - n: 9
+    title: "Skills: pinned GitHub skills inventory + 3 custom skills (invariants, contract drift, red-team)"
+    labels: [skills, security]
+    owner: ai
+    paths: [.claude, scripts/install-skills.sh, docs/agents/SKILLS_INVENTORY.md, docs/agents/REDTEAM_LOG.md]
+  - n: 10
+    title: "Deterministic RAG evals in CI (grounding, citation accuracy, refusals, hallucinated articles)"
+    labels: [ai-agent, integration-test]
+    owner: ai
+    paths: [apps/api/evals, docs/agents/EVALS.md]
+  - n: 11
+    title: "IaC: Yandex Cloud kz1 (VPC, Managed K8s, registry, Postgres+pooler, Valkey, Lockbox, DNS, OIDC)"
+    labels: [infra]
+    owner: sre
+    paths: [infra/terraform]
+  - n: 12
+    title: "Containers and Kubernetes: hardened Dockerfiles, Helm (HPA, PDB, probes, canary), ingress, TLS, GitOps"
+    labels: [infra, security]
+    owner: sre
+    paths: [apps/api/Dockerfile, apps/api/.dockerignore, apps/web/Dockerfile, apps/web/.dockerignore, docker-compose.yml, infra/helm, infra/platform, infra/argocd, infra/bootstrap.sh]
+  - n: 13
+    title: "Observability: OTel collector, LGTM, RED/USE dashboards, SLO burn-rate alerts to phone"
+    labels: [infra, observability]
+    owner: sre
+    paths: [infra/observability, docs/infra/SLO.md, docs/infra/RUNBOOKS.md]
+    exclude: [infra/observability/oncall-responder.yaml]
+  - n: 14
+    title: "AI On-Call Responder: read-only evidence packet + diagnosis attached to phone alerts"
+    labels: [ai-agent, observability]
+    owner: ai
+    paths: [agents/oncall, agents/tests/test_oncall.py, agents/Dockerfile, infra/observability/oncall-responder.yaml]
+  - n: 15
+    title: "CI/CD: quality gates, contract drift, gitleaks/semgrep/trivy, issue policy, OIDC deploys"
+    labels: [infra, security]
+    owner: sre
+    paths: [.github, scripts/issues.yaml, scripts/ship.py]
+  - n: 16
+    title: "Load testing: hybrid k6 protocol + browser simulation, 7 tiers 1K→100K, report generator"
+    labels: [load-test]
+    owner: sre
+    paths: [load-testing, docs/load-testing]
+  - n: 17
+    title: "Ops docs: backup/restore drill, game day, postmortem, FinOps"
+    labels: [infra, docs]
+    owner: sre
+    paths: [docs/infra]
+    exclude: [docs/infra/SLO.md, docs/infra/RUNBOOKS.md]
+  - n: 18
+    title: "README, team plan, defense presentation and infographics"
+    labels: [docs]
+    owner: product
+    paths: [README.md, docs/TEAM_PLAN.md, docs/START_HERE.ru.md, docs/QA_PREP.ru.md, presentation]

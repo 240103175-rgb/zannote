@@ -1,0 +1,23 @@
+name: Yandex Cloud keyless auth (GitHub OIDC -> workload identity federation)
+description: Exchanges the job's GitHub OIDC token for a short-lived Yandex Cloud IAM token. No static keys.
+inputs:
+  service-account-id: { required: true }
+  auth-url: { required: false, default: "https://auth.yandexcloud.kz/oauth/token" }
+outputs:
+  iam-token: { value: "${{ steps.x.outputs.token }}" }
+runs:
+  using: composite
+  steps:
+    - id: x
+      shell: bash
+      run: |
+        GH_JWT=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+          "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://github.com/${GITHUB_REPOSITORY_OWNER}" | jq -r .value)
+        TOKEN=$(curl -sSf -X POST "${{ inputs.auth-url }}" \
+          --data-urlencode "grant_type=urn:ietf:params:oauth:grant-type:token-exchange" \
+          --data-urlencode "requested_token_type=urn:ietf:params:oauth:token-type:access_token" \
+          --data-urlencode "audience=${{ inputs.service-account-id }}" \
+          --data-urlencode "subject_token=${GH_JWT}" \
+          --data-urlencode "subject_token_type=urn:ietf:params:oauth:token-type:id_token" | jq -r .access_token)
+        echo "::add-mask::$TOKEN"
+        echo "token=$TOKEN" >> "$GITHUB_OUTPUT"

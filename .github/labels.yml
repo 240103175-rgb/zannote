@@ -1,0 +1,17 @@
+# Synced by scripts/bootstrap-github.sh (gh label create --force).
+- { name: product, color: "1f6f63", description: "Validation, CusDev, pricing, growth" }
+- { name: spec, color: "5319e7", description: "PRD, architecture, OpenAPI, ADRs" }
+- { name: feature, color: "0e8a16", description: "User-facing capability" }
+- { name: bug, color: "d73a4a", description: "Defect (TDD regression loop)" }
+- { name: ai-agent, color: "fbca04", description: "Orchestrator, agents, evals" }
+- { name: skills, color: "c5def5", description: "GitHub + custom SKILL.md" }
+- { name: e2e-test, color: "bfdadc", description: "Playwright" }
+- { name: integration-test, color: "bfdadc", description: "API/DB/external contract tests" }
+- { name: load-test, color: "f9d0c4", description: "k6 protocol + browser simulation" }
+- { name: infra, color: "0052cc", description: "Terraform, Helm, k8s, CI/CD" }
+- { name: security, color: "b60205", description: "AppSec, secrets, supply chain" }
+- { name: observability, color: "006b75", description: "OTel, dashboards, alerts, on-call" }
+- { name: phone-triggered, color: "e99695", description: "Started from Telegram text/voice" }
+- { name: docs, color: "cccccc", description: "Presentation, runbooks, reports" }
+- { name: needs-human, color: "000000", description: "Agent budget exhausted / escalated" }
+- { name: iteration, color: "d4c5f9", description: "<24h feedback-to-ship cycle" }

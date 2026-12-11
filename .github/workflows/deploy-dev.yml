@@ -1,0 +1,52 @@
+# Called by the orchestrator (phone-triggered runs) and by humans: deploys a branch to dev.zannote.kz.
+name: deploy-dev
+on:
+  workflow_dispatch:
+    inputs: { ref: { description: branch or SHA, required: true } }
+permissions: { contents: read, id-token: write }
+concurrency: { group: deploy-dev, cancel-in-progress: false }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: dev
+    env: { REGISTRY: "cr.yandexcloud.kz/${{ vars.YC_REGISTRY_ID }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ inputs.ref }}" }
+      - id: yc
+        uses: ./.github/actions/yc-oidc
+        with: { service-account-id: "${{ vars.YC_CI_SA_ID }}" }
+      - name: Build, scan, push (api + web-dev)
+        run: |
+          SHA=$(git rev-parse --short HEAD)
+          echo "${{ steps.yc.outputs.iam-token }}" | docker login cr.yandexcloud.kz -u iam --password-stdin
+          docker build -t $REGISTRY/api:$SHA apps/api
+          docker build -t $REGISTRY/web-dev:$SHA --build-arg NEXT_PUBLIC_API_URL=https://dev.zannote.kz/api \
+            --build-arg NEXT_PUBLIC_SITE_URL=https://dev.zannote.kz --build-arg NEXT_PUBLIC_DEV_LOGIN=true apps/web
+          for img in api web-dev; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.57.1 image \
+              --severity CRITICAL --exit-code 1 --ignore-unfixed $REGISTRY/$img:$SHA
+            docker push $REGISTRY/$img:$SHA
+          done
+          echo "SHA=$SHA" >> $GITHUB_ENV
+      - uses: azure/setup-helm@v4
+      - name: Helm upgrade (dev namespace) — migrations run as pre-upgrade hook
+        run: |
+          curl -sSL https://storage.yandexcloud.net/yandexcloud-yc/install.sh | bash -s -- -i /opt/yc -n
+          export YC_TOKEN="${{ steps.yc.outputs.iam-token }}"
+          /opt/yc/bin/yc config set endpoint api.yandexcloud.kz:443
+          /opt/yc/bin/yc managed-kubernetes cluster get-credentials --id ${{ vars.YC_CLUSTER_ID }} --external --force
+          helm upgrade -i zannote infra/helm/zannote -n zannote-dev --create-namespace \
+            -f infra/helm/zannote/values.yaml -f infra/helm/zannote/values-dev.yaml \
+            --set image.registry=$REGISTRY --set image.tag=$SHA \
+            --set externalSecret.lockboxSecretId=${{ vars.LOCKBOX_DEV_SECRET_ID }} \
+            --atomic --wait --timeout 10m       # --atomic = automatic rollback if probes fail
+      - name: Post-deploy smoke + E2E against dev.zannote.kz
+        working-directory: apps/web
+        env: { E2E_BASE_URL: "https://dev.zannote.kz" }
+        run: |
+          curl -fsS https://dev.zannote.kz/api/readyz
+          npm ci && npx playwright install --with-deps chromium && npx playwright test --project=desktop
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: dev-e2e-evidence, path: apps/web/test-results }
