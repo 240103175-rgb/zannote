@@ -17,7 +17,7 @@ jobs:
       - id: yc
         uses: ./.github/actions/yc-oidc
         with: { service-account-id: "${{ vars.YC_TF_SA_ID }}" }
-      - uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v4
       - run: terraform init
         env: { AWS_ACCESS_KEY_ID: "${{ secrets.TFSTATE_ACCESS_KEY }}", AWS_SECRET_ACCESS_KEY: "${{ secrets.TFSTATE_SECRET_KEY }}" }
       - id: plan
