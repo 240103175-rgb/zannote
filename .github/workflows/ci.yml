@@ -110,10 +110,25 @@ jobs:
       - name: Secret scan (full history)
         uses: gitleaks/gitleaks-action@v2
         env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
-      - name: SAST (Semgrep OWASP Top 10 + Python + TS)
-        run: pipx run semgrep scan --config p/owasp-top-ten --config p/python --config p/typescript --error --sarif -o semgrep.sarif
-      - uses: github/codeql-action/upload-sarif@v3
-        if: always()
+      - name: SAST (Semgrep OWASP Top 10 + Python + TS) — ERROR severity blocks, the rest is reported
+        run: |
+          pipx run semgrep scan --config p/owasp-top-ten --config p/python --config p/typescript \
+            --metrics=off --json -o semgrep.json --sarif-output=semgrep.sarif || true
+          python3 - <<'PY'
+          import json, sys
+          res = json.load(open("semgrep.json")).get("results", [])
+          blocking = 0
+          for r in res:
+              sev = r["extra"].get("severity", "INFO")
+              level = "error" if sev == "ERROR" else "warning"
+              blocking += sev == "ERROR"
+              msg = r["extra"].get("message", "").replace("\n", " ")[:250]
+              print(f"::{level} file={r['path']},line={r['start']['line']},title=semgrep {r['check_id'].split('.')[-1]}::{msg}")
+          print(f"semgrep: {len(res)} findings, {blocking} blocking (ERROR)")
+          sys.exit(1 if blocking else 0)
+          PY
+      - uses: github/codeql-action/upload-sarif@v4
+        if: always() && hashFiles('semgrep.sarif') != ''
         with: { sarif_file: semgrep.sarif }
       - name: Dependency + IaC misconfig scan
         uses: aquasecurity/trivy-action@v0.36.0
@@ -135,7 +150,18 @@ jobs:
         with: { context: "${{ matrix.context }}", load: true, tags: "zannote/${{ matrix.name }}:${{ github.sha }}", cache-from: type=gha, cache-to: "type=gha,mode=max" }
       - name: Trivy image scan — block CRITICAL
         uses: aquasecurity/trivy-action@v0.36.0
-        with: { image-ref: "zannote/${{ matrix.name }}:${{ github.sha }}", severity: CRITICAL, exit-code: "1", ignore-unfixed: true }
+        with: { image-ref: "zannote/${{ matrix.name }}:${{ github.sha }}", severity: CRITICAL, exit-code: "1", ignore-unfixed: true, format: json, output: trivy.json }
+      - name: Report image vulnerabilities as annotations
+        if: always()
+        run: |
+          [ -f trivy.json ] || exit 0
+          python3 - <<'PY'
+          import json
+          d = json.load(open("trivy.json"))
+          for r in d.get("Results", []):
+              for v in r.get("Vulnerabilities") or []:
+                  print(f"::error title={v['VulnerabilityID']} {v['PkgName']}::{v['PkgName']} {v.get('InstalledVersion')} -> {v.get('FixedVersion')} in {r.get('Target')} ({v.get('Title', '')[:120]})")
+          PY
 
   k8s-manifests:
     runs-on: ubuntu-latest

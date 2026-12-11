@@ -5,6 +5,8 @@ on:
 permissions: { contents: read, id-token: write, pull-requests: write }
 jobs:
   plan-apply:
+    # skipped (not failed) until the Yandex Cloud CI service account is configured in repo variables
+    if: vars.YC_TF_SA_ID != ''
     runs-on: ubuntu-latest
     environment: ${{ github.event_name == 'push' && 'production' || 'dev' }}
     defaults: { run: { working-directory: infra/terraform } }
