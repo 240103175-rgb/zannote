@@ -1,0 +1,78 @@
+# Shared defaults. Environment overrides: values-dev.yaml, values-prod.yaml.
+image:
+  registry: cr.yandexcloud.kz/REGISTRY_ID
+  tag: latest   # CI sets the immutable git SHA tag; never deploy :latest
+  pullPolicy: IfNotPresent
+
+env: prod
+domain: zannote.kz
+hosts:
+  web: [zannote.kz, app.zannote.kz]
+  api: api.zannote.kz
+
+config:
+  ZN_LLM_MODE: gemini
+  ZN_POLAR_MODE: production
+  ZN_TELEGRAM_MODE: live
+  ZN_DEV_LOGIN_ENABLED: "false"
+  ZN_OTEL_ENDPOINT: http://otel-collector.observability:4317
+  ZN_DB_POOL_SIZE: "8"
+  ZN_DB_MAX_OVERFLOW: "4"
+  ZN_RATE_LIMIT_PER_MINUTE: "30"
+
+externalSecret:
+  enabled: true
+  store: yandex-lockbox
+  lockboxSecretId: LOCKBOX_SECRET_ID
+
+podSecurity: &podSecurity
+  runAsNonRoot: true
+  runAsUser: 10001
+  fsGroup: 10001
+  seccompProfile: { type: RuntimeDefault }
+containerSecurity: &containerSecurity
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: { drop: [ALL] }
+
+api:
+  replicas: 2
+  resources:
+    requests: { cpu: 250m, memory: 384Mi }
+    limits: { cpu: "1", memory: 768Mi }
+  hpa: { min: 2, max: 20, cpu: 65 }
+  pdb: { minAvailable: 1 }
+  canary:
+    enabled: true          # Argo Rollouts canary with automatic Prometheus-based rollback
+    steps: [10, 30, 60]
+    maxErrorRate: 0.02     # abort + roll back if 5xx ratio > 2 % during analysis
+    maxP95Seconds: 1.5
+
+worker:
+  replicas: 1
+  resources:
+    requests: { cpu: 200m, memory: 384Mi }
+    limits: { cpu: "1", memory: 1Gi }
+  hpa: { min: 1, max: 6, cpu: 70 }
+  pdb: { minAvailable: 1 }
+
+web:
+  replicas: 2
+  resources:
+    requests: { cpu: 150m, memory: 192Mi }
+    limits: { cpu: 500m, memory: 384Mi }
+  hpa: { min: 2, max: 12, cpu: 65 }
+  pdb: { minAvailable: 1 }
+
+ingress:
+  className: nginx
+  clusterIssuer: letsencrypt-prod
+  # per-IP rate limits (requests/second, burst multiplier) and body caps per route class
+  limits:
+    default: { rps: 20, burstMultiplier: 3, bodySize: 1m }
+    upload: { rps: 2, burstMultiplier: 2, bodySize: 21m }
+    webhooks: { rps: 50, burstMultiplier: 2, bodySize: 256k }
+  csp: "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://api.zannote.kz; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://api.zannote.kz"
+
+networkPolicy:
+  enabled: true

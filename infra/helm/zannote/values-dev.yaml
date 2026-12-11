@@ -1,0 +1,25 @@
+# dev.zannote.kz — the environment the phone-triggered orchestrator deploys to.
+env: dev
+hosts:
+  web: [dev.zannote.kz]
+  api: dev.zannote.kz   # API served under dev.zannote.kz/api (path-based routing)
+apiPathPrefix: /api
+config:
+  ZN_ENV: dev
+  ZN_PUBLIC_WEB_URL: https://dev.zannote.kz
+  ZN_PUBLIC_API_URL: https://dev.zannote.kz/api
+  ZN_LLM_MODE: gemini
+  ZN_POLAR_MODE: sandbox
+  ZN_TELEGRAM_MODE: fake
+  ZN_DEV_LOGIN_ENABLED: "true"   # needed by E2E + load tests; never in prod (API refuses to boot)
+externalSecret:
+  lockboxSecretId: LOCKBOX_DEV_SECRET_ID
+api:
+  replicas: 1
+  hpa: { min: 1, max: 4, cpu: 70 }
+  canary: { enabled: false }
+worker:
+  hpa: { min: 1, max: 2, cpu: 70 }
+web:
+  replicas: 1
+  hpa: { min: 1, max: 3, cpu: 70 }

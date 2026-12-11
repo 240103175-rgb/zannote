@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-config
+  labels: {{- include "zn.labels" . | nindent 4 }}
+data:
+  {{- range $k, $v := .Values.config }}
+  {{ $k }}: {{ $v | quote }}
+  {{- end }}
+---
+{{- if .Values.externalSecret.enabled }}
+apiVersion: external-secrets.io/v1beta1
+kind: ExternalSecret
+metadata:
+  name: {{ .Release.Name }}-secrets
+  labels: {{- include "zn.labels" . | nindent 4 }}
+spec:
+  refreshInterval: 15m
+  secretStoreRef: { kind: ClusterSecretStore, name: {{ .Values.externalSecret.store }} }
+  target: { name: {{ .Release.Name }}-secrets, creationPolicy: Owner }
+  dataFrom:
+    - extract: { key: {{ .Values.externalSecret.lockboxSecretId }} }
+{{- end }}

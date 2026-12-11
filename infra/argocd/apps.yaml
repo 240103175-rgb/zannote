@@ -1,0 +1,34 @@
+# GitOps: Argo CD watches main. prod syncs automatically after the human-approved merge;
+# api rollouts are canaries analysed against Prometheus and rolled back automatically.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: { name: zannote-prod, namespace: argocd }
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/ORG/zannote
+    targetRevision: main
+    path: infra/helm/zannote
+    helm:
+      valueFiles: [values.yaml, values-prod.yaml]
+      parameters: [{ name: image.tag, value: SET_BY_CI }]
+  destination: { server: https://kubernetes.default.svc, namespace: zannote-prod }
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true]
+    retry: { limit: 3, backoff: { duration: 30s, factor: 2 } }
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: { name: zannote-dev, namespace: argocd }
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/ORG/zannote
+    targetRevision: HEAD
+    path: infra/helm/zannote
+    helm: { valueFiles: [values.yaml, values-dev.yaml] }
+  destination: { server: https://kubernetes.default.svc, namespace: zannote-dev }
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true]

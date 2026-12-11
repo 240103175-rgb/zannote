@@ -1,0 +1,86 @@
+{{- $lim := .Values.ingress.limits }}
+{{- $common := dict
+  "nginx.ingress.kubernetes.io/ssl-redirect" "true"
+  "nginx.ingress.kubernetes.io/force-ssl-redirect" "true"
+  "nginx.ingress.kubernetes.io/enable-modsecurity" "true"
+  "nginx.ingress.kubernetes.io/enable-owasp-core-rules" "true"
+}}
+{{- define "zn.ingressLimits" -}}
+nginx.ingress.kubernetes.io/limit-rps: {{ .rps | quote }}
+nginx.ingress.kubernetes.io/limit-burst-multiplier: {{ .burstMultiplier | quote }}
+nginx.ingress.kubernetes.io/proxy-body-size: {{ .bodySize | quote }}
+{{- end }}
+{{- define "zn.securityHeaders" -}}
+nginx.ingress.kubernetes.io/configuration-snippet: |
+  more_set_headers "Strict-Transport-Security: max-age=63072000; includeSubDomains; preload";
+  more_set_headers "X-Content-Type-Options: nosniff";
+  more_set_headers "X-Frame-Options: DENY";
+  more_set_headers "Referrer-Policy: strict-origin-when-cross-origin";
+  more_set_headers "Permissions-Policy: camera=(), microphone=(), geolocation=()";
+  more_set_headers "Content-Security-Policy: {{ . }}";
+{{- end }}
+{{- $prefix := .Values.apiPathPrefix | default "" }}
+# --- web (prod: zannote.kz + app.zannote.kz; dev: dev.zannote.kz) ---------------------------
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}-web
+  labels: {{- include "zn.labels" . | nindent 4 }}
+  annotations:
+    {{- range $k, $v := $common }}
+    {{ $k }}: {{ $v | quote }}
+    {{- end }}
+    cert-manager.io/cluster-issuer: {{ .Values.ingress.clusterIssuer }}
+    {{- include "zn.ingressLimits" $lim.default | nindent 4 }}
+    {{- include "zn.securityHeaders" .Values.ingress.csp | nindent 4 }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  tls: [{ hosts: {{ toJson .Values.hosts.web }}, secretName: {{ .Release.Name }}-web-tls }]
+  rules:
+    {{- range .Values.hosts.web }}
+    - host: {{ . }}
+      http:
+        paths: [{ path: /, pathType: Prefix, backend: { service: { name: {{ $.Release.Name }}-web, port: { name: http } } } }]
+    {{- end }}
+{{- range $class := list "default" "upload" "webhooks" }}
+---
+# --- api: {{ $class }} routes ----------------------------------------------------------------
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ $.Release.Name }}-api-{{ $class }}
+  labels: {{- include "zn.labels" $ | nindent 4 }}
+  annotations:
+    {{- range $k, $v := $common }}
+    {{ $k }}: {{ $v | quote }}
+    {{- end }}
+    {{- include "zn.ingressLimits" (index $lim $class) | nindent 4 }}
+    {{- include "zn.securityHeaders" "default-src 'none'; frame-ancestors 'none'" | nindent 4 }}
+    nginx.ingress.kubernetes.io/enable-cors: "true"
+    nginx.ingress.kubernetes.io/cors-allow-origin: {{ printf "https://%s" (index $.Values.hosts.web 0) | quote }}
+    nginx.ingress.kubernetes.io/cors-allow-credentials: "true"
+    {{- if $prefix }}
+    nginx.ingress.kubernetes.io/use-regex: "true"
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+    {{- end }}
+    {{- if eq $class "default" }}
+    # only one Ingress per host owns the certificate; the others reuse the secret
+    cert-manager.io/cluster-issuer: {{ $.Values.ingress.clusterIssuer }}
+    # long-running answer generation streams via SSE
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "60"
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    {{- end }}
+spec:
+  ingressClassName: {{ $.Values.ingress.className }}
+  tls: [{ hosts: [{{ $.Values.hosts.api }}], secretName: {{ $.Release.Name }}-api-tls }]
+  rules:
+    - host: {{ $.Values.hosts.api }}
+      http:
+        paths:
+          {{- $paths := dict "default" (list "/") "upload" (list "/v1/notebooks/[^/]+/sources/file") "webhooks" (list "/v1/webhooks") }}
+          {{- range (index $paths $class) }}
+          - path: {{ if $prefix }}{{ $prefix }}(/|$)({{ trimPrefix "/" . }}.*){{ else }}{{ . }}{{ end }}
+            pathType: {{ if or $prefix (ne $class "default") }}ImplementationSpecific{{ else }}Prefix{{ end }}
+            backend: { service: { name: {{ $.Release.Name }}-api, port: { name: http } } }
+          {{- end }}
+{{- end }}

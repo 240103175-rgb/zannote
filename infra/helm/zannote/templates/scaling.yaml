@@ -1,0 +1,32 @@
+{{- range $name := list "api" "worker" "web" }}
+{{- $c := index $.Values $name }}
+{{- $isRollout := and (eq $name "api") $.Values.api.canary.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $.Release.Name }}-{{ $name }}
+  labels: {{- include "zn.labels" $ | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: {{ if $isRollout }}argoproj.io/v1alpha1{{ else }}apps/v1{{ end }}
+    kind: {{ if $isRollout }}Rollout{{ else }}Deployment{{ end }}
+    name: {{ $.Release.Name }}-{{ $name }}
+  minReplicas: {{ $c.hpa.min }}
+  maxReplicas: {{ $c.hpa.max }}
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: {{ $c.hpa.cpu }} } }
+  behavior:
+    scaleUp: { stabilizationWindowSeconds: 0, policies: [{ type: Percent, value: 100, periodSeconds: 30 }] }
+    scaleDown: { stabilizationWindowSeconds: 300, policies: [{ type: Percent, value: 20, periodSeconds: 60 }] }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $.Release.Name }}-{{ $name }}
+  labels: {{- include "zn.labels" $ | nindent 4 }}
+spec:
+  minAvailable: {{ $c.pdb.minAvailable }}
+  selector: { matchLabels: { app: {{ $name }}, release: {{ $.Release.Name }} } }
+{{- end }}

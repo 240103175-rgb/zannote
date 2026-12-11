@@ -1,0 +1,5 @@
+env: prod
+config:
+  ZN_ENV: prod
+  ZN_PUBLIC_WEB_URL: https://zannote.kz
+  ZN_PUBLIC_API_URL: https://api.zannote.kz
