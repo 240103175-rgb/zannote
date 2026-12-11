@@ -1,0 +1,72 @@
+prometheus:
+  prometheusSpec:
+    retention: 15d
+    enableRemoteWriteReceiver: true          # OTel collector pushes app metrics here
+    enableFeatures: [exemplar-storage]       # metric -> trace exemplars in Grafana
+    serviceMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    nodeSelector: { pool: system }
+    storageSpec:
+      volumeClaimTemplate:
+        spec: { resources: { requests: { storage: 30Gi } } }
+alertmanager:
+  config:
+    route:
+      receiver: oncall-ai
+      group_by: [alertname, namespace]
+      group_wait: 10s                       # page fast: < 2 min end-to-end target
+      group_interval: 2m
+      repeat_interval: 1h
+      routes:
+        - matchers: [severity="page"]
+          receiver: oncall-ai
+          continue: true
+        - matchers: [severity="page"]
+          receiver: telegram-direct        # backup path if the AI responder is down
+    receivers:
+      - name: oncall-ai
+        webhook_configs:
+          - url: http://oncall-responder.observability/alertmanager
+            send_resolved: true
+            http_config:
+              authorization: { credentials_file: /etc/alertmanager/secrets/oncall-webhook/token }
+      - name: telegram-direct
+        telegram_configs:
+          - bot_token_file: /etc/alertmanager/secrets/oncall-telegram/token
+            chat_id: -1000000000000           # team chat id
+            parse_mode: ""
+            send_resolved: true
+  alertmanagerSpec:
+    secrets: [oncall-webhook, oncall-telegram]
+grafana:
+  ingress:
+    enabled: true
+    ingressClassName: nginx
+    hosts: [obs.zannote.kz]
+    tls: [{ hosts: [obs.zannote.kz], secretName: obs-tls }]
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+      nginx.ingress.kubernetes.io/limit-rps: "10"
+  admin: { existingSecret: grafana-admin, userKey: user, passwordKey: password }
+  grafana.ini:
+    auth.anonymous: { enabled: false }
+    auth: { disable_login_form: false }
+    users: { allow_sign_up: false }
+    server: { root_url: https://obs.zannote.kz }
+  sidecar:
+    dashboards: { enabled: true, label: grafana_dashboard, searchNamespace: ALL }
+  additionalDataSources:
+    - name: Loki
+      type: loki
+      uid: loki
+      url: http://loki-gateway.observability
+      jsonData:
+        derivedFields:
+          - { name: trace_id, matcherRegex: '"trace_id":"(\w+)"', url: "$${__value.raw}", datasourceUid: tempo }
+    - name: Tempo
+      type: tempo
+      uid: tempo
+      url: http://tempo.observability:3100
+      jsonData:
+        tracesToLogsV2: { datasourceUid: loki, filterByTraceID: true, spanStartTimeShift: "-5m", spanEndTimeShift: "5m" }
+        serviceMap: { datasourceUid: prometheus }

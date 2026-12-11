@@ -1,0 +1,7 @@
+config:
+  clients: [{ url: http://loki-gateway.observability/loki/api/v1/push }]
+  snippets:
+    pipelineStages:
+      - cri: {}
+      - json: { expressions: { level: level, trace_id: trace_id, user_id: user_id } }
+      - labels: { level: "" }   # trace_id/user_id stay in the line (high cardinality), not labels
