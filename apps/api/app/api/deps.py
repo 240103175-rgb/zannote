@@ -1,0 +1,70 @@
+from __future__ import annotations
+
+import uuid
+from typing import Annotated
+
+from fastapi import Depends, Header, HTTPException, Request, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import Settings, get_settings
+from app.core.security import read_session
+from app.core.telemetry import current_user_id
+from app.db import get_session
+from app.models import AppUser, Notebook, NotebookMember, Role
+
+SessionDep = Annotated[AsyncSession, Depends(get_session)]
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+
+ROLE_RANK = {Role.viewer: 0, Role.editor: 1, Role.owner: 2}
+
+
+def _token(request: Request, authorization: str | None) -> str | None:
+    if authorization and authorization.lower().startswith("bearer "):
+        return authorization[7:]
+    return request.cookies.get("zn_session")
+
+
+async def current_user(
+    request: Request,
+    session: SessionDep,
+    settings: SettingsDep,
+    authorization: Annotated[str | None, Header()] = None,
+) -> AppUser:
+    token = _token(request, authorization)
+    uid = read_session(settings, token) if token else None
+    user = await session.get(AppUser, uid) if uid else None
+    if user is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not_authenticated")
+    current_user_id.set(str(user.id))
+    return user
+
+
+UserDep = Annotated[AppUser, Depends(current_user)]
+
+
+async def notebook_role(
+    session: AsyncSession, notebook_id: uuid.UUID, user_id: uuid.UUID
+) -> Role | None:
+    row = await session.execute(
+        select(NotebookMember.role)
+        .join(Notebook, Notebook.id == NotebookMember.notebook_id)
+        .where(
+            NotebookMember.notebook_id == notebook_id,
+            NotebookMember.user_id == user_id,
+            Notebook.deleted_at.is_(None),
+        )
+    )
+    return row.scalar_one_or_none()
+
+
+async def require_role(
+    session: AsyncSession, notebook_id: uuid.UUID, user: AppUser, minimum: Role
+) -> Role:
+    """404 (not 403) for non-members so notebook ids can't be enumerated (IDOR guard)."""
+    role = await notebook_role(session, notebook_id, user.id)
+    if role is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "notebook_not_found")
+    if ROLE_RANK[role] < ROLE_RANK[minimum]:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "insufficient_role")
+    return role

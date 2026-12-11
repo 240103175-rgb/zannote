@@ -1,0 +1,129 @@
+"""Hybrid retrieval: pgvector (semantic) + Postgres FTS (exact legal terms, article numbers),
+fused with Reciprocal Rank Fusion. One SQL round-trip for both candidate lists.
+"""
+
+from __future__ import annotations
+
+import re
+import uuid
+from dataclasses import dataclass, field
+
+from opentelemetry import trace
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+RRF_K = 60
+tracer = trace.get_tracer(__name__)
+_WORD = re.compile(r"\w+", re.UNICODE)
+
+HYBRID_SQL = text(
+    """
+    WITH vec AS (
+        SELECT id, 1 - (embedding <=> CAST(:qvec AS vector)) AS sim,
+               row_number() OVER (ORDER BY embedding <=> CAST(:qvec AS vector)) AS r
+        FROM chunk WHERE notebook_id = :nb
+        ORDER BY embedding <=> CAST(:qvec AS vector) LIMIT :k
+    ), fts AS (
+        SELECT id, NULL::float AS sim,
+               row_number() OVER (ORDER BY ts_rank_cd(tsv, q) DESC) AS r
+        FROM chunk, to_tsquery('simple', :tsq) q
+        WHERE notebook_id = :nb AND :tsq <> '' AND tsv @@ q
+        ORDER BY ts_rank_cd(tsv, q) DESC LIMIT :k
+    )
+    SELECT 'vec' AS list, v.id, v.r, v.sim FROM vec v
+    UNION ALL
+    SELECT 'fts' AS list, f.id, f.r, f.sim FROM fts f
+    """
+)
+
+DETAILS_SQL = text(
+    """
+    SELECT c.id, c.source_id, c.path, c.text, c.char_start, c.char_end, s.title
+    FROM chunk c JOIN source s ON s.id = c.source_id
+    WHERE c.id = ANY(:ids)
+    """
+)
+
+
+@dataclass
+class Retrieved:
+    chunk_id: uuid.UUID
+    score: float
+    source_id: uuid.UUID | None = None
+    source_title: str = ""
+    path: str = ""
+    text: str = ""
+    char_start: int = 0
+    char_end: int = 0
+    in_fts: bool = False
+    sim: float | None = None
+    ranks: dict[str, int] = field(default_factory=dict)
+
+
+def build_tsquery(query: str) -> str:
+    """OR-query of prefix-matched stems; keeps article numbers exact."""
+    terms: list[str] = []
+    for tok in _WORD.findall(query.lower()):
+        if tok.isdigit():
+            terms.append(tok)
+        elif len(tok) > 2:
+            terms.append(f"{tok[:6]}:*")
+    return " | ".join(dict.fromkeys(terms))
+
+
+def rrf_fuse(rows: list[tuple[str, uuid.UUID, int, float | None]], top_k: int) -> list[Retrieved]:
+    fused: dict[uuid.UUID, Retrieved] = {}
+    for lst, cid, rank, sim in rows:
+        item = fused.setdefault(cid, Retrieved(chunk_id=cid, score=0.0))
+        item.score += 1.0 / (RRF_K + rank)
+        item.ranks[lst] = rank
+        if lst == "fts":
+            item.in_fts = True
+        if sim is not None:
+            item.sim = sim
+    return sorted(fused.values(), key=lambda r: r.score, reverse=True)[:top_k]
+
+
+def is_sufficient(results: list[Retrieved], min_similarity: float) -> bool:
+    """Grounding gate: refuse rather than guess when nothing relevant was retrieved."""
+    if not results:
+        return False
+    best_sim = max((r.sim for r in results if r.sim is not None), default=0.0)
+    return any(r.in_fts for r in results) or best_sim >= min_similarity
+
+
+async def hybrid_search(
+    session: AsyncSession,
+    notebook_id: uuid.UUID,
+    query: str,
+    query_vec: list[float],
+    *,
+    candidates: int,
+    top_k: int,
+) -> list[Retrieved]:
+    with tracer.start_as_current_span("retrieval.hybrid") as span:
+        await session.execute(text("SET LOCAL hnsw.ef_search = 100"))
+        res = await session.execute(
+            HYBRID_SQL,
+            {
+                "qvec": str(query_vec),
+                "nb": notebook_id,
+                "k": candidates,
+                "tsq": build_tsquery(query),
+            },
+        )
+        rows = [(r.list, r.id, int(r.r), r.sim) for r in res]
+        fused = rrf_fuse(rows, top_k)
+        span.set_attribute("retrieval.candidates", len(rows))
+        span.set_attribute("retrieval.returned", len(fused))
+        if not fused:
+            return []
+        details = {
+            r.id: r
+            for r in await session.execute(DETAILS_SQL, {"ids": [f.chunk_id for f in fused]})
+        }
+        for f in fused:
+            d = details[f.chunk_id]
+            f.source_id, f.path, f.text, f.source_title = d.source_id, d.path, d.text, d.title
+            f.char_start, f.char_end = d.char_start, d.char_end
+        return fused

@@ -1,0 +1,106 @@
+"""Contract tests for external APIs with deterministic mocks (no live network in CI)."""
+
+from __future__ import annotations
+
+import json
+
+import httpx
+import pytest
+import respx
+from pydantic import SecretStr
+
+from app.core.config import Settings
+from app.core.resilience import CircuitOpenError, RetryableError
+from app.integrations import polar, telegram
+from app.integrations.gemini import BASE, GeminiLLM
+from app.models import Plan
+
+
+def settings(**kw: object) -> Settings:
+    return Settings(gemini_api_key=SecretStr("k"), **kw)  # type: ignore[arg-type]
+
+
+@respx.mock
+async def test_gemini_embed_request_shape_and_normalisation() -> None:
+    route = respx.post(f"{BASE}/models/gemini-embedding-001:batchEmbedContents").mock(
+        return_value=httpx.Response(200, json={"embeddings": [{"values": [3.0, 4.0]}]})
+    )
+    vecs = await GeminiLLM(settings()).embed(["Статья 54"])
+    body = json.loads(route.calls[0].request.content)
+    assert body["requests"][0]["outputDimensionality"] == 768
+    assert route.calls[0].request.headers["x-goog-api-key"] == "k"
+    assert vecs == [[0.6, 0.8]]
+
+
+@respx.mock
+async def test_gemini_answer_parses_structured_output_and_retries_on_503() -> None:
+    payload = {"sentences": [{"text": "Нельзя.", "sources": [1]}]}
+    route = respx.post(f"{BASE}/models/gemini-2.5-flash:generateContent").mock(
+        side_effect=[
+            httpx.Response(503),
+            httpx.Response(
+                200,
+                json={
+                    "candidates": [{"content": {"parts": [{"text": json.dumps(payload)}]}}],
+                    "usageMetadata": {"promptTokenCount": 900, "candidatesTokenCount": 40},
+                },
+            ),
+        ]
+    )
+    gen = await GeminiLLM(settings()).answer("sys", "prompt", 1)
+    sent = json.loads(route.calls[1].request.content)
+    assert sent["generationConfig"]["responseMimeType"] == "application/json"
+    assert sent["generationConfig"]["thinkingConfig"] == {"thinkingBudget": 0}
+    assert gen.sentences == payload["sentences"] and gen.prompt_tokens == 900
+    assert route.call_count == 2
+
+
+@respx.mock
+async def test_gemini_circuit_opens_after_repeated_failures() -> None:
+    respx.post(f"{BASE}/models/gemini-2.5-flash:generateContent").mock(
+        return_value=httpx.Response(500)
+    )
+    llm = GeminiLLM(settings())
+    llm.gen_breaker.failure_threshold = 2
+    with pytest.raises(RetryableError):
+        await llm.answer("s", "p", 1)
+    with pytest.raises(CircuitOpenError):
+        await llm.answer("s", "p", 1)
+
+
+@respx.mock
+async def test_polar_checkout_contract() -> None:
+    route = respx.post("https://sandbox-api.polar.sh/v1/checkouts/").mock(
+        return_value=httpx.Response(201, json={"url": "https://sandbox.polar.sh/checkout/abc"})
+    )
+    s = settings(
+        polar_mode="sandbox", polar_product_pro="prod_pro", polar_access_token=SecretStr("tok")
+    )
+    url = await polar.create_checkout(
+        s, plan=Plan.pro, user_id="u1", email="a@b.kz", utm_source="dm"
+    )
+    body = json.loads(route.calls[0].request.content)
+    assert url.endswith("/abc")
+    assert body["products"] == ["prod_pro"] and body["metadata"]["user_id"] == "u1"
+    assert route.calls[0].request.headers["authorization"] == "Bearer tok"
+
+
+async def test_polar_fake_mode_never_calls_network() -> None:
+    url = await polar.create_checkout(
+        settings(polar_mode="fake"), plan=Plan.team, user_id="u", email="e@x.kz", utm_source=None
+    )
+    assert "fake-checkout?plan=team" in url
+    assert polar.plan_for_product(settings(polar_product_team="t"), "t") == Plan.team
+    assert polar.plan_for_product(settings(), "") is None
+
+
+@respx.mock
+async def test_telegram_send_live_contract_and_truncation() -> None:
+    route = respx.post("https://api.telegram.org/botT/sendMessage").mock(
+        return_value=httpx.Response(200, json={"ok": True})
+    )
+    await telegram.send_message(
+        settings(telegram_mode="live", telegram_bot_token=SecretStr("T")), 42, "x" * 5000
+    )
+    body = json.loads(route.calls[0].request.content)
+    assert body["chat_id"] == 42 and len(body["text"]) == 4096
