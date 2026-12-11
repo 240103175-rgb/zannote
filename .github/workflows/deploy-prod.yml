@@ -8,6 +8,8 @@ permissions: { contents: read, id-token: write }
 concurrency: { group: deploy-prod, cancel-in-progress: false }
 jobs:
   release:
+    # skipped (not failed) until the Yandex Cloud CI service account is configured in repo variables
+    if: vars.YC_CI_SA_ID != ''
     runs-on: ubuntu-latest
     environment: production
     env: { REGISTRY: "cr.yandexcloud.kz/${{ vars.YC_REGISTRY_ID }}" }

@@ -4,7 +4,7 @@ terraform {
     yandex = { source = "yandex-cloud/yandex", version = "~> 0.140" }
     random = { source = "hashicorp/random", version = "~> 3.6" }
   }
-# Remote state in Yandex Object Storage (S3 API) with native S3 lockfile state locking.
+  # Remote state in Yandex Object Storage (S3 API) with native S3 lockfile state locking.
   backend "s3" {
     bucket                      = "zannote-tfstate"
     key                         = "prod/terraform.tfstate"
@@ -19,11 +19,11 @@ terraform {
 }
 
 provider "yandex" {
-# Kazakhstan region: .kz rules require hosting on IPs announced in KZ.
+  # Kazakhstan region: .kz rules require hosting on IPs announced in KZ.
   endpoint  = "api.yandexcloud.kz:443"
   cloud_id  = var.cloud_id
   folder_id = var.folder_id
   zone      = var.zone
-# Auth: in CI via GitHub OIDC -> workload identity federation (no static keys);
-# locally via `yc` CLI profile (YC_TOKEN). Never commit keys.
+  # Auth: in CI via GitHub OIDC -> workload identity federation (no static keys);
+  # locally via `yc` CLI profile (YC_TOKEN). Never commit keys.
 }
