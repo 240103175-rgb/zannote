@@ -1,0 +1,40 @@
+flowchart LR
+  subgraph Users
+    B[Browser]
+    T[Telegram]
+  end
+  subgraph Edge["Ingress (TLS, WAF, rate limits)"]
+    ING[ingress-nginx + ModSecurity]
+  end
+  subgraph App["zannote-prod namespace"]
+    WEB[Next.js web<br/>landing, workspace, citation viewer]
+    API[FastAPI api<br/>RBAC, quotas, hybrid RAG, citation validator]
+    WRK[arq worker<br/>fetch, chunk by Статья/пункт, embed]
+  end
+  subgraph Data
+    PG[(PostgreSQL 16<br/>pgvector HNSW + FTS<br/>via Odyssey pooler)]
+    VK[(Valkey<br/>cache, rate limits, queue)]
+  end
+  subgraph External["External APIs (timeouts, retries, breakers)"]
+    GEM[Gemini 2.5 Flash<br/>+ embeddings]
+    OA[Google OAuth]
+    POL[Polar payments<br/>signed webhooks]
+    TGA[Telegram Bot API]
+    AD[adilet.zan.kz]
+  end
+  B --> ING
+  T --> TGA --> ING
+  ING --> WEB --> API
+  ING --> API
+  API --> PG
+  API --> VK
+  WRK --> VK
+  WRK --> PG
+  API --> GEM
+  WRK --> GEM
+  WRK --> AD
+  API --> OA
+  API --> POL
+  API --> TGA
+  classDef hl fill:#e3efec,stroke:#1f6f63,color:#18233a
+  class API,PG hl

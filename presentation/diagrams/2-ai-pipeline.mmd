@@ -1,0 +1,18 @@
+flowchart LR
+  PH["📱 Telegram<br/>text or voice"] --> STT[Gemini<br/>transcription]
+  CLI[CLI / issue] --> IN
+  STT --> IN[1 Intake &<br/>necessity validator]
+  IN -->|reject / clarify| RU[Reply to phone]
+  IN -->|approve: labeled issue| PM[2 PM agent<br/>feature spec + Gherkin]
+  PM --> ER[3 Eng review<br/>gstack + invariants skill]
+  ER -->|bug| RP[3b TDD:<br/>failing test must be red]
+  ER -->|feature| DEV[4 Dev agent<br/>Claude Code in git worktree]
+  RP --> DEV
+  DEV --> QA[5 QA gates + red-team skill<br/>lint, types, tests, contract]
+  QA -->|fail, budget left| DEV
+  QA -->|budget exhausted| ESC[Escalate<br/>needs-human]
+  QA -->|pass| DD[6 Deploy dev.zannote.kz<br/>PR with evidence]
+  DD --> AP{Human approval<br/>/approve from phone}
+  AP --> PR[7 Merge → Argo CD<br/>canary to prod]
+  classDef gate fill:#e3efec,stroke:#1f6f63,color:#18233a
+  class QA,AP gate

@@ -1,1 +1,66 @@
-# zannote
+# ZanNote — answers from Kazakhstan law where every sentence links to the article
+
+ZanNote is a source-grounded AI research notebook (Track B #20, NotebookLM / Perplexity class)
+built for Kazakhstan: put the Labour/Tax/Civil Code from adilet.zan.kz and your own contracts
+into a notebook, ask in Russian or Kazakh, and get an answer where every sentence cites the
+exact article and paragraph. Click a citation and the supporting text is highlighted. If your
+sources don't contain the answer, ZanNote says so instead of guessing.
+
+| | |
+|---|---|
+| Production | https://zannote.kz · API https://api.zannote.kz |
+| Dev (mobile-deployed) | https://dev.zannote.kz |
+| Observability | https://obs.zannote.kz (protected) |
+
+## Architecture
+```mermaid
+flowchart LR
+  U[Browser] --> ING[ingress-nginx + ModSecurity, TLS, rate limits]
+  TG[Telegram] --> ING
+  ING --> WEB[Next.js web] --> API[FastAPI api]
+  ING --> API
+  API --> PG[(PostgreSQL 16 + pgvector via Odyssey pooler)]
+  API --> R[(Valkey: cache, rate limits, queue)]
+  W[arq worker: ingestion] --> R
+  W --> PG
+  API & W --> GEM[Gemini]
+  API --> POLAR[Polar] & GOOG[Google OAuth]
+  API & WEB & W --> OTEL[OTel collector] --> LGTM[Tempo · Loki · Prometheus · Grafana]
+  LGTM --> AM[Alertmanager] --> ONC[AI on-call responder] --> TG
+```
+Hosted on **Yandex Cloud kz1** (Managed Kubernetes): `.kz` domains must resolve to IPs announced
+in Kazakhstan (ADR-0003). Details: `docs/specs/ARCHITECTURE.md`, `infra/`.
+
+## AI-native delivery
+Spec (`docs/specs`) → harness (`AGENTS.md`, ADRs, skills) → orchestrator graph
+(`agents/orchestrator`: intake → PM → eng review → [TDD repro] → dev ⇄ QA/red-team → deploy dev →
+human approval → prod) → evidence-rich PRs → Argo CD canary. Voice or text from the phone starts the
+same graph (`agents/telegram_devbot`). See `docs/agents/`.
+
+## Quickstart
+```bash
+cp .env.example .env          # fake LLM/payments by default: runs fully offline
+make dev                      # postgres+pgvector, redis, api, worker, web, OTel LGTM
+open http://localhost:3000    # "Тестовый вход" on /login
+make lint test contract e2e   # the same gates CI runs
+```
+Agents: `cd agents && uv sync && uv run python -m orchestrator.cli graph`.
+
+## Repository map
+| Path | What |
+|---|---|
+| `apps/api` | FastAPI, SQLAlchemy, Alembic, arq worker, evals |
+| `apps/web` | Next.js app + Playwright E2E |
+| `agents/` | orchestrator, phone dev bot, AI on-call responder |
+| `.claude/skills` | custom skills; `skills.lock.yaml` pins the GitHub skills |
+| `infra/` | Terraform (Yandex kz1), Helm, platform, observability, Argo CD |
+| `load-testing/` | hybrid k6 protocol + browser suite, 7 tiers |
+| `docs/` | product evidence, specs, ADRs, agents, infra, load-testing |
+| `presentation/` | defense deck and infographics |
+
+## How work gets in
+Every change starts from a labeled GitHub issue (`scripts/issues.yaml`, `scripts/ship.py`), lands
+through a PR with `Closes #n`, and passes CI (lint, strict typing, tests, contract drift, evals,
+gitleaks, semgrep, trivy, issue policy). Team roles and schedule: `docs/TEAM_PLAN.md`.
+
+ZanNote is a reference tool. Its answers are not legal advice.
