@@ -1,5 +1,9 @@
-variable "cloud_id" { type = string }
-variable "folder_id" { type = string }
+variable "cloud_id" {
+  type = string
+}
+variable "folder_id" {
+  type = string
+}
 variable "zone" {
   type    = string
   default = "kz1-a" # the only zone in the Kazakhstan region

@@ -89,7 +89,7 @@ jobs:
       - name: Build + start web
         working-directory: apps/web
         env: { NEXT_PUBLIC_DEV_LOGIN: "true", NEXT_PUBLIC_API_URL: "http://localhost:8000" }
-        run: npm ci && npm run build && (nohup npm start > /tmp/web.log 2>&1 &) && npx wait-on http://localhost:3000 http://localhost:8000/readyz
+        run: npm ci && npm run build && (nohup npm start > /tmp/web.log 2>&1 &) && npx --yes wait-on -t 180000 http-get://localhost:3000 http-get://localhost:8000/readyz
       - run: npx playwright install --with-deps chromium && npx playwright test
         working-directory: apps/web
       - uses: actions/upload-artifact@v4
@@ -116,7 +116,7 @@ jobs:
         if: always()
         with: { sarif_file: semgrep.sarif }
       - name: Dependency + IaC misconfig scan
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with: { scan-type: fs, severity: "CRITICAL,HIGH", exit-code: "1", ignore-unfixed: true, scanners: "vuln,misconfig,secret" }
 
   images:
@@ -134,7 +134,7 @@ jobs:
       - uses: docker/build-push-action@v6
         with: { context: "${{ matrix.context }}", load: true, tags: "zannote/${{ matrix.name }}:${{ github.sha }}", cache-from: type=gha, cache-to: "type=gha,mode=max" }
       - name: Trivy image scan — block CRITICAL
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with: { image-ref: "zannote/${{ matrix.name }}:${{ github.sha }}", severity: CRITICAL, exit-code: "1", ignore-unfixed: true }
 
   k8s-manifests:
@@ -160,4 +160,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: hashicorp/setup-terraform@v3
-      - run: terraform fmt -check -recursive && terraform init -backend=false && terraform validate
+        with: { terraform_wrapper: false }
+      - name: terraform fmt (diff shown as annotations)
+        run: |
+          if ! terraform fmt -check -recursive -diff > /tmp/fmt.txt; then
+            grep -E '^[-+][^-+]' /tmp/fmt.txt | head -40 | while read -r l; do echo "::error title=terraform fmt::$l"; done
+            exit 1
+          fi
+      - run: terraform init -backend=false -input=false
+      - name: terraform validate (diagnostics shown as annotations)
+        run: |
+          terraform validate -json > /tmp/validate.json || true
+          python3 - <<'PY'
+          import json, sys
+          d = json.load(open("/tmp/validate.json"))
+          for x in d.get("diagnostics", []):
+              r = x.get("range", {})
+              print(f"::{'error' if x['severity'] == 'error' else 'warning'} file=infra/terraform/{r.get('filename', '')},line={r.get('start', {}).get('line', 1)},title={x['summary']}::{x.get('detail', '')[:300]}")
+          sys.exit(0 if d.get("valid") else 1)
+          PY

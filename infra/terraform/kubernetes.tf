@@ -26,8 +26,8 @@ resource "yandex_kms_symmetric_key" "k8s_secrets" {
 }
 
 resource "yandex_kubernetes_cluster" "main" {
-  name        = "zannote"
-  network_id  = yandex_vpc_network.main.id
+  name            = "zannote"
+  network_id      = yandex_vpc_network.main.id
   release_channel = "STABLE"
   master {
     version   = var.k8s_version
@@ -54,31 +54,30 @@ resource "yandex_kubernetes_cluster" "main" {
   }
   service_account_id      = yandex_iam_service_account.k8s_cluster.id
   node_service_account_id = yandex_iam_service_account.k8s_nodes.id
-  kms_provider { key_id = yandex_kms_symmetric_key.k8s_secrets.id }
+  kms_provider {
+    key_id = yandex_kms_symmetric_key.k8s_secrets.id
+  }
   cluster_ipv4_range = "10.112.0.0/16"
   service_ipv4_range = "10.96.0.0/16"
-  depends_on = [yandex_resourcemanager_folder_iam_member.cluster_roles,
-                yandex_resourcemanager_folder_iam_member.nodes_pull]
+  depends_on         = [yandex_resourcemanager_folder_iam_member.cluster_roles, yandex_resourcemanager_folder_iam_member.nodes_pull]
 }
 
+# Node pools:
+# - system: observability, ingress, Argo; steady and non-preemptible
+# - apps: api/web/worker; the cluster autoscaler grows it when HPA adds pods
+# - loadgen: k6 / browser load generators; preemptible (cheap), 0 nodes outside test windows
 locals {
-  node_groups = {
-    # observability + ingress + argo: steady, non-preemptible
-    system = { min = 2, max = 2, cores = 4, memory = 8, preemptible = false, labels = { pool = "system" } }
-    # api/web/worker: Cluster Autoscaler grows this pool when HPA adds pods
-    apps = { min = var.apps_nodes.min, max = var.apps_nodes.max, cores = var.apps_nodes.cores,
-             memory = var.apps_nodes.memory, preemptible = false, labels = { pool = "apps" } }
-    # k6 / browser load generators; preemptible (cheap), scaled to 0 outside test windows
-    loadgen = { min = 0, max = var.loadgen_nodes_max, cores = 8, memory = 16, preemptible = true,
-                labels = { pool = "loadgen" } }
-  }
+  pool_system  = { min = 2, max = 2, cores = 4, memory = 8, preemptible = false, labels = { pool = "system" } }
+  pool_apps    = { min = var.apps_nodes.min, max = var.apps_nodes.max, cores = var.apps_nodes.cores, memory = var.apps_nodes.memory, preemptible = false, labels = { pool = "apps" } }
+  pool_loadgen = { min = 0, max = var.loadgen_nodes_max, cores = 8, memory = 16, preemptible = true, labels = { pool = "loadgen" } }
+  node_groups  = { system = local.pool_system, apps = local.pool_apps, loadgen = local.pool_loadgen }
 }
 
 resource "yandex_kubernetes_node_group" "pools" {
-  for_each   = { for k, v in local.node_groups : k => v if v.max > 0 }
-  cluster_id = yandex_kubernetes_cluster.main.id
-  name       = "zannote-${each.key}"
-  version    = var.k8s_version
+  for_each    = { for k, v in local.node_groups : k => v if v.max > 0 }
+  cluster_id  = yandex_kubernetes_cluster.main.id
+  name        = "zannote-${each.key}"
+  version     = var.k8s_version
   node_labels = each.value.labels
   instance_template {
     platform_id = "standard-v3"
@@ -90,13 +89,17 @@ resource "yandex_kubernetes_node_group" "pools" {
       type = "network-ssd"
       size = 64
     }
-    scheduling_policy { preemptible = each.value.preemptible }
+    scheduling_policy {
+      preemptible = each.value.preemptible
+    }
     network_interface {
       subnet_ids         = [yandex_vpc_subnet.kz1a.id]
       security_group_ids = [yandex_vpc_security_group.k8s_public.id]
       nat                = true
     }
-    container_runtime { type = "containerd" }
+    container_runtime {
+      type = "containerd"
+    }
   }
   scale_policy {
     auto_scale {
@@ -106,7 +109,9 @@ resource "yandex_kubernetes_node_group" "pools" {
     }
   }
   allocation_policy {
-    location { zone = var.zone }
+    location {
+      zone = var.zone
+    }
   }
   node_taints = each.key == "loadgen" ? ["dedicated=loadgen:NoSchedule"] : []
 }
