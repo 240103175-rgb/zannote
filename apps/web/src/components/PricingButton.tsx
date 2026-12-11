@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { api, errorText } from "@/lib/api/client";
+import { safeCheckoutUrl } from "@/lib/checkout";
 
 /** Fake-door + real checkout: logs intent, then sends the user to Polar checkout. */
 export function PricingButton({ plan }: { plan: "pro" | "team" }) {
@@ -19,8 +20,12 @@ export function PricingButton({ plan }: { plan: "pro" | "team" }) {
       window.location.href = `/login?next=/&intent=${plan}`;
       return;
     }
-    if (data) window.location.href = data.checkout_url;
-    else setMsg(errorText(error));
+    const target = data ? safeCheckoutUrl(data.checkout_url, window.location.origin) : null;
+    if (target) {
+      window.location.assign(target);
+      return;
+    }
+    setMsg(data ? "Не удалось открыть оплату: неожиданный адрес" : errorText(error));
     setBusy(false);
   }
 

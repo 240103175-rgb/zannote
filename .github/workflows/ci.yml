@@ -132,12 +132,16 @@ jobs:
         with: { sarif_file: semgrep.sarif }
       - name: Dependency + IaC misconfig scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with: { scan-type: fs, severity: "CRITICAL,HIGH", exit-code: "1", ignore-unfixed: true, scanners: "vuln,misconfig,secret" }
+        with: { scan-type: fs, severity: "CRITICAL,HIGH", exit-code: "1", ignore-unfixed: true, scanners: "vuln,misconfig,secret", format: json, output: trivy-fs.json }
+      - name: Report dependency / IaC / secret findings as annotations
+        if: always()
+        run: python3 scripts/ci/trivy_annotate.py trivy-fs.json
 
   images:
     needs: [api, web]
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false # a transient registry error in one image must not cancel the others
       matrix:
         include:
           - { name: api, context: apps/api }
@@ -153,15 +157,7 @@ jobs:
         with: { image-ref: "zannote/${{ matrix.name }}:${{ github.sha }}", severity: CRITICAL, exit-code: "1", ignore-unfixed: true, format: json, output: trivy.json }
       - name: Report image vulnerabilities as annotations
         if: always()
-        run: |
-          [ -f trivy.json ] || exit 0
-          python3 - <<'PY'
-          import json
-          d = json.load(open("trivy.json"))
-          for r in d.get("Results", []):
-              for v in r.get("Vulnerabilities") or []:
-                  print(f"::error title={v['VulnerabilityID']} {v['PkgName']}::{v['PkgName']} {v.get('InstalledVersion')} -> {v.get('FixedVersion')} in {r.get('Target')} ({v.get('Title', '')[:120]})")
-          PY
+        run: python3 scripts/ci/trivy_annotate.py trivy.json
 
   k8s-manifests:
     runs-on: ubuntu-latest
