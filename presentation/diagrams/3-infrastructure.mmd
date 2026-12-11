@@ -1,0 +1,33 @@
+flowchart TB
+  DNS[Cloud DNS zannote.kz<br/>@ app api dev obs → KZ IP] --> IP[Public IP<br/>DDoS protection]
+  IP --> NLB[Network Load Balancer]
+  subgraph YC["Yandex Cloud kz1 · Karaganda · 100% Terraform"]
+    NLB --> NG
+    subgraph K8S["Managed Kubernetes"]
+      subgraph SYS["pool: system"]
+        NG[ingress-nginx<br/>TLS 1.2/1.3, HSTS, CRS]
+        CM[cert-manager<br/>Let's Encrypt]
+        ARGO[Argo CD + Rollouts]
+        OBS[OTel collector · Prometheus<br/>Loki · Tempo · Grafana]
+        ONC[AI on-call responder<br/>read-only]
+      end
+      subgraph APPS["pool: apps (autoscaled)"]
+        PROD[zannote-prod<br/>api canary · web · worker<br/>HPA + PDB + probes]
+        DEV[zannote-dev<br/>phone-deployed builds]
+      end
+      LG[pool: loadgen<br/>preemptible, 0..N<br/>k6-operator]
+    end
+    PG[(Managed PostgreSQL 16<br/>pgvector · Odyssey pooler<br/>daily backups + PITR)]
+    VK[(Managed Valkey)]
+    CR[Container Registry]
+    LB[Lockbox → External Secrets]
+    S3[Object Storage<br/>tfstate · dumps]
+  end
+  NG --> PROD & DEV
+  NG --> OBS
+  PROD --> PG & VK
+  DEV --> PG
+  OBS --> ONC --> TG[📱 Telegram team chat]
+  GH[GitHub Actions<br/>OIDC, Trivy, gitleaks, semgrep] --> CR
+  GH --> ARGO --> PROD
+  LB --> PROD
