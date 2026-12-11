@@ -1,0 +1,59 @@
+"""Typed settings from env (`ZN_*`); see `.env.example`. No real secrets have defaults."""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="ZN_", env_file=".env", extra="ignore")
+
+    env: Literal["local", "test", "dev", "prod"] = "local"
+    service_name: str = "zannote-api"
+    public_web_url: str = "http://localhost:3000"
+    public_api_url: str = "http://localhost:8000"
+
+    database_url: str = "postgresql+asyncpg://zannote:zannote@localhost:5432/zannote"
+    db_pool_size: int = 10
+    db_max_overflow: int = 5
+    redis_url: str = "redis://localhost:6379/0"
+
+    session_secret: SecretStr = SecretStr("dev-only-change-me-dev-only-change-me")
+    session_ttl_seconds: int = 60 * 60 * 24 * 14
+
+    # External integrations. `fake` mode = deterministic offline mocks (CI, load tests).
+    llm_mode: Literal["gemini", "fake"] = "fake"
+    gemini_api_key: SecretStr = SecretStr("")
+    gemini_model: str = "gemini-2.5-flash"
+    gemini_embed_model: str = "gemini-embedding-001"
+    embedding_dim: int = 768
+
+    google_client_id: str = ""
+    google_client_secret: SecretStr = SecretStr("")
+    dev_login_enabled: bool = True  # NEVER true in prod (enforced in main.py)
+
+    polar_mode: Literal["sandbox", "production", "fake"] = "fake"
+    polar_access_token: SecretStr = SecretStr("")
+    polar_webhook_secret: SecretStr = SecretStr("whsec_dev")
+    polar_product_pro: str = ""
+    polar_product_team: str = ""
+
+    telegram_mode: Literal["live", "fake"] = "fake"
+    telegram_bot_token: SecretStr = SecretStr("")
+    telegram_webhook_secret: SecretStr = SecretStr("tg-dev-secret")
+
+    retrieval_top_k: int = 8
+    retrieval_candidates: int = 40
+    min_similarity: float = 0.30
+    max_dropped_sentence_ratio: float = 0.3
+
+    rate_limit_per_minute: int = 30
+    otel_endpoint: str = ""  # e.g. http://otel-collector.observability:4317
+    log_level: str = "INFO"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

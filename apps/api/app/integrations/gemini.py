@@ -1,0 +1,178 @@
+"""Gemini client (embeddings + structured generation) with a deterministic offline fake.
+
+`ZN_LLM_MODE=fake` is used in CI, E2E and load tests so we never depend on, or pay for,
+the live API there (requirement 2.5 / 2.6 cost safety).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import re
+from dataclasses import dataclass
+from typing import Any, Protocol
+
+import httpx
+
+from app.core.config import Settings
+from app.core.resilience import CircuitBreaker, RetryableError, RetryPolicy, resilient
+
+BASE = "https://generativelanguage.googleapis.com/v1beta"
+TOKEN_RE = re.compile(r"\w+", re.UNICODE)
+
+ANSWER_SCHEMA: dict[str, Any] = {
+    "type": "OBJECT",
+    "properties": {
+        "sentences": {
+            "type": "ARRAY",
+            "items": {
+                "type": "OBJECT",
+                "properties": {
+                    "text": {"type": "STRING"},
+                    "sources": {"type": "ARRAY", "items": {"type": "INTEGER"}},
+                },
+                "required": ["text", "sources"],
+            },
+        }
+    },
+    "required": ["sentences"],
+}
+
+
+@dataclass(frozen=True)
+class Generation:
+    sentences: list[dict[str, Any]]
+    prompt_tokens: int
+    completion_tokens: int
+    model: str
+
+
+class LLM(Protocol):
+    async def embed(self, texts: list[str]) -> list[list[float]]: ...
+    async def answer(self, system: str, prompt: str, n_sources: int) -> Generation: ...
+
+
+def _tokens(text: str) -> list[str]:
+    return [t.lower() for t in TOKEN_RE.findall(text) if len(t) > 2]
+
+
+def _stem(tok: str) -> str:
+    return tok[:6]  # crude ru/kk stemming: good enough for a deterministic fake
+
+
+class FakeLLM:
+    """Hashing-trick embeddings + extractive answers. Deterministic and free."""
+
+    def __init__(self, dim: int) -> None:
+        self.dim = dim
+
+    async def embed(self, texts: list[str]) -> list[list[float]]:
+        out = []
+        for text in texts:
+            vec = [0.0] * self.dim
+            for tok in _tokens(text):
+                h = int.from_bytes(hashlib.blake2b(_stem(tok).encode(), digest_size=8).digest())
+                vec[h % self.dim] += 1.0 if (h >> 32) & 1 else -1.0
+            norm = math.sqrt(sum(v * v for v in vec)) or 1.0
+            out.append([v / norm for v in vec])
+        return out
+
+    async def answer(self, system: str, prompt: str, n_sources: int) -> Generation:
+        """Extractive: for the top-2 sources, return the first body sentence (skip headings)."""
+        blocks = re.findall(r"\[(\d+)\][^\n]*\n(.+?)(?=\n\n\[\d+\]|\n\nВопрос:)", prompt, re.S)
+        sentences = []
+        for num, body in blocks[: min(2, n_sources)]:
+            lines = [ln for ln in body.strip().splitlines() if ln.strip()]
+            if len(lines) > 1 and re.match(r"^\s*(Статья\s+\d|\d+-бап|Глава|\d+-тарау)", lines[0]):
+                lines = lines[1:]
+            text = " ".join(lines)
+            first = re.split(r"(?<=[^\d\s][.!?])\s", text, maxsplit=1)[0][:400]
+            sentences.append({"text": first, "sources": [int(num)]})
+        return Generation(sentences, len(prompt) // 4, 60, "fake-extractive")
+
+
+class GeminiLLM:
+    def __init__(self, settings: Settings, client: httpx.AsyncClient | None = None) -> None:
+        self.s = settings
+        self.client = client or httpx.AsyncClient(
+            base_url=BASE,
+            headers={"x-goog-api-key": settings.gemini_api_key.get_secret_value()},
+        )
+        self.gen_breaker = CircuitBreaker("gemini_generate", 5, 30)
+        self.embed_breaker = CircuitBreaker("gemini_embed", 5, 30)
+
+    async def _post(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
+        r = await self.client.post(path, json=body)
+        if r.status_code == 429 or r.status_code >= 500:
+            raise RetryableError(f"gemini {r.status_code}")
+        r.raise_for_status()
+        data: dict[str, Any] = r.json()
+        return data
+
+    async def embed(self, texts: list[str]) -> list[list[float]]:
+        model = f"models/{self.s.gemini_embed_model}"
+        body = {
+            "requests": [
+                {
+                    "model": model,
+                    "content": {"parts": [{"text": t}]},
+                    "outputDimensionality": self.s.embedding_dim,
+                }
+                for t in texts
+            ]
+        }
+        data = await resilient(
+            "gemini_embed",
+            lambda: self._post(f"/{model}:batchEmbedContents", body),
+            policy=RetryPolicy(attempts=3, timeout_s=10),
+            breaker=self.embed_breaker,
+        )
+        # Truncated (non-3072) gemini embeddings are not unit-normalised; normalise for cosine.
+        out = []
+        for e in data["embeddings"]:
+            v = e["values"]
+            n = math.sqrt(sum(x * x for x in v)) or 1.0
+            out.append([x / n for x in v])
+        return out
+
+    async def answer(self, system: str, prompt: str, n_sources: int) -> Generation:
+        body = {
+            "systemInstruction": {"parts": [{"text": system}]},
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "temperature": 0.1,
+                # grounded extraction needs no long reasoning; thinking tokens are billed as output
+                "thinkingConfig": {"thinkingBudget": 0},
+                "responseMimeType": "application/json",
+                "responseSchema": ANSWER_SCHEMA,
+            },
+        }
+        data = await resilient(
+            "gemini_generate",
+            lambda: self._post(f"/models/{self.s.gemini_model}:generateContent", body),
+            policy=RetryPolicy(attempts=2, timeout_s=25),
+            breaker=self.gen_breaker,
+        )
+        text = data["candidates"][0]["content"]["parts"][0]["text"]
+        usage = data.get("usageMetadata", {})
+        return Generation(
+            json.loads(text)["sentences"],
+            int(usage.get("promptTokenCount", 0)),
+            int(usage.get("candidatesTokenCount", 0)),
+            self.s.gemini_model,
+        )
+
+
+_llm: LLM | None = None
+
+
+def get_llm(settings: Settings) -> LLM:
+    global _llm
+    if _llm is None:
+        _llm = (
+            GeminiLLM(settings)
+            if settings.llm_mode == "gemini"
+            else FakeLLM(settings.embedding_dim)
+        )
+    return _llm

@@ -1,0 +1,97 @@
+from __future__ import annotations
+
+import time
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+
+import structlog
+from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
+from opentelemetry.instrumentation.redis import RedisInstrumentor
+from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
+from prometheus_client import Histogram
+from redis.asyncio import Redis
+
+from app.api.routes import auth, billing, health, notebooks, questions, sources, telegram
+from app.core.config import get_settings
+from app.core.resilience import CircuitOpenError
+from app.core.telemetry import configure_logging, configure_tracing
+from app.db import get_engine
+
+log = structlog.get_logger()
+HTTP_LATENCY = Histogram(
+    "zn_http_request_duration_seconds",
+    "HTTP latency (RED)",
+    ["method", "route", "status"],
+    buckets=(0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10),
+)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    settings = get_settings()
+    if settings.env == "prod" and settings.dev_login_enabled:
+        raise RuntimeError("ZN_DEV_LOGIN_ENABLED must be false in prod")
+    app.state.redis = Redis.from_url(settings.redis_url)
+    if settings.env != "test":
+        from arq import create_pool
+        from arq.connections import RedisSettings
+
+        app.state.arq = await create_pool(RedisSettings.from_dsn(settings.redis_url))
+    yield
+    await app.state.redis.aclose()
+    await get_engine().dispose()
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    configure_tracing(settings)
+    app = FastAPI(
+        title="ZanNote API",
+        version="1.0.0",
+        summary="Source-grounded AI research notebooks for Kazakhstan law",
+        lifespan=lifespan,
+        openapi_url="/openapi.json",
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[settings.public_web_url],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.middleware("http")
+    async def red_metrics(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        start = time.perf_counter()
+        response = await call_next(request)
+        route = request.scope.get("route")
+        path = getattr(route, "path", "unmatched")
+        HTTP_LATENCY.labels(request.method, path, str(response.status_code)).observe(
+            time.perf_counter() - start
+        )
+        return response
+
+    @app.exception_handler(CircuitOpenError)
+    async def circuit_open(_: Request, exc: CircuitOpenError) -> JSONResponse:
+        return JSONResponse({"detail": f"{exc.name}_unavailable"}, status_code=503)
+
+    for module in (health, auth, notebooks, sources, questions, billing, telegram):
+        app.include_router(module.router)
+
+    FastAPIInstrumentor.instrument_app(app, excluded_urls="healthz,readyz,metrics")
+    SQLAlchemyInstrumentor().instrument(  # type: ignore[no-untyped-call]
+        engine=get_engine().sync_engine
+    )
+    RedisInstrumentor().instrument()  # type: ignore[no-untyped-call]
+    HTTPXClientInstrumentor().instrument()  # type: ignore[no-untyped-call]
+    return app
+
+
+app = create_app()

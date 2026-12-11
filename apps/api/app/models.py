@@ -1,0 +1,238 @@
+from __future__ import annotations
+
+import enum
+import uuid
+from datetime import datetime
+from typing import Any
+
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import (
+    BigInteger,
+    Computed,
+    DateTime,
+    Enum,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+EMBED_DIM = 768
+
+
+class Base(DeclarativeBase):
+    # fetch server defaults (created_at) via RETURNING so async code never lazy-loads
+    __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012
+
+
+def _uuid() -> Mapped[uuid.UUID]:
+    return mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+
+
+def _now() -> Mapped[datetime]:
+    return mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class Role(enum.StrEnum):
+    owner = "owner"
+    editor = "editor"
+    viewer = "viewer"
+
+
+class SourceKind(enum.StrEnum):
+    adilet = "adilet"
+    pdf = "pdf"
+    docx = "docx"
+    text = "text"
+    url = "url"
+
+
+class SourceStatus(enum.StrEnum):
+    queued = "queued"
+    processing = "processing"
+    ready = "ready"
+    failed = "failed"
+    failed_retryable = "failed_retryable"
+
+
+class AnswerStatus(enum.StrEnum):
+    ok = "ok"
+    insufficient_context = "insufficient_context"
+    llm_unavailable = "llm_unavailable"
+
+
+class Plan(enum.StrEnum):
+    free = "free"
+    pro = "pro"
+    team = "team"
+
+
+class Channel(enum.StrEnum):
+    web = "web"
+    telegram = "telegram"
+
+
+def _enum(e: type[enum.Enum], name: str) -> Enum:
+    return Enum(e, name=name, values_callable=lambda x: [m.value for m in x])
+
+
+class AppUser(Base):
+    __tablename__ = "app_user"
+    id: Mapped[uuid.UUID] = _uuid()
+    email: Mapped[str] = mapped_column(String(320), unique=True)
+    google_sub: Mapped[str | None] = mapped_column(String(64), unique=True)
+    display_name: Mapped[str] = mapped_column(String(200))
+    locale: Mapped[str] = mapped_column(String(2), default="ru")
+    telegram_chat_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
+    created_at: Mapped[datetime] = _now()
+
+
+class Notebook(Base):
+    __tablename__ = "notebook"
+    id: Mapped[uuid.UUID] = _uuid()
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("app_user.id"), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = _now()
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class NotebookMember(Base):
+    __tablename__ = "notebook_member"
+    notebook_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("notebook.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("app_user.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    role: Mapped[Role] = mapped_column(_enum(Role, "member_role"))
+
+
+class ShareLink(Base):
+    __tablename__ = "share_link"
+    id: Mapped[uuid.UUID] = _uuid()
+    notebook_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("notebook.id", ondelete="CASCADE"), index=True
+    )
+    token: Mapped[str] = mapped_column(String(64), unique=True)
+    role: Mapped[Role] = mapped_column(_enum(Role, "member_role"))
+    created_at: Mapped[datetime] = _now()
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Source(Base):
+    __tablename__ = "source"
+    __table_args__ = (UniqueConstraint("notebook_id", "content_sha256"),)
+    id: Mapped[uuid.UUID] = _uuid()
+    notebook_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("notebook.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[SourceKind] = mapped_column(_enum(SourceKind, "source_kind"))
+    uri: Mapped[str | None] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(String(500))
+    status: Mapped[SourceStatus] = mapped_column(
+        _enum(SourceStatus, "source_status"), default=SourceStatus.queued
+    )
+    content_sha256: Mapped[str] = mapped_column(String(64))
+    raw_text: Mapped[str | None] = mapped_column(Text)
+    error: Mapped[str | None] = mapped_column(Text)
+    chunk_count: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = _now()
+
+
+class Chunk(Base):
+    __tablename__ = "chunk"
+    __table_args__ = (
+        Index("ix_chunk_source_ord", "source_id", "ord"),
+        Index("ix_chunk_tsv", "tsv", postgresql_using="gin"),
+        Index(
+            "ix_chunk_embedding_hnsw",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+    )
+    id: Mapped[uuid.UUID] = _uuid()
+    source_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("source.id", ondelete="CASCADE"))
+    notebook_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("notebook.id", ondelete="CASCADE"), index=True
+    )
+    ord: Mapped[int] = mapped_column(Integer)
+    path: Mapped[str] = mapped_column(Text)
+    text: Mapped[str] = mapped_column(Text)
+    char_start: Mapped[int] = mapped_column(Integer)
+    char_end: Mapped[int] = mapped_column(Integer)
+    tsv: Mapped[Any] = mapped_column(
+        TSVECTOR, Computed("to_tsvector('simple', path || ' ' || text)", persisted=True)
+    )
+    embedding: Mapped[list[float]] = mapped_column(Vector(EMBED_DIM))
+
+
+class Question(Base):
+    __tablename__ = "question"
+    id: Mapped[uuid.UUID] = _uuid()
+    notebook_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("notebook.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("app_user.id"))
+    text: Mapped[str] = mapped_column(Text)
+    lang: Mapped[str] = mapped_column(String(2))
+    channel: Mapped[Channel] = mapped_column(_enum(Channel, "channel"), default=Channel.web)
+    created_at: Mapped[datetime] = _now()
+
+
+class Answer(Base):
+    __tablename__ = "answer"
+    id: Mapped[uuid.UUID] = _uuid()
+    question_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("question.id", ondelete="CASCADE"), unique=True
+    )
+    status: Mapped[AnswerStatus] = mapped_column(_enum(AnswerStatus, "answer_status"))
+    sentences: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+    model: Mapped[str] = mapped_column(String(100))
+    prompt_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    completion_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    latency_ms: Mapped[int] = mapped_column(Integer, default=0)
+    public_slug: Mapped[str | None] = mapped_column(String(32), unique=True)
+    created_at: Mapped[datetime] = _now()
+
+
+class Citation(Base):
+    __tablename__ = "citation"
+    answer_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("answer.id", ondelete="CASCADE"), primary_key=True
+    )
+    sentence_idx: Mapped[int] = mapped_column(Integer, primary_key=True)
+    chunk_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("chunk.id", ondelete="CASCADE"), primary_key=True
+    )
+    score: Mapped[float] = mapped_column(Float)
+
+
+class Subscription(Base):
+    __tablename__ = "subscription"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("app_user.id"), primary_key=True)
+    plan: Mapped[Plan] = mapped_column(_enum(Plan, "plan"), default=Plan.free)
+    polar_subscription_id: Mapped[str | None] = mapped_column(String(100), unique=True)
+    status: Mapped[str] = mapped_column(String(30), default="active")
+    current_period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class UsageCounter(Base):
+    __tablename__ = "usage_counter"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("app_user.id"), primary_key=True)
+    period: Mapped[str] = mapped_column(String(6), primary_key=True)
+    questions: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class WebhookEvent(Base):
+    __tablename__ = "webhook_event"
+    provider: Mapped[str] = mapped_column(String(20), primary_key=True)
+    event_id: Mapped[str] = mapped_column(String(200), primary_key=True)
+    payload_sha256: Mapped[str] = mapped_column(String(64))
+    received_at: Mapped[datetime] = _now()
