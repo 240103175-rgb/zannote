@@ -1,0 +1,84 @@
+# SLOs (docs/infra/SLO.md): availability 99.5 % (api, 30d), read p95 <= 300 ms, answer p95 <= 8 s.
+# Multi-window burn-rate alerts page the team phone via Alertmanager -> AI on-call responder.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: zannote-slo
+  namespace: observability
+  labels: { release: kube-prometheus-stack }
+spec:
+  groups:
+    - name: zannote-recording
+      rules:
+        - record: zn:http_requests:rate5m
+          expr: sum by (namespace) (rate(zn_http_request_duration_seconds_count[5m]))
+        - record: zn:http_errors:ratio_rate5m
+          expr: |
+            sum by (namespace) (rate(zn_http_request_duration_seconds_count{status=~"5.."}[5m]))
+            / clamp_min(sum by (namespace) (rate(zn_http_request_duration_seconds_count[5m])), 1e-9)
+        - record: zn:http_errors:ratio_rate1h
+          expr: |
+            sum by (namespace) (rate(zn_http_request_duration_seconds_count{status=~"5.."}[1h]))
+            / clamp_min(sum by (namespace) (rate(zn_http_request_duration_seconds_count[1h])), 1e-9)
+    - name: zannote-slo-alerts
+      rules:
+        - alert: ApiErrorBudgetFastBurn
+          # 14.4x burn of a 0.5 % budget over 1h and 5m windows => 2 % budget gone in 1h
+          expr: zn:http_errors:ratio_rate1h{namespace="zannote-prod"} > (14.4 * 0.005)
+                and zn:http_errors:ratio_rate5m{namespace="zannote-prod"} > (14.4 * 0.005)
+          for: 1m
+          labels: { severity: page }
+          annotations:
+            summary: "API 5xx ratio {{ $value | humanizePercentage }} — burning the 30-day error budget fast"
+            runbook: docs/infra/RUNBOOKS.md#rb1-api-5xx-spike
+        - alert: ApiHighErrorRate
+          expr: zn:http_errors:ratio_rate5m{namespace="zannote-prod"} > 0.05
+          for: 1m
+          labels: { severity: page }
+          annotations:
+            summary: "API 5xx above 5 % for 1 minute"
+            runbook: docs/infra/RUNBOOKS.md#rb1-api-5xx-spike
+        - alert: ApiReadLatencyP95
+          expr: |
+            histogram_quantile(0.95, sum by (le) (rate(zn_http_request_duration_seconds_bucket{
+              namespace="zannote-prod", method="GET"}[5m]))) > 0.3
+          for: 5m
+          labels: { severity: page }
+          annotations:
+            summary: "Read p95 {{ $value | humanizeDuration }} > 300 ms SLO"
+            runbook: docs/infra/RUNBOOKS.md#rb2-latency-slo-breach
+        - alert: AnswerLatencyP95
+          expr: histogram_quantile(0.95, sum by (le) (rate(zn_answer_latency_seconds_bucket[10m]))) > 8
+          for: 5m
+          labels: { severity: page }
+          annotations:
+            summary: "Answer p95 {{ $value | humanizeDuration }} > 8 s SLO"
+            runbook: docs/infra/RUNBOOKS.md#rb2-latency-slo-breach
+        - alert: ApiDown
+          expr: sum(kube_deployment_status_replicas_available{namespace="zannote-prod", deployment=~".*-web"}) == 0
+                or absent(up{namespace="zannote-prod", job=~".*api.*"} == 1)
+          for: 1m
+          labels: { severity: page }
+          annotations:
+            summary: "prod has no ready api/web pods"
+            runbook: docs/infra/RUNBOOKS.md#rb3-pods-crashlooping
+        - alert: ExternalIntegrationCircuitOpen
+          expr: max by (integration) (zn_circuit_open) == 1
+          for: 2m
+          labels: { severity: page }
+          annotations:
+            summary: "Circuit breaker open for {{ $labels.integration }} (degraded mode)"
+            runbook: docs/infra/RUNBOOKS.md#rb4-third-party-outage
+        - alert: PostgresConnectionsSaturated
+          expr: sum(pg_stat_activity_count) / 400 > 0.85
+          for: 5m
+          labels: { severity: page }
+          annotations:
+            summary: "Postgres connections at {{ $value | humanizePercentage }} of max_connections"
+            runbook: docs/infra/RUNBOOKS.md#rb5-db-connection-exhaustion
+        - alert: PodCrashLooping
+          expr: increase(kube_pod_container_status_restarts_total{namespace="zannote-prod"}[10m]) > 3
+          labels: { severity: ticket }
+          annotations:
+            summary: "{{ $labels.pod }} restarted {{ $value }} times in 10m"
+            runbook: docs/infra/RUNBOOKS.md#rb3-pods-crashlooping

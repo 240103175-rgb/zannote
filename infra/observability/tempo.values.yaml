@@ -1,0 +1,7 @@
+tempo:
+  retention: 72h
+  metricsGenerator:
+    enabled: true
+    remoteWriteUrl: http://kube-prometheus-stack-prometheus.observability:9090/api/v1/write
+persistence: { enabled: true, size: 20Gi }
+nodeSelector: { pool: system }
