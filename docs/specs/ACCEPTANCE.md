@@ -1,0 +1,16 @@
+# Acceptance criteria (Gherkin) → automated proof
+
+| ID | Scenario | Proven by |
+|---|---|---|
+| AC1 | **Given** a notebook with the Labour Code **When** I ask about dismissal during sick leave **Then** every answer sentence has ≥ 1 citation, one of them to the relevant article | `test_core_flow_cited_answer`, E2E `ask a question and open the cited article` |
+| AC2 | **Given** a citation **When** I click it **Then** the viewer opens that fragment and highlights the supporting sentence; the fragment's offsets match the source text exactly | E2E (viewer `mark.cited`), `test_offsets_are_exact`, `test_core_flow_cited_answer` |
+| AC3 | **Given** a question not covered by my sources **Then** the answer is "not in your sources" and no article is invented | `test_unrelated_question_refuses`, E2E refusal test, evals `refusal_accuracy` |
+| AC4 | **Given** a model sentence citing an article absent from the cited chunk **Then** that sentence is removed | `test_hallucinated_article_number_is_dropped`, `test_all_russian_case_forms_of_statya_are_checked` |
+| AC5 | **Given** I'm not a member of a notebook **Then** every notebook/chunk/answer endpoint returns 404 | `test_idor_other_user_gets_404`, red-team probe |
+| AC6 | **Given** a viewer share link **Then** the viewer can ask but cannot add/delete sources | `test_share_link_viewer_can_ask_but_not_edit` |
+| AC7 | **Given** the free plan **Then** a 4th notebook / 51st question returns 402 | `test_free_plan_notebook_quota` |
+| AC8 | **Given** a Polar `subscription.active` event **Then** the plan becomes Pro exactly once, even if the webhook is delivered twice; unsigned events are rejected | `test_polar_webhook_upgrades_plan_idempotently`, `test_polar_webhook_bad_signature` |
+| AC9 | **Given** a linked Telegram chat **When** I send a question **Then** I get a cited answer in Telegram | `test_telegram_link_and_ask` |
+| AC10 | **Given** a verified answer **When** I publish it **Then** a public page with citations exists, and only the author can publish | `test_publish_answer_public_page` |
+| AC11 | **Given** an `adilet` source with a non-adilet host, or a private/loopback URL **Then** it is rejected (SSRF) | `test_adilet_kind_requires_adilet_host`, `test_ssrf_guard_blocks_private_hosts` |
+| AC12 | **Given** Gemini fails **Then** retries with jitter, the circuit opens, and the user gets `llm_unavailable`, not a 500 | `test_retries_then_succeeds`, `test_circuit_opens_and_half_opens` |

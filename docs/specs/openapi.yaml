@@ -1,0 +1,1465 @@
+openapi: 3.1.0
+info:
+  title: ZanNote API
+  summary: Source-grounded AI research notebooks for Kazakhstan law
+  version: 1.0.0
+paths:
+  /v1/auth/dev-login:
+    post:
+      tags:
+      - auth
+      summary: Dev Login
+      description: Passwordless login for local/dev/E2E/load tests. Disabled in prod.
+      operationId: devLogin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DevLoginIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/auth/google/start:
+    get:
+      tags:
+      - auth
+      summary: Google Start
+      operationId: googleStart
+      responses:
+        '307':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+  /v1/auth/google/callback:
+    get:
+      tags:
+      - auth
+      summary: Google Callback
+      operationId: googleCallback
+      parameters:
+      - name: code
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Code
+      - name: state
+        in: query
+        required: true
+        schema:
+          type: string
+          title: State
+      - name: zn_oauth_state
+        in: cookie
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Zn Oauth State
+      responses:
+        '307':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/auth/logout:
+    post:
+      tags:
+      - auth
+      summary: Logout
+      operationId: logout
+      responses:
+        '204':
+          description: Successful Response
+  /v1/me:
+    get:
+      tags:
+      - auth
+      summary: Me
+      operationId: getMe
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks:
+    get:
+      tags:
+      - notebooks
+      summary: List Notebooks
+      operationId: listNotebooks
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotebookList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - notebooks
+      summary: Create Notebook
+      operationId: createNotebook
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotebookIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotebookOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}:
+    get:
+      tags:
+      - notebooks
+      summary: Get Notebook
+      operationId: getNotebook
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotebookOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - notebooks
+      summary: Rename Notebook
+      operationId: renameNotebook
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotebookIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotebookOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - notebooks
+      summary: Delete Notebook
+      operationId: deleteNotebook
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/share-links:
+    post:
+      tags:
+      - notebooks
+      summary: Create Share Link
+      operationId: createShareLink
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShareLinkIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShareLinkOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/share-links/{token}/accept:
+    post:
+      tags:
+      - notebooks
+      summary: Accept Share Link
+      operationId: acceptShareLink
+      parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Token
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotebookOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/sources:
+    get:
+      tags:
+      - sources
+      summary: List Sources
+      operationId: listSources
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/sources/url:
+    post:
+      tags:
+      - sources
+      summary: Add Url Source
+      operationId: addUrlSource
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourceUrlIn'
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/sources/text:
+    post:
+      tags:
+      - sources
+      summary: Add Text Source
+      operationId: addTextSource
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SourceTextIn'
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/sources/file:
+    post:
+      tags:
+      - sources
+      summary: Upload Source File
+      operationId: uploadSourceFile
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_uploadSourceFile'
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/sources/{source_id}/retry:
+    post:
+      tags:
+      - sources
+      summary: Retry Source
+      operationId: retrySource
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: source_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Source Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/sources/{source_id}:
+    delete:
+      tags:
+      - sources
+      summary: Delete Source
+      operationId: deleteSource
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: source_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Source Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/chunks/{chunk_id}:
+    get:
+      tags:
+      - sources
+      summary: Get Chunk
+      operationId: getChunk
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: chunk_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Chunk Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChunkOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/questions:
+    post:
+      tags:
+      - questions
+      summary: Ask Question
+      operationId: askQuestion
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuestionIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnswerOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/answers:
+    get:
+      tags:
+      - questions
+      summary: List Answers
+      operationId: listAnswers
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 50
+          minimum: 1
+          default: 20
+          title: Limit
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnswerList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/answers/{answer_id}/publish:
+    post:
+      tags:
+      - questions
+      summary: Publish Answer
+      description: 'Growth loop: a public, indexable page for a verified answer (question + citations).'
+      operationId: publishAnswer
+      parameters:
+      - name: answer_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Answer Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/public/answers/{slug}:
+    get:
+      tags:
+      - questions
+      - public
+      summary: Get Public Answer
+      operationId: getPublicAnswer
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Slug
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnswerOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/billing/usage:
+    get:
+      tags:
+      - billing
+      summary: Usage
+      operationId: getUsage
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsageOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/billing/checkout:
+    post:
+      tags:
+      - billing
+      summary: Checkout
+      operationId: createCheckout
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/webhooks/polar:
+    post:
+      tags:
+      - billing
+      - webhooks
+      summary: Polar Webhook
+      operationId: polarWebhook
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookAck'
+  /v1/telegram/link:
+    post:
+      tags:
+      - telegram
+      summary: Create Link
+      operationId: createTelegramLink
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelegramLinkOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/webhooks/telegram:
+    post:
+      tags:
+      - telegram
+      - webhooks
+      summary: Telegram Webhook
+      operationId: telegramWebhook
+      parameters:
+      - name: x-telegram-bot-api-secret-token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Telegram-Bot-Api-Secret-Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookAck'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+components:
+  schemas:
+    AnswerList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AnswerOut'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: AnswerList
+    AnswerOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        question_id:
+          type: string
+          format: uuid
+          title: Question Id
+        question:
+          type: string
+          title: Question
+        status:
+          $ref: '#/components/schemas/AnswerStatus'
+        sentences:
+          items:
+            $ref: '#/components/schemas/SentenceOut'
+          type: array
+          title: Sentences
+        latency_ms:
+          type: integer
+          title: Latency Ms
+        public_slug:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Public Slug
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - question_id
+      - question
+      - status
+      - sentences
+      - latency_ms
+      - created_at
+      title: AnswerOut
+    AnswerStatus:
+      type: string
+      enum:
+      - ok
+      - insufficient_context
+      - llm_unavailable
+      title: AnswerStatus
+    Body_uploadSourceFile:
+      properties:
+        file:
+          type: string
+          format: binary
+          contentMediaType: application/octet-stream
+          title: File
+        title:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Title
+      type: object
+      required:
+      - file
+      title: Body_uploadSourceFile
+    CheckoutIn:
+      properties:
+        plan:
+          type: string
+          enum:
+          - pro
+          - team
+          title: Plan
+        utm_source:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Utm Source
+      type: object
+      required:
+      - plan
+      title: CheckoutIn
+    CheckoutOut:
+      properties:
+        checkout_url:
+          type: string
+          title: Checkout Url
+      type: object
+      required:
+      - checkout_url
+      title: CheckoutOut
+    ChunkOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        source_id:
+          type: string
+          format: uuid
+          title: Source Id
+        path:
+          type: string
+          title: Path
+        text:
+          type: string
+          title: Text
+        char_start:
+          type: integer
+          title: Char Start
+        char_end:
+          type: integer
+          title: Char End
+      type: object
+      required:
+      - id
+      - source_id
+      - path
+      - text
+      - char_start
+      - char_end
+      title: ChunkOut
+    CitationOut:
+      properties:
+        chunk_id:
+          type: string
+          format: uuid
+          title: Chunk Id
+        source_id:
+          type: string
+          format: uuid
+          title: Source Id
+        source_title:
+          type: string
+          title: Source Title
+        path:
+          type: string
+          title: Path
+        snippet:
+          type: string
+          title: Snippet
+      type: object
+      required:
+      - chunk_id
+      - source_id
+      - source_title
+      - path
+      - snippet
+      title: CitationOut
+    DevLoginIn:
+      properties:
+        email:
+          type: string
+          maxLength: 320
+          minLength: 3
+          pattern: ^[^@\s]+@[^@\s]+$
+          title: Email
+        display_name:
+          type: string
+          maxLength: 200
+          title: Display Name
+          default: Dev User
+      type: object
+      required:
+      - email
+      title: DevLoginIn
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    NotebookIn:
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Title
+      type: object
+      required:
+      - title
+      title: NotebookIn
+    NotebookList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/NotebookOut'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: NotebookList
+    NotebookOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        title:
+          type: string
+          title: Title
+        role:
+          $ref: '#/components/schemas/Role'
+        source_count:
+          type: integer
+          title: Source Count
+          default: 0
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - title
+      - role
+      - created_at
+      title: NotebookOut
+    Plan:
+      type: string
+      enum:
+      - free
+      - pro
+      - team
+      title: Plan
+    PublishOut:
+      properties:
+        public_slug:
+          type: string
+          title: Public Slug
+        url:
+          type: string
+          title: Url
+      type: object
+      required:
+      - public_slug
+      - url
+      title: PublishOut
+    QuestionIn:
+      properties:
+        text:
+          type: string
+          maxLength: 2000
+          minLength: 3
+          title: Text
+      type: object
+      required:
+      - text
+      title: QuestionIn
+    Role:
+      type: string
+      enum:
+      - owner
+      - editor
+      - viewer
+      title: Role
+    SentenceOut:
+      properties:
+        text:
+          type: string
+          title: Text
+        citations:
+          items:
+            $ref: '#/components/schemas/CitationOut'
+          type: array
+          title: Citations
+      type: object
+      required:
+      - text
+      - citations
+      title: SentenceOut
+    SessionOut:
+      properties:
+        token:
+          type: string
+          title: Token
+        user:
+          $ref: '#/components/schemas/UserOut'
+      type: object
+      required:
+      - token
+      - user
+      title: SessionOut
+    ShareLinkIn:
+      properties:
+        role:
+          type: string
+          enum:
+          - viewer
+          - editor
+          title: Role
+          default: viewer
+      type: object
+      title: ShareLinkIn
+    ShareLinkOut:
+      properties:
+        token:
+          type: string
+          title: Token
+        role:
+          $ref: '#/components/schemas/Role'
+        url:
+          type: string
+          title: Url
+      type: object
+      required:
+      - token
+      - role
+      - url
+      title: ShareLinkOut
+    SourceKind:
+      type: string
+      enum:
+      - adilet
+      - pdf
+      - docx
+      - text
+      - url
+      title: SourceKind
+    SourceList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/SourceOut'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: SourceList
+    SourceOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        kind:
+          $ref: '#/components/schemas/SourceKind'
+        title:
+          type: string
+          title: Title
+        uri:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Uri
+        status:
+          $ref: '#/components/schemas/SourceStatus'
+        chunk_count:
+          type: integer
+          title: Chunk Count
+        error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - kind
+      - title
+      - uri
+      - status
+      - chunk_count
+      - error
+      - created_at
+      title: SourceOut
+    SourceStatus:
+      type: string
+      enum:
+      - queued
+      - processing
+      - ready
+      - failed
+      - failed_retryable
+      title: SourceStatus
+    SourceTextIn:
+      properties:
+        title:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Title
+        text:
+          type: string
+          maxLength: 2000000
+          minLength: 20
+          title: Text
+      type: object
+      required:
+      - title
+      - text
+      title: SourceTextIn
+    SourceUrlIn:
+      properties:
+        kind:
+          type: string
+          enum:
+          - adilet
+          - url
+          title: Kind
+        url:
+          type: string
+          maxLength: 2083
+          minLength: 1
+          format: uri
+          title: Url
+      type: object
+      required:
+      - kind
+      - url
+      title: SourceUrlIn
+    TelegramLinkOut:
+      properties:
+        deep_link:
+          type: string
+          title: Deep Link
+      type: object
+      required:
+      - deep_link
+      title: TelegramLinkOut
+    UsageOut:
+      properties:
+        plan:
+          $ref: '#/components/schemas/Plan'
+        period:
+          type: string
+          title: Period
+        questions_used:
+          type: integer
+          title: Questions Used
+        questions_limit:
+          type: integer
+          title: Questions Limit
+        notebooks_used:
+          type: integer
+          title: Notebooks Used
+        notebooks_limit:
+          type: integer
+          title: Notebooks Limit
+      type: object
+      required:
+      - plan
+      - period
+      - questions_used
+      - questions_limit
+      - notebooks_used
+      - notebooks_limit
+      title: UsageOut
+    UserOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        email:
+          type: string
+          title: Email
+        display_name:
+          type: string
+          title: Display Name
+        locale:
+          type: string
+          title: Locale
+        plan:
+          $ref: '#/components/schemas/Plan'
+          default: free
+      type: object
+      required:
+      - id
+      - email
+      - display_name
+      - locale
+      title: UserOut
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+    WebhookAck:
+      properties:
+        ok:
+          type: boolean
+          title: Ok
+          default: true
+        duplicate:
+          type: boolean
+          title: Duplicate
+          default: false
+      type: object
+      title: WebhookAck
+servers:
+- url: https://api.zannote.kz
+  description: prod
+- url: https://dev.zannote.kz/api
+  description: dev (mobile-deployed)
+- url: http://localhost:8000
+  description: local
