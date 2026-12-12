@@ -1,30 +1,47 @@
 /* ZanNote design tokens.
-   Idea: a legal text you can trust is one you can see. The only loud element in the whole
-   product is the highlighter mark on the exact cited span; everything else stays quiet ink. */
+   Idea: the product puts two documents side by side — your contract and the law — and draws the
+   line between them. Colours come from the subject: Kazakhstan's sky blue for the product's own
+   voice (links, focus, beams), the sun's gold as the highlighter on the norm that proves a
+   finding, and red only for a clause that breaks the law. UI speaks in a modern grotesk (Onest);
+   documents are set in a reading serif (Literata) so a contract always looks like a document. */
 :root {
-  --paper: #f7f8f6;
+  --canvas: #f3f6f9;
   --sheet: #ffffff;
-  --ink: #18233a;
-  --graphite: #4a5262;
-  --rule: #d9dde3;
-  --seal: #1f6f63;
-  --seal-soft: #e3efec;
-  --marker: #f2e35b;
-  --danger: #b3261e;
+  --ink: #0b1f33;
+  --muted: #5a6b7d;
+  --line: #dce3ea;
+  --sky: #00afca;        /* flag sky: fills and decoration only (2.6:1 on white) */
+  --sky-ink: #006e86;    /* sky for text, links, focus (5.9:1) */
+  --sky-soft: #e2f4f8;
+  --marker: #ffd84d;     /* the sun: highlighter on the supporting norm */
+  --breach: #c21f35;     /* a clause that contradicts the law (5.9:1) */
+  --breach-soft: #fbe9ec;
+  --ok: #0f7a55;
+  --ok-soft: #e3f3ec;
 
-  --serif: "PT Serif", Georgia, serif;
-  --sans: "Golos Text", "Segoe UI", system-ui, sans-serif;
+  /* legacy names used across the app */
+  --paper: var(--canvas);
+  --graphite: var(--muted);
+  --rule: var(--line);
+  --seal: var(--sky-ink);
+  --seal-soft: var(--sky-soft);
+  --danger: var(--breach);
 
-  /* type scale ~1.25 */
+  --sans: "Onest Variable", "Segoe UI", system-ui, sans-serif;
+  --serif: "Literata Variable", Georgia, serif;
+
+  /* type scale ~1.25; display sizes for the landing */
   --t-sm: 0.875rem;
   --t-base: 1rem;
   --t-md: 1.25rem;
   --t-lg: 1.563rem;
   --t-xl: 2.441rem;
   --t-2xl: 3.052rem;
+  --t-display: clamp(2.5rem, 4.9vw, 4.25rem);
 
-  --r-chip: 4px;
-  --r-panel: 10px;
+  --r-chip: 6px;
+  --r-panel: 14px;
+  --shadow-sheet: 0 1px 2px rgba(11, 31, 51, 0.06), 0 12px 32px -12px rgba(11, 31, 51, 0.18);
 }
 
 * { box-sizing: border-box; }
@@ -40,26 +57,29 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 a { color: var(--seal); text-underline-offset: 3px; }
-:focus-visible { outline: 3px solid var(--seal); outline-offset: 2px; border-radius: 2px; }
-h1, h2, h3 { font-family: var(--serif); font-weight: 700; line-height: 1.15; margin: 0 0 0.5em; }
+:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; border-radius: 4px; }
+::selection { background: var(--sky-soft); }
+h1, h2, h3 { font-family: var(--sans); font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; margin: 0 0 0.5em; }
 
 .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
 
 /* Buttons */
 .btn {
-  display: inline-flex; align-items: center; gap: 8px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   font: 600 var(--t-base)/1 var(--sans);
-  padding: 12px 18px; border-radius: 6px; border: 1px solid var(--ink);
+  padding: 14px 20px; border-radius: 12px; border: 1px solid var(--ink);
   background: var(--ink); color: #fff; cursor: pointer; text-decoration: none;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
 }
-.btn:hover { background: #24345a; }
+.btn:hover { background: #17324f; }
+.btn:active { transform: translateY(1px); }
 .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
 .btn-quiet { background: transparent; color: var(--ink); border-color: var(--rule); }
 .btn-quiet:hover { background: var(--sheet); border-color: var(--ink); }
 
 input, textarea, select {
   font: inherit; color: inherit; width: 100%;
-  padding: 10px 12px; border: 1px solid var(--rule); border-radius: 6px; background: var(--sheet);
+  padding: 11px 13px; border: 1px solid var(--rule); border-radius: 10px; background: var(--sheet);
 }
 textarea { resize: vertical; }
 label { font-size: var(--t-sm); color: var(--graphite); display: block; margin-bottom: 4px; }
@@ -69,6 +89,12 @@ mark.cited {
   background: linear-gradient(transparent 12%, var(--marker) 12%, var(--marker) 88%, transparent 88%);
   color: inherit; padding: 0 2px;
   -webkit-box-decoration-break: clone; box-decoration-break: clone; /* each wrapped line gets its own marker */
+}
+
+/* A clause that breaks the law: the red wavy line everyone knows from spell-checkers */
+.breach {
+  text-decoration: underline wavy var(--breach); text-decoration-thickness: 1.5px;
+  text-underline-offset: 5px; text-decoration-skip-ink: none;
 }
 
 /* Citation chip: looks like a margin reference in a printed code */
@@ -94,3 +120,5 @@ mark.cited {
     animation: sweep 900ms 500ms ease-out forwards; }
   @keyframes sweep { to { background-size: 100% 76%; } }
 }
+
+@media (max-width: 640px) { .hide-sm { display: none !important; } }

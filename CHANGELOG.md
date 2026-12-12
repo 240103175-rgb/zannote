@@ -5,6 +5,11 @@ shipped it. Iteration-cycle entries record **feedback time → ship time** (targ
 
 ## [Unreleased]
 ### Added
+- **New design**: the landing now shows the product's job directly — a board where a contract is
+  wired to the Labour Code clause by clause (verdict, underlined breach, highlighted norm), revealed
+  by one scan animation. Kazakhstan-flag palette (sky blue for the product, the sun's gold as the
+  highlighter, red only for breaches), Onest for the UI and Literata for documents, both
+  self-hosted with Kazakh glyphs (no Google Fonts requests). Same tokens and verdict pills in the app.
 - **Contract review («Проверить договор»)**: add a law and your contract, and ZanNote checks every
   clause — «противоречит закону» / «соответствует» / «нормы в блокноте нет» — with the violating
   words underlined and the norm highlighted. Free: 3 reviews a month. Trigger: competitive
