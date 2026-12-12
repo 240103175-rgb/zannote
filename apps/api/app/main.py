@@ -15,7 +15,16 @@ from opentelemetry.instrumentation.sqlalchemy import SQLAlchemyInstrumentor
 from prometheus_client import Histogram
 from redis.asyncio import Redis
 
-from app.api.routes import auth, billing, health, notebooks, questions, sources, telegram
+from app.api.routes import (
+    auth,
+    billing,
+    health,
+    notebooks,
+    questions,
+    reviews,
+    sources,
+    telegram,
+)
 from app.core.config import get_settings
 from app.core.resilience import CircuitOpenError
 from app.core.telemetry import configure_logging, configure_tracing
@@ -82,7 +91,7 @@ def create_app() -> FastAPI:
     async def circuit_open(_: Request, exc: CircuitOpenError) -> JSONResponse:
         return JSONResponse({"detail": f"{exc.name}_unavailable"}, status_code=503)
 
-    for module in (health, auth, notebooks, sources, questions, billing, telegram):
+    for module in (health, auth, notebooks, sources, questions, reviews, billing, telegram):
         app.include_router(module.router)
 
     FastAPIInstrumentor.instrument_app(app, excluded_urls="healthz,readyz,metrics")

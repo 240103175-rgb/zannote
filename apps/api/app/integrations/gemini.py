@@ -40,6 +40,27 @@ ANSWER_SCHEMA: dict[str, Any] = {
 }
 
 
+REVIEW_SCHEMA: dict[str, Any] = {
+    "type": "OBJECT",
+    "properties": {
+        "verdict": {"type": "STRING", "enum": ["conflict", "compliant", "not_covered"]},
+        "explanation": ANSWER_SCHEMA["properties"]["sentences"],
+        "quote": {"type": "STRING"},
+    },
+    "required": ["verdict", "explanation", "quote"],
+}
+
+
+@dataclass(frozen=True)
+class Judgement:
+    verdict: str
+    explanation: list[dict[str, Any]]
+    quote: str
+    prompt_tokens: int
+    completion_tokens: int
+    model: str
+
+
 @dataclass(frozen=True)
 class Generation:
     sentences: list[dict[str, Any]]
@@ -51,6 +72,9 @@ class Generation:
 class LLM(Protocol):
     async def embed(self, texts: list[str]) -> list[list[float]]: ...
     async def answer(self, system: str, prompt: str, n_sources: int) -> Generation: ...
+    async def review_clause(
+        self, system: str, prompt: str, clause: str, sources: list[tuple[str, str]]
+    ) -> Judgement: ...
 
 
 def _tokens(text: str) -> list[str]:
@@ -90,6 +114,15 @@ class FakeLLM:
             first = re.split(r"(?<=[^\d\s][.!?])\s", text, maxsplit=1)[0][:400]
             sentences.append({"text": first, "sources": [int(num)]})
         return Generation(sentences, len(prompt) // 4, 60, "fake-extractive")
+
+    async def review_clause(
+        self, system: str, prompt: str, clause: str, sources: list[tuple[str, str]]
+    ) -> Judgement:
+        """Deterministic numeric-limit checker (hours, days, months) — see fake_judge."""
+        from app.integrations.fake_judge import judge
+
+        verdict, explanation, quote = judge(clause, sources)
+        return Judgement(verdict, explanation, quote, len(prompt) // 4, 40, "fake-limits")
 
 
 class GeminiLLM:
@@ -158,6 +191,36 @@ class GeminiLLM:
         usage = data.get("usageMetadata", {})
         return Generation(
             json.loads(text)["sentences"],
+            int(usage.get("promptTokenCount", 0)),
+            int(usage.get("candidatesTokenCount", 0)),
+            self.s.gemini_model,
+        )
+
+    async def review_clause(
+        self, system: str, prompt: str, clause: str, sources: list[tuple[str, str]]
+    ) -> Judgement:
+        body = {
+            "systemInstruction": {"parts": [{"text": system}]},
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "temperature": 0.0,
+                "thinkingConfig": {"thinkingBudget": 0},
+                "responseMimeType": "application/json",
+                "responseSchema": REVIEW_SCHEMA,
+            },
+        }
+        data = await resilient(
+            "gemini_review",
+            lambda: self._post(f"/models/{self.s.gemini_model}:generateContent", body),
+            policy=RetryPolicy(attempts=2, timeout_s=25),
+            breaker=self.gen_breaker,
+        )
+        out = json.loads(data["candidates"][0]["content"]["parts"][0]["text"])
+        usage = data.get("usageMetadata", {})
+        return Judgement(
+            str(out.get("verdict", "not_covered")),
+            list(out.get("explanation", [])),
+            str(out.get("quote", "")),
             int(usage.get("promptTokenCount", 0)),
             int(usage.get("candidatesTokenCount", 0)),
             self.s.gemini_model,

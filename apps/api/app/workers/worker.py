@@ -13,6 +13,7 @@ from app.db import get_sessionmaker
 from app.integrations.gemini import get_llm
 from app.models import SourceStatus
 from app.services.ingestion import ingest_source
+from app.services.review import run_review
 
 
 async def ingest(ctx: dict[str, Any], source_id: str) -> str:
@@ -26,6 +27,13 @@ async def ingest(ctx: dict[str, Any], source_id: str) -> str:
     return status.value
 
 
+async def review(ctx: dict[str, Any], review_id: str) -> str:
+    settings = get_settings()
+    async with get_sessionmaker()() as session:
+        status = await run_review(session, get_llm(settings), settings, uuid.UUID(review_id))
+    return status.value
+
+
 async def startup(_: dict[str, Any]) -> None:
     s = get_settings()
     configure_logging(s.log_level)
@@ -33,7 +41,7 @@ async def startup(_: dict[str, Any]) -> None:
 
 
 class WorkerSettings:
-    functions: ClassVar[list[Any]] = [ingest]
+    functions: ClassVar[list[Any]] = [ingest, review]
     on_startup = startup
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)
     max_jobs = 8

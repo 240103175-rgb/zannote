@@ -2,8 +2,9 @@
 
 **Problem.** People who work with Kazakhstan law (SME accountants, HR, in-house lawyers) lose
 hours finding and verifying the right article, and generic chatbots cite articles that don't
-exist. **Wedge:** your contracts + the exact laws they depend on, answered with clickable
-proof, shared with your team, hosted in Kazakhstan.
+exist. General questions are already answered for free by the state AI bot on adilet.zan.kz.
+**Wedge:** check *your* contract against the law clause by clause — each finding quotes the
+clause and opens the exact article — shared with your team, hosted in Kazakhstan.
 
 Architecture overview: ![app](diagrams/1-application.png)
 
@@ -14,6 +15,7 @@ Architecture overview: ![app](diagrams/1-application.png)
 | Mom Test interviews | `docs/product/cusdev-log.md` | __ / 15 (commitments: __) |
 | Kill criteria (set before interviews) | `competitive-teardown.md` | H1 __ · H2 __ · H3 __ |
 | Anti-wrapper side-by-side (10 questions) | `anti-wrapper.md` | ChatGPT correct articles __/10, invented __; ZanNote __/10, 0 invented |
+| Benchmark vs the Әділет bot (20 questions + 2 contracts) | `benchmark-vs-adilet.md` | questions: Әділет __/17, ZanNote __/17; contract violations found: Әділет __, ZanNote __ |
 | Fake door / checkout intent | landing UTM funnel | __ visits → __ signups → __ checkout clicks |
 | Cold outreach (100) | `outreach.md` | reply __ %, calls __, signups __ |
 | Concierge pilot (5) | `concierge-pilot.md` | |

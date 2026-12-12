@@ -41,6 +41,8 @@ jobs:
         run: uv run python ../../.claude/skills/zannote-invariants/scripts/check_invariants.py --static
       - name: RAG evals (deterministic golden set)
         run: uv run python -m evals.run --min-grounding 0.95 --min-citation-accuracy 0.9
+      - name: Contract-review evals (labelled clauses; numeric recall, 0 false conflicts)
+        run: uv run python -m evals.review_run
 
   web:
     runs-on: ubuntu-latest

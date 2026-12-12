@@ -1,0 +1,159 @@
+"""Contract review against real Postgres+pgvector (fake judge = numeric limits only)."""
+
+from __future__ import annotations
+
+import uuid
+from typing import Any
+
+import pytest
+
+from app.core.resilience import RetryableError
+from app.integrations import gemini
+
+pytestmark = pytest.mark.integration
+
+LAW = """Глава 4. Трудовой договор
+Статья 36. Условие об испытательном сроке в трудовом договоре
+2. Испытательный срок включается в трудовой стаж работника и не может превышать три месяца.
+
+Глава 6. Рабочее время
+Статья 68. Нормальная продолжительность рабочего времени
+1. Нормальная продолжительность рабочего времени не должна превышать 40 часов в неделю.
+2. В трудовом договоре может предусматриваться меньшая продолжительность рабочего времени.
+"""
+
+CONTRACT = """ТРУДОВОЙ ДОГОВОР № 17
+1. Испытательный срок
+1.1. Работнику устанавливается испытательный срок продолжительностью 6 месяцев.
+2. Рабочее время
+2.1. Продолжительность рабочего времени работника составляет 48 часов в неделю.
+2.2. Стороны обязуются не разглашать коммерческую тайну.
+"""
+
+
+async def login(client: Any) -> dict[str, str]:
+    r = await client.post("/v1/auth/dev-login", json={"email": f"r{uuid.uuid4().hex[:8]}@test.kz"})
+    return {"Authorization": f"Bearer {r.json()['token']}"}
+
+
+async def setup(client: Any, h: dict[str, str], with_law: bool = True) -> tuple[str, str]:
+    nb = (await client.post("/v1/notebooks", json={"title": "Договоры"}, headers=h)).json()["id"]
+    if with_law:
+        await client.post(
+            f"/v1/notebooks/{nb}/sources/text",
+            json={"title": "Трудовой кодекс РК", "text": LAW},
+            headers=h,
+        )
+    src = await client.post(
+        f"/v1/notebooks/{nb}/sources/text",
+        json={"title": "Трудовой договор № 17", "text": CONTRACT},
+        headers=h,
+    )
+    return nb, src.json()["id"]
+
+
+async def test_review_flags_violations_with_cited_articles(client: Any) -> None:
+    h = await login(client)
+    nb, contract = await setup(client, h)
+    r = await client.post(f"/v1/notebooks/{nb}/reviews", json={"source_id": contract}, headers=h)
+    assert r.status_code == 202, r.text
+    review = r.json()
+    assert review["status"] == "done"
+    assert review["clause_total"] == review["clause_done"] == 3
+    assert (review["conflicts"], review["compliant"], review["not_covered"]) == (2, 0, 1)
+
+    by_path = {f["path"]: f for f in review["findings"]}
+    probation = by_path["1. Испытательный срок > п. 1.1"]
+    assert probation["verdict"] == "conflict"
+    assert probation["quote"] == "6 месяцев"
+    assert "Статья 36" in probation["explanation"][0]["citations"][0]["path"]
+    hours = by_path["2. Рабочее время > п. 2.1"]
+    assert hours["verdict"] == "conflict"
+    assert "Статья 68" in hours["explanation"][0]["citations"][0]["path"]
+    # citations never point back into the contract itself
+    assert all(
+        c["source_id"] != contract
+        for f in review["findings"]
+        for s in f["explanation"]
+        for c in s["citations"]
+    )
+    assert CONTRACT[hours["char_start"] : hours["char_end"]] == hours["clause_text"]
+
+    listed = (await client.get(f"/v1/notebooks/{nb}/reviews", headers=h)).json()["items"]
+    assert [x["id"] for x in listed] == [review["id"]]
+    assert listed[0]["conflicts"] == 2 and listed[0]["source_title"] == "Трудовой договор № 17"
+    again = (await client.get(f"/v1/notebooks/{nb}/reviews/{review['id']}", headers=h)).json()
+    assert again["findings"] == review["findings"]
+
+
+async def test_review_needs_a_law_source(client: Any) -> None:
+    h = await login(client)
+    nb, contract = await setup(client, h, with_law=False)
+    r = await client.post(f"/v1/notebooks/{nb}/reviews", json={"source_id": contract}, headers=h)
+    assert r.status_code == 409 and r.json()["detail"] == "no_law_sources"
+
+
+async def test_review_idor_and_foreign_source(client: Any) -> None:
+    h, other = await login(client), await login(client)
+    nb, contract = await setup(client, h)
+    review = (
+        await client.post(f"/v1/notebooks/{nb}/reviews", json={"source_id": contract}, headers=h)
+    ).json()
+    assert (
+        await client.get(f"/v1/notebooks/{nb}/reviews/{review['id']}", headers=other)
+    ).status_code == 404
+    assert (await client.get(f"/v1/notebooks/{nb}/reviews", headers=other)).status_code == 404
+    nb2, _ = await setup(client, other)
+    # a source from someone else's notebook cannot be reviewed from mine
+    r = await client.post(
+        f"/v1/notebooks/{nb2}/reviews", json={"source_id": contract}, headers=other
+    )
+    assert r.status_code == 404 and r.json()["detail"] == "source_not_found"
+    # and a review id cannot be read through another notebook
+    assert (
+        await client.get(f"/v1/notebooks/{nb2}/reviews/{review['id']}", headers=other)
+    ).status_code == 404
+
+
+async def test_viewer_can_read_but_not_start(client: Any) -> None:
+    h, viewer = await login(client), await login(client)
+    nb, contract = await setup(client, h)
+    link = (
+        await client.post(f"/v1/notebooks/{nb}/share-links", json={"role": "viewer"}, headers=h)
+    ).json()
+    accepted = await client.post(f"/v1/share-links/{link['token']}/accept", headers=viewer)
+    assert accepted.json()["role"] == "viewer"
+    assert (await client.get(f"/v1/notebooks/{nb}/reviews", headers=viewer)).status_code == 200
+    r = await client.post(
+        f"/v1/notebooks/{nb}/reviews", json={"source_id": contract}, headers=viewer
+    )
+    assert r.status_code == 403
+
+
+async def test_free_plan_review_quota(client: Any) -> None:
+    h = await login(client)
+    nb, contract = await setup(client, h)
+    for _ in range(3):
+        r = await client.post(
+            f"/v1/notebooks/{nb}/reviews", json={"source_id": contract}, headers=h
+        )
+        assert r.status_code == 202
+    r = await client.post(f"/v1/notebooks/{nb}/reviews", json={"source_id": contract}, headers=h)
+    assert r.status_code == 402 and r.json()["detail"] == "review_quota_exceeded"
+    usage = (await client.get("/v1/billing/usage", headers=h)).json()
+    assert (usage["reviews_used"], usage["reviews_limit"]) == (3, 3)
+
+
+async def test_llm_outage_marks_clauses_unchecked_not_ok(client: Any, monkeypatch: Any) -> None:
+    async def down(*_: Any, **__: Any) -> Any:
+        raise RetryableError("gemini 503")
+
+    h = await login(client)
+    nb, contract = await setup(client, h)
+    monkeypatch.setattr(gemini.FakeLLM, "review_clause", down)
+    review = (
+        await client.post(f"/v1/notebooks/{nb}/reviews", json={"source_id": contract}, headers=h)
+    ).json()
+    assert review["status"] == "done"
+    assert review["conflicts"] == 0 and review["compliant"] == 0
+    assert review["unchecked"] >= 2

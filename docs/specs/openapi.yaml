@@ -787,6 +787,133 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/reviews:
+    post:
+      tags:
+      - reviews
+      summary: Start Review
+      description: Queue a clause-by-clause check of `source_id` against every other source in the notebook.
+      operationId: startReview
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewIn'
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewDetailOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - reviews
+      summary: List Reviews
+      operationId: listReviews
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 50
+          minimum: 1
+          default: 20
+          title: Limit
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/reviews/{review_id}:
+    get:
+      tags:
+      - reviews
+      summary: Get Review
+      operationId: getReview
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Review Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewDetailOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/billing/usage:
     get:
       tags:
@@ -1101,6 +1228,50 @@ components:
       required:
       - email
       title: DevLoginIn
+    FindingOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        ord:
+          type: integer
+          title: Ord
+        path:
+          type: string
+          title: Path
+        clause_text:
+          type: string
+          title: Clause Text
+        char_start:
+          type: integer
+          title: Char Start
+        char_end:
+          type: integer
+          title: Char End
+        verdict:
+          $ref: '#/components/schemas/Verdict'
+        quote:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Quote
+        explanation:
+          items:
+            $ref: '#/components/schemas/SentenceOut'
+          type: array
+          title: Explanation
+      type: object
+      required:
+      - id
+      - ord
+      - path
+      - clause_text
+      - char_start
+      - char_end
+      - verdict
+      - explanation
+      title: FindingOut
     HTTPValidationError:
       properties:
         detail:
@@ -1189,6 +1360,174 @@ components:
       required:
       - text
       title: QuestionIn
+    ReviewDetailOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        source_id:
+          type: string
+          format: uuid
+          title: Source Id
+        source_title:
+          type: string
+          title: Source Title
+        status:
+          $ref: '#/components/schemas/ReviewStatus'
+        clause_total:
+          type: integer
+          title: Clause Total
+        clause_done:
+          type: integer
+          title: Clause Done
+        truncated:
+          type: boolean
+          title: Truncated
+        conflicts:
+          type: integer
+          title: Conflicts
+          default: 0
+        compliant:
+          type: integer
+          title: Compliant
+          default: 0
+        not_covered:
+          type: integer
+          title: Not Covered
+          default: 0
+        unchecked:
+          type: integer
+          title: Unchecked
+          default: 0
+        error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        finished_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Finished At
+        findings:
+          items:
+            $ref: '#/components/schemas/FindingOut'
+          type: array
+          title: Findings
+      type: object
+      required:
+      - id
+      - source_id
+      - source_title
+      - status
+      - clause_total
+      - clause_done
+      - truncated
+      - created_at
+      - findings
+      title: ReviewDetailOut
+    ReviewIn:
+      properties:
+        source_id:
+          type: string
+          format: uuid
+          title: Source Id
+      type: object
+      required:
+      - source_id
+      title: ReviewIn
+    ReviewList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ReviewOut'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: ReviewList
+    ReviewOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        source_id:
+          type: string
+          format: uuid
+          title: Source Id
+        source_title:
+          type: string
+          title: Source Title
+        status:
+          $ref: '#/components/schemas/ReviewStatus'
+        clause_total:
+          type: integer
+          title: Clause Total
+        clause_done:
+          type: integer
+          title: Clause Done
+        truncated:
+          type: boolean
+          title: Truncated
+        conflicts:
+          type: integer
+          title: Conflicts
+          default: 0
+        compliant:
+          type: integer
+          title: Compliant
+          default: 0
+        not_covered:
+          type: integer
+          title: Not Covered
+          default: 0
+        unchecked:
+          type: integer
+          title: Unchecked
+          default: 0
+        error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        finished_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Finished At
+      type: object
+      required:
+      - id
+      - source_id
+      - source_title
+      - status
+      - clause_total
+      - clause_done
+      - truncated
+      - created_at
+      title: ReviewOut
+      description: Summary of a contract review; `clause_done / clause_total` drives the progress bar.
+    ReviewStatus:
+      type: string
+      enum:
+      - queued
+      - running
+      - done
+      - failed
+      title: ReviewStatus
     Role:
       type: string
       enum:
@@ -1384,6 +1723,14 @@ components:
         notebooks_limit:
           type: integer
           title: Notebooks Limit
+        reviews_used:
+          type: integer
+          title: Reviews Used
+          default: 0
+        reviews_limit:
+          type: integer
+          title: Reviews Limit
+          default: 0
       type: object
       required:
       - plan
@@ -1444,6 +1791,14 @@ components:
       - msg
       - type
       title: ValidationError
+    Verdict:
+      type: string
+      enum:
+      - conflict
+      - compliant
+      - not_covered
+      - unchecked
+      title: Verdict
     WebhookAck:
       properties:
         ok:

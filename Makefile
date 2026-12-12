@@ -34,6 +34,7 @@ e2e:
 
 evals:
 	cd $(API) && uv run python -m evals.run --min-grounding 0.95 --min-citation-accuracy 0.9
+	cd $(API) && uv run python -m evals.review_run
 
 security:
 	gitleaks detect --source . --redact --no-banner

@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "ZanNote — ответы по законам РК со ссылкой на статью",
+  title: "ZanNote — проверка договоров по закону РК со ссылкой на статью",
   description:
-    "Загрузите кодексы с adilet.zan.kz и свои договоры, задайте вопрос на русском или казахском и получите ответ, где каждая фраза ведёт к статье.",
+    "Загрузите договор и кодекс с adilet.zan.kz: ZanNote проверит каждый пункт, отметит противоречия закону и покажет норму. Вопросы по документам — тоже со ссылками.",
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
 };
 

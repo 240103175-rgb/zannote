@@ -1,0 +1,13 @@
+{"contract": "employment_with_violations.txt", "clause": "п. 2.1", "expect": "conflict", "article": "Статья 35", "kind": "numeric"}
+{"contract": "employment_with_violations.txt", "clause": "п. 3.1", "expect": "conflict", "article": "Статья 68", "kind": "numeric"}
+{"contract": "employment_with_violations.txt", "clause": "п. 3.2", "expect": "conflict", "article": "Статья 88", "kind": "semantic"}
+{"contract": "employment_with_violations.txt", "clause": "п. 3.3", "expect": "compliant", "article": "Статья 77", "kind": "numeric"}
+{"contract": "employment_with_violations.txt", "clause": "п. 4.1", "expect": "conflict", "article": "Статья 113", "kind": "semantic"}
+{"contract": "employment_with_violations.txt", "clause": "п. 5.1", "expect": "compliant", "article": "Статья 56", "kind": "numeric"}
+{"contract": "employment_with_violations.txt", "clause": "п. 5.2", "expect": "conflict", "article": "Статья 54", "kind": "semantic"}
+{"contract": "employment_clean.txt", "clause": "п. 2.1", "expect": "compliant", "article": "Статья 35", "kind": "numeric"}
+{"contract": "employment_clean.txt", "clause": "п. 3.1", "expect": "compliant", "article": "Статья 68", "kind": "numeric"}
+{"contract": "employment_clean.txt", "clause": "п. 3.2", "expect": "compliant", "article": "Статья 88", "kind": "semantic"}
+{"contract": "employment_clean.txt", "clause": "п. 3.3", "expect": "compliant", "article": "Статья 77", "kind": "numeric"}
+{"contract": "employment_clean.txt", "clause": "п. 4.1", "expect": "compliant", "article": "Статья 113", "kind": "semantic"}
+{"contract": "employment_clean.txt", "clause": "п. 5.1", "expect": "not_covered", "article": null, "kind": "semantic"}

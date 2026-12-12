@@ -2,6 +2,7 @@
 
 import { memo, useState } from "react";
 import { api, type Answer } from "@/lib/api/client";
+import { shortTitle } from "@/lib/text";
 import type { Selected } from "./SourceViewer";
 import styles from "./AnswerView.module.css";
 
@@ -56,12 +57,6 @@ function AnswerViewImpl({ answer, selected, onSelect, readOnly = false }: {
       )}
     </article>
   );
-}
-
-function shortTitle(t: string): string {
-  return t.replace(/Трудовой кодекс( Республики Казахстан| РК)?/i, "ТК РК")
-    .replace(/Налоговый кодекс( Республики Казахстан| РК)?/i, "НК РК")
-    .replace(/Гражданский кодекс( Республики Казахстан| РК)?/i, "ГК РК").slice(0, 40);
 }
 
 export const AnswerView = memo(AnswerViewImpl);

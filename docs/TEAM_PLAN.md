@@ -23,6 +23,15 @@ Everyone does at least 3 of the 15 interviews and at least 1 iteration cycle.
 | **Tue 16** | `cusdev-synthesis.md`, unit economics with real infra prices | `presentation/dev-info.md` | Freeze features; bug fixes only | `REPORT.md` final + graphs; `finops.md`; `infra-info.md` |
 | **Wed 17** | Deck; rehearse 7 min twice | Q&A drill | Q&A drill | Q&A drill; **by 18:00:** gitleaks on full history, every PR linked to a labeled issue, `.txt` with the repo link uploaded to Moodle |
 
+## Added 12.12: contract review + benchmark vs the Әділет bot
+The core workflow is now **«Проверить договор»** (PRD v0.4, ADR-0007). New tasks:
+| Task | Owner | Evidence |
+|---|---|---|
+| Run the benchmark protocol in `docs/product/benchmark-vs-adilet.md` (Part A: 20 questions to both systems; Part B: clauses of 2 contracts) and fill the result tables with screenshots | Product + one more teammate | filled tables + screenshots in `docs/product/benchmark/` |
+| Ask questions 11a–11d (contracts, Әділет bot) in every remaining interview | everyone | `cusdev-log.md` |
+| Collect 3–5 real anonymised contracts (with permission) for the live review eval | Product | `apps/api/evals/contracts/live/` (gitignored if not anonymised) |
+| Run `uv run python -m evals.review_run --live` with the Gemini key and put the numbers in the deck | AI & Agents | JSON output committed to `docs/product/benchmark/` |
+
 ## Non-negotiables (each one can zero a section)
 - Never commit `.env` or keys. Secrets go only into Lockbox / GitHub environment secrets.
 - No direct pushes to `main`; every PR body says `Closes #n`; every commit says `Refs #n`.
