@@ -68,6 +68,7 @@ label { font-size: var(--t-sm); color: var(--graphite); display: block; margin-b
 mark.cited {
   background: linear-gradient(transparent 12%, var(--marker) 12%, var(--marker) 88%, transparent 88%);
   color: inherit; padding: 0 2px;
+  -webkit-box-decoration-break: clone; box-decoration-break: clone; /* each wrapped line gets its own marker */
 }
 
 /* Citation chip: looks like a margin reference in a printed code */

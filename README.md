@@ -6,6 +6,12 @@ into a notebook, ask in Russian or Kazakh, and get an answer where every sentenc
 exact article and paragraph. Click a citation and the supporting text is highlighted. If your
 sources don't contain the answer, ZanNote says so instead of guessing.
 
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/240103175-rgb/zannote?quickstart=1)
+
+**Try it in the browser:** the button starts the full stack in a GitHub Codespace (test mode:
+dev login, fake LLM and payments, no keys needed). First start takes ~5 minutes; the site opens
+on port 3000.
+
 | | |
 |---|---|
 | Production | https://zannote.kz · API https://api.zannote.kz |
