@@ -3,7 +3,7 @@
    same mark a spell-checker uses for "wrong here". The yellow highlighter stays reserved for
    the law text that proves it (in the viewer). */
 .panel { display: grid; gap: 20px; align-content: start; }
-.start { display: flex; gap: 10px; align-items: end; }
+.start { display: flex; gap: 10px; align-items: flex-end; }
 .pick { flex: 1; min-width: 0; }
 .pick label { margin-bottom: 6px; }
 
@@ -20,13 +20,20 @@
 .findings { list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; }
 .finding { display: grid; gap: 6px; padding-left: 14px; border-left: 3px solid var(--rule); max-width: 72ch; }
 .finding[data-verdict="conflict"] { border-left-color: var(--danger); }
-.finding[data-verdict="compliant"] { border-left-color: var(--seal); }
+.finding[data-verdict="compliant"] { border-left-color: var(--ok); }
 .finding[data-verdict="unchecked"] { border-left-style: dashed; border-left-color: var(--graphite); }
 .meta { display: flex; gap: 12px; align-items: baseline; font-size: var(--t-sm); }
-.clauseNo { font-family: var(--serif); font-weight: 700; font-size: var(--t-base); }
-.verdict { color: var(--graphite); }
-.finding[data-verdict="conflict"] .verdict { color: var(--danger); font-weight: 600; }
-.finding[data-verdict="compliant"] .verdict { color: var(--seal); }
+.clauseNo { font-weight: 700; font-size: var(--t-base); }
+/* same verdict pills as on the landing board */
+.verdict {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: 650;
+  padding: 3px 9px 3px 7px; border-radius: 999px; color: var(--muted);
+  background: var(--canvas); border: 1px dashed #b8c4d0;
+}
+.verdict::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.finding[data-verdict="conflict"] .verdict { color: var(--breach); background: var(--breach-soft); border: 0; }
+.finding[data-verdict="compliant"] .verdict { color: var(--ok); background: var(--ok-soft); border: 0; }
+.meta { align-items: center !important; }
 .clause { margin: 0; font-family: var(--serif); line-height: 1.7; }
 .breach {
   background: none; color: inherit;

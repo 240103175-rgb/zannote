@@ -6,7 +6,7 @@ import { seasonFor } from "@/lib/season";
 type Flake = { x: number; y: number; r: number; vy: number; drift: number; phase: number };
 
 /**
- * Light snow behind the hero during the New Year season. Frost-blue flakes (white would vanish on
+ * Light snow behind the hero during the New Year season. Sky-blue flakes (white would vanish on
  * the paper background), ~40 of them, drawn on one canvas; stops when the tab is hidden and is
  * not rendered at all for prefers-reduced-motion.
  */
@@ -56,7 +56,7 @@ export function Snowfall({ count = 40 }: { count?: number }) {
         }
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(110, 150, 200, ${0.18 + f.r / 12})`;
+        ctx.fillStyle = `rgba(0, 150, 185, ${0.12 + f.r / 16})`;
         ctx.fill();
       }
       raf = requestAnimationFrame(frame);
