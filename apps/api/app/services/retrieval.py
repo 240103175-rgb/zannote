@@ -21,13 +21,14 @@ HYBRID_SQL = text(
     WITH vec AS (
         SELECT id, 1 - (embedding <=> CAST(:qvec AS vector)) AS sim,
                row_number() OVER (ORDER BY embedding <=> CAST(:qvec AS vector)) AS r
-        FROM chunk WHERE notebook_id = :nb
+        FROM chunk WHERE notebook_id = :nb AND source_id <> ALL(CAST(:excl AS uuid[]))
         ORDER BY embedding <=> CAST(:qvec AS vector) LIMIT :k
     ), fts AS (
         SELECT id, NULL::float AS sim,
                row_number() OVER (ORDER BY ts_rank_cd(tsv, q) DESC) AS r
         FROM chunk, to_tsquery('simple', :tsq) q
-        WHERE notebook_id = :nb AND :tsq <> '' AND tsv @@ q
+        WHERE notebook_id = :nb AND source_id <> ALL(CAST(:excl AS uuid[]))
+          AND :tsq <> '' AND tsv @@ q
         ORDER BY ts_rank_cd(tsv, q) DESC LIMIT :k
     )
     SELECT 'vec' AS list, v.id, v.r, v.sim FROM vec v
@@ -100,6 +101,7 @@ async def hybrid_search(
     *,
     candidates: int,
     top_k: int,
+    exclude_sources: list[uuid.UUID] | None = None,
 ) -> list[Retrieved]:
     with tracer.start_as_current_span("retrieval.hybrid") as span:
         await session.execute(text("SET LOCAL hnsw.ef_search = 100"))
@@ -110,6 +112,7 @@ async def hybrid_search(
                 "nb": notebook_id,
                 "k": candidates,
                 "tsq": build_tsquery(query),
+                "excl": list(exclude_sources or []),
             },
         )
         rows = [(r.list, r.id, int(r.r), r.sim) for r in res]

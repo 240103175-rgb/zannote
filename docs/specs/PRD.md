@@ -1,7 +1,16 @@
 # PRD — ZanNote v1
 
-Status: **Draft v0.3** (update after CusDev synthesis — see `docs/product/cusdev-synthesis.md`)
+Status: **Draft v0.4** — repositioned on 12.12.2026 around contract review (see §0); update after
+CusDev synthesis (`docs/product/cusdev-synthesis.md`).
 Track: **B #20 — Perplexity / NotebookLM (source-grounded AI research)**, localized for Kazakhstan.
+
+## 0. Positioning change (v0.4)
+A free official AI chat bot («Цифровой помощник») on adilet.zan.kz already answers general legal
+questions with links to norms (see `docs/product/competitive-teardown.md`). A Q&A-only ZanNote
+would compete with a free state service. v0.4 makes **contract review** the core workflow: the
+user's own document is checked clause by clause against the laws in the notebook — something the
+state bot cannot do (no document upload). Q&A remains, over the same notebook. New hypothesis
+H4 below; the kill gate gains a matching row.
 
 ## 1. Problem
 People who work with Kazakhstan legislation (in-house lawyers, accountants,
@@ -18,6 +27,8 @@ Hypotheses to validate in CusDev (kill gate in §7):
 - H1: target users spend ≥ 2 h/week finding and verifying legal norms.
 - H2: they distrust generic chatbots *because* citations are wrong/unverifiable.
 - H3: they would pay ≥ 3 000 ₸/month for verifiable answers over their own document set.
+- H4: they regularly check contracts (employment, lease, supply) against the law themselves or
+  pay a lawyer for it, and would use a clause-by-clause check with cited norms.
 
 ## 2. Target user (ICP)
 Primary: **in-house accountants / HR / lawyers at SMEs in Almaty & Astana** (1–3
@@ -25,12 +36,14 @@ people per company handling compliance, no budget for a law firm).
 Secondary (acquisition channel): **law students** (exam prep on codes, course papers).
 
 ## 3. Core "10-star" workflow (the one thing we demo)
-1. User creates a notebook "Трудовые споры".
-2. Adds sources: Трудовой кодекс РК (by adilet URL), their own employment contract PDF.
-3. Asks in Russian or Kazakh: "Можно ли уволить сотрудника на больничном?"
-4. Gets an answer in ≤ 8 s where **every sentence has a citation chip** →
-   click opens the exact article/paragraph highlighted in the source viewer.
-5. Shares the notebook (read-only link) with a colleague.
+1. User creates a notebook "Договоры ТОО".
+2. Adds sources: Трудовой кодекс РК (by adilet URL) and their employment contract (PDF/DOCX).
+3. Clicks **«Проверить договор»** and picks the contract.
+4. Within a minute sees «2 пункта противоречат закону»: each clause has a verdict
+   (противоречит / соответствует / нормы в блокноте нет), the violating words are underlined,
+   and a citation chip opens the exact article/paragraph highlighted in the source viewer.
+5. Asks a follow-up question over the same notebook ("Можно ли уволить сотрудника на больничном?")
+   and shares the notebook (read-only link) with the accountant.
 
 ## 4. Scope
 ### In V1 (walking skeleton, every item traced to a CusDev pain)
@@ -46,6 +59,7 @@ Secondary (acquisition channel): **law students** (exam prep on codes, course pa
 | F8 | Billing: Free (3 notebooks, 50 q/mo) / Pro 3 990 ₸ / Team 14 990 ₸ via Polar | WTP proof |
 | F9 | Telegram bot: ask a notebook from Telegram | P4 "I live in Telegram" |
 | F10 | Public shared answer pages (growth loop + SEO) | growth |
+| F11 | **Contract review**: split a contract into clauses, check each against the notebook's laws, verdict + quote + cited norm, live progress; Free 3 / Pro 50 / Team 300 reviews per month | H4, differentiation vs the free state bot |
 
 ### Proposed cuts (confirm/adjust after gstack `/plan-ceo-review`, record in `docs/product/ceo-review.md`)
 - Full legal database mirror of all of adilet (we ingest on demand + top 15 codes).
@@ -62,6 +76,7 @@ Secondary (acquisition channel): **law students** (exam prep on codes, course pa
 | Grounding | ≥ 95 % of answer sentences have a valid citation on golden set |
 | Citation accuracy | ≥ 90 % cited span actually supports the sentence (LLM-judge + human sample) |
 | Hallucinated article numbers | 0 on golden set |
+| Contract review | 0 false conflicts and 100 % recall of numeric-limit violations on the labelled set (CI, fake judge); full recall/precision reported with Gemini (`evals.review_run --live`); 60-clause contract reviewed in ≤ 60 s |
 | Privacy | user documents never leave the cluster except to the LLM API; no doc text in logs |
 
 ## 6. Acceptance criteria
@@ -72,7 +87,10 @@ See `docs/specs/ACCEPTANCE.md` (Gherkin; each scenario maps to an E2E or integra
 - If < 5 of 15 mention distrust of chatbot citations (H2) → pivot from "verifiable
   answers" to "document Q&A over own contracts".
 - If 0 LOIs / deposits after 30 outreach contacts → re-price or pivot to B2B pilot.
+- If < 6 of 15 check contracts against the law at least monthly (H4) → contract review becomes a
+  secondary feature and Q&A over own documents leads again.
 
 ## 8. Metrics
-North star: **verified answers per week** (answers where user clicked ≥ 1 citation).
-Funnel: UTM visit → signup → first source added → first cited answer (Aha) → D7 return.
+North star: **contracts reviewed per week** (reviews where the user opened ≥ 1 cited norm).
+Secondary: verified answers per week (answers where the user clicked ≥ 1 citation).
+Funnel: UTM visit → signup → law + contract added → first review with a finding (Aha) → D7 return.

@@ -33,6 +33,8 @@ async def usage(user: UserDep, session: SessionDep) -> UsageOut:
         questions_limit=quota.LIMITS[plan]["questions"],
         notebooks_used=await quota.owned_notebooks(session, user.id),
         notebooks_limit=quota.LIMITS[plan]["notebooks"],
+        reviews_used=await quota.reviews_used(session, user.id),
+        reviews_limit=quota.LIMITS[plan]["reviews"],
     )
 
 

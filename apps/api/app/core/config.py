@@ -49,6 +49,11 @@ class Settings(BaseSettings):
     min_similarity: float = 0.30
     max_dropped_sentence_ratio: float = 0.3
 
+    # Contract review: clauses beyond the cap are not checked (review.truncated = true)
+    review_max_clauses: int = 60
+    review_concurrency: int = 4
+    review_top_k: int = 5
+
     rate_limit_per_minute: int = 30
     otel_endpoint: str = ""  # e.g. http://otel-collector.observability:4317
     log_level: str = "INFO"

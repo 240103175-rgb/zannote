@@ -353,6 +353,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/notebooks/{notebook_id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Reviews */
+        get: operations["listReviews"];
+        put?: never;
+        /**
+         * Start Review
+         * @description Queue a clause-by-clause check of `source_id` against every other source in the notebook.
+         */
+        post: operations["startReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notebooks/{notebook_id}/reviews/{review_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Review */
+        get: operations["getReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/billing/usage": {
         parameters: {
             query?: never;
@@ -554,6 +592,29 @@ export interface components {
              */
             display_name: string;
         };
+        /** FindingOut */
+        FindingOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Ord */
+            ord: number;
+            /** Path */
+            path: string;
+            /** Clause Text */
+            clause_text: string;
+            /** Char Start */
+            char_start: number;
+            /** Char End */
+            char_end: number;
+            verdict: components["schemas"]["Verdict"];
+            /** Quote */
+            quote?: string | null;
+            /** Explanation */
+            explanation: components["schemas"]["SentenceOut"][];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -607,6 +668,131 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** ReviewDetailOut */
+        ReviewDetailOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Source Title */
+            source_title: string;
+            status: components["schemas"]["ReviewStatus"];
+            /** Clause Total */
+            clause_total: number;
+            /** Clause Done */
+            clause_done: number;
+            /** Truncated */
+            truncated: boolean;
+            /**
+             * Conflicts
+             * @default 0
+             */
+            conflicts: number;
+            /**
+             * Compliant
+             * @default 0
+             */
+            compliant: number;
+            /**
+             * Not Covered
+             * @default 0
+             */
+            not_covered: number;
+            /**
+             * Unchecked
+             * @default 0
+             */
+            unchecked: number;
+            /** Error */
+            error?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Findings */
+            findings: components["schemas"]["FindingOut"][];
+        };
+        /** ReviewIn */
+        ReviewIn: {
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+        };
+        /** ReviewList */
+        ReviewList: {
+            /** Items */
+            items: components["schemas"]["ReviewOut"][];
+        };
+        /**
+         * ReviewOut
+         * @description Summary of a contract review; `clause_done / clause_total` drives the progress bar.
+         */
+        ReviewOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Source Title */
+            source_title: string;
+            status: components["schemas"]["ReviewStatus"];
+            /** Clause Total */
+            clause_total: number;
+            /** Clause Done */
+            clause_done: number;
+            /** Truncated */
+            truncated: boolean;
+            /**
+             * Conflicts
+             * @default 0
+             */
+            conflicts: number;
+            /**
+             * Compliant
+             * @default 0
+             */
+            compliant: number;
+            /**
+             * Not Covered
+             * @default 0
+             */
+            not_covered: number;
+            /**
+             * Unchecked
+             * @default 0
+             */
+            unchecked: number;
+            /** Error */
+            error?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at?: string | null;
+        };
+        /**
+         * ReviewStatus
+         * @enum {string}
+         */
+        ReviewStatus: "queued" | "running" | "done" | "failed";
         /**
          * Role
          * @enum {string}
@@ -718,6 +904,16 @@ export interface components {
             notebooks_used: number;
             /** Notebooks Limit */
             notebooks_limit: number;
+            /**
+             * Reviews Used
+             * @default 0
+             */
+            reviews_used: number;
+            /**
+             * Reviews Limit
+             * @default 0
+             */
+            reviews_limit: number;
         };
         /** UserOut */
         UserOut: {
@@ -748,6 +944,11 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /**
+         * Verdict
+         * @enum {string}
+         */
+        Verdict: "conflict" | "compliant" | "not_covered" | "unchecked";
         /** WebhookAck */
         WebhookAck: {
             /**
@@ -1510,6 +1711,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnswerOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listReviews: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    startReview: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getReview: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                notebook_id: string;
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewDetailOut"];
                 };
             };
             /** @description Validation Error */

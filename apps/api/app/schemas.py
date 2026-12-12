@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
-from app.models import AnswerStatus, Plan, Role, SourceKind, SourceStatus
+from app.models import AnswerStatus, Plan, ReviewStatus, Role, SourceKind, SourceStatus, Verdict
 
 
 class _Out(BaseModel):
@@ -151,6 +151,8 @@ class UsageOut(BaseModel):
     questions_limit: int
     notebooks_used: int
     notebooks_limit: int
+    reviews_used: int = 0
+    reviews_limit: int = 0
 
 
 class TelegramLinkOut(BaseModel):
@@ -160,3 +162,46 @@ class TelegramLinkOut(BaseModel):
 class WebhookAck(BaseModel):
     ok: bool = True
     duplicate: bool = False
+
+
+class ReviewIn(BaseModel):
+    source_id: uuid.UUID
+
+
+class ReviewOut(BaseModel):
+    """Summary of a contract review; `clause_done / clause_total` drives the progress bar."""
+
+    id: uuid.UUID
+    source_id: uuid.UUID
+    source_title: str
+    status: ReviewStatus
+    clause_total: int
+    clause_done: int
+    truncated: bool
+    conflicts: int = 0
+    compliant: int = 0
+    not_covered: int = 0
+    unchecked: int = 0
+    error: str | None = None
+    created_at: datetime
+    finished_at: datetime | None = None
+
+
+class FindingOut(BaseModel):
+    id: uuid.UUID
+    ord: int
+    path: str
+    clause_text: str
+    char_start: int
+    char_end: int
+    verdict: Verdict
+    quote: str | None = None
+    explanation: list[SentenceOut]
+
+
+class ReviewDetailOut(ReviewOut):
+    findings: list[FindingOut]
+
+
+class ReviewList(BaseModel):
+    items: list[ReviewOut]

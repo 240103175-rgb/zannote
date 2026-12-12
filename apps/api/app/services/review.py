@@ -1,0 +1,392 @@
+"""Contract review: check every clause of one source against the notebook's other sources.
+
+Pipeline (arq worker): split clauses → embed in batches → hybrid retrieval per clause over the
+law sources (the contract itself is excluded) → LLM judge per clause with bounded concurrency →
+the same citation validator as answers → persist findings with live progress.
+
+Grounding rules (ADR-0007):
+* no relevant norm retrieved  → `not_covered`, and the LLM is not called at all;
+* the judge's explanation fails citation validation → downgraded to `not_covered`
+  (we never show "conflict" or "compliant" without a verifiable norm behind it);
+* LLM unavailable for a clause → `unchecked` (never silently "OK").
+"""
+
+from __future__ import annotations
+
+import asyncio
+import time
+import uuid
+from datetime import UTC, datetime
+from typing import Any
+
+import structlog
+from fastapi import HTTPException, status
+from opentelemetry import trace
+from prometheus_client import Counter, Histogram
+from sqlalchemy import delete, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import Settings
+from app.core.resilience import CircuitOpenError, RetryableError
+from app.integrations.gemini import LLM, Judgement
+from app.models import (
+    Chunk,
+    ClauseFinding,
+    ContractReview,
+    ReviewStatus,
+    Source,
+    SourceStatus,
+    Verdict,
+)
+from app.schemas import CitationOut, FindingOut, ReviewDetailOut, ReviewOut, SentenceOut
+from app.services import quota
+from app.services.answering import validate_citations
+from app.services.clauses import Clause, split_contract
+from app.services.retrieval import Retrieved, hybrid_search, is_sufficient
+
+log = structlog.get_logger()
+tracer = trace.get_tracer(__name__)
+REVIEWS = Counter("zn_reviews_total", "Contract reviews by final status", ["status"])
+FINDINGS = Counter("zn_review_findings_total", "Clause verdicts", ["verdict"])
+REVIEW_SECONDS = Histogram(
+    "zn_review_duration_seconds",
+    "Contract review wall time",
+    buckets=(1, 2, 5, 10, 20, 40, 80, 160),
+)
+EMBED_BATCH = 100
+PROGRESS_EVERY = 3
+
+SYSTEM_REVIEW = """Ты — юрист по законодательству Республики Казахстан. Проверь ОДИН пункт
+договора на соответствие нормам из пронумерованных источников ниже.
+verdict:
+- "conflict" — пункт противоречит норме или ухудшает положение стороны (например, работника)
+  по сравнению с тем, что гарантирует закон;
+- "compliant" — пункт соответствует найденным нормам;
+- "not_covered" — среди источников нет нормы, которая регулирует этот пункт.
+explanation: 1–3 коротких предложения; каждое ссылается на номер(а) источников в поле sources.
+Указывай статью и пункт, только если они есть в источнике. Никогда не придумывай номера статей.
+quote: дословная цитата из пункта договора, которая нарушает норму; пустая строка, если verdict
+не "conflict". Пиши на языке пункта (русский или казахский). Это не юридическая консультация."""
+
+
+def build_review_prompt(clause: Clause, chunks: list[Retrieved]) -> str:
+    parts = ["Источники:"]
+    for i, c in enumerate(chunks, start=1):
+        parts.append(f"[{i}] {c.source_title} — {c.path}\n{c.text}")
+    parts.append(f"\nПункт договора ({clause.path}):\n{clause.text}")
+    return "\n\n".join(parts)
+
+
+def _norm(s: str) -> str:
+    return " ".join(s.split()).lower()
+
+
+def validate_judgement(
+    j: Judgement, clause_text: str, chunks: list[Retrieved], max_dropped_ratio: float
+) -> tuple[Verdict, list[dict[str, Any]], str | None]:
+    """Apply the product's grounding promise to a clause verdict (pure; unit-tested)."""
+    try:
+        verdict = Verdict(j.verdict)
+    except ValueError:
+        verdict = Verdict.not_covered
+    if verdict == Verdict.unchecked:
+        verdict = Verdict.not_covered
+    v = validate_citations(j.explanation, chunks, max_dropped_ratio)
+    by_id = {str(c.chunk_id) for c in chunks}
+    payload = [
+        {"text": s.text, "chunk_ids": s.chunk_ids}
+        for s in v.sentences
+        if all(cid in by_id for cid in s.chunk_ids)
+    ]
+    if verdict in (Verdict.conflict, Verdict.compliant) and (v.refused or not payload):
+        return Verdict.not_covered, [], None
+    quote = j.quote.strip() if verdict == Verdict.conflict else ""
+    if quote and _norm(quote) not in _norm(clause_text):
+        quote = ""  # the model paraphrased instead of quoting — don't show a fake quote
+    return verdict, payload if not v.refused else [], quote or None
+
+
+async def start_review(
+    session: AsyncSession,
+    *,
+    notebook_id: uuid.UUID,
+    user_id: uuid.UUID,
+    source_id: uuid.UUID,
+) -> ContractReview:
+    source = await session.get(Source, source_id)
+    if source is None or source.notebook_id != notebook_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "source_not_found")
+    if source.status != SourceStatus.ready:
+        raise HTTPException(status.HTTP_409_CONFLICT, "source_not_ready")
+    laws = await session.scalar(
+        select(func.count())
+        .select_from(Source)
+        .where(
+            Source.notebook_id == notebook_id,
+            Source.id != source_id,
+            Source.status == SourceStatus.ready,
+        )
+    )
+    if not laws:
+        raise HTTPException(status.HTTP_409_CONFLICT, "no_law_sources")
+    await quota.consume_review(session, user_id)
+    review = ContractReview(notebook_id=notebook_id, source_id=source_id, user_id=user_id)
+    session.add(review)
+    await session.commit()
+    return review
+
+
+async def _judge(
+    llm: LLM, sem: asyncio.Semaphore, clause: Clause, chunks: list[Retrieved]
+) -> tuple[Clause, list[Retrieved], Judgement | None]:
+    async with sem:
+        try:
+            j = await llm.review_clause(
+                SYSTEM_REVIEW,
+                build_review_prompt(clause, chunks),
+                clause.text,
+                [(c.path, c.text) for c in chunks],
+            )
+        except (RetryableError, CircuitOpenError, TimeoutError):
+            return clause, chunks, None
+    return clause, chunks, j
+
+
+async def _prepare(
+    session: AsyncSession, review: ContractReview, settings: Settings
+) -> list[Clause]:
+    source = await session.get(Source, review.source_id)
+    clauses = split_contract(source.raw_text or "") if source else []
+    if not clauses:
+        raise ValueError("no_clauses_found")
+    # idempotent on worker retry: start from a clean slate
+    await session.execute(delete(ClauseFinding).where(ClauseFinding.review_id == review.id))
+    review.prompt_tokens = review.completion_tokens = 0
+    review.truncated = len(clauses) > settings.review_max_clauses
+    clauses = clauses[: settings.review_max_clauses]
+    review.status, review.clause_total, review.clause_done = ReviewStatus.running, len(clauses), 0
+    await session.commit()
+    return clauses
+
+
+async def _retrieve(
+    session: AsyncSession,
+    llm: LLM,
+    settings: Settings,
+    review: ContractReview,
+    clauses: list[Clause],
+) -> list[tuple[Clause, list[Retrieved]]]:
+    """Embed + retrieve per clause; clauses with no relevant norm are settled immediately."""
+    vectors: list[list[float]] = []
+    for i in range(0, len(clauses), EMBED_BATCH):
+        vectors += await llm.embed([c.text for c in clauses[i : i + EMBED_BATCH]])
+    to_judge: list[tuple[Clause, list[Retrieved]]] = []
+    for clause, vec in zip(clauses, vectors, strict=True):
+        chunks = await hybrid_search(
+            session,
+            review.notebook_id,
+            clause.text,
+            vec,
+            candidates=settings.retrieval_candidates,
+            top_k=settings.review_top_k,
+            exclude_sources=[review.source_id],
+        )
+        if is_sufficient(chunks, settings.min_similarity):
+            to_judge.append((clause, chunks))
+        else:
+            _add(session, review, clause, Verdict.not_covered, [], None)
+    review.clause_done = len(clauses) - len(to_judge)
+    await session.commit()
+    return to_judge
+
+
+async def _judge_all(
+    session: AsyncSession,
+    llm: LLM,
+    settings: Settings,
+    review: ContractReview,
+    to_judge: list[tuple[Clause, list[Retrieved]]],
+) -> None:
+    sem = asyncio.Semaphore(settings.review_concurrency)
+    tasks = [asyncio.create_task(_judge(llm, sem, c, ch)) for c, ch in to_judge]
+    for n, fut in enumerate(asyncio.as_completed(tasks), start=1):
+        clause, chunks, j = await fut
+        if j is None:
+            _add(session, review, clause, Verdict.unchecked, [], None)
+        else:
+            review.model = j.model
+            review.prompt_tokens += j.prompt_tokens
+            review.completion_tokens += j.completion_tokens
+            verdict, payload, quote = validate_judgement(
+                j, clause.text, chunks, settings.max_dropped_sentence_ratio
+            )
+            _add(session, review, clause, verdict, payload, quote)
+        if n % PROGRESS_EVERY == 0:
+            review.clause_done += PROGRESS_EVERY
+            await session.commit()
+
+
+async def run_review(
+    session: AsyncSession, llm: LLM, settings: Settings, review_id: uuid.UUID
+) -> ReviewStatus:
+    review = await session.get(ContractReview, review_id)
+    if review is None or review.status == ReviewStatus.done:
+        return ReviewStatus.failed if review is None else review.status
+    started = time.perf_counter()
+    with tracer.start_as_current_span("review.run") as span:
+        try:
+            clauses = await _prepare(session, review, settings)
+            span.set_attribute("review.clauses", len(clauses))
+            to_judge = await _retrieve(session, llm, settings, review, clauses)
+            await _judge_all(session, llm, settings, review, to_judge)
+            review.clause_done = len(clauses)
+            review.status = ReviewStatus.done
+        except (ValueError, RetryableError, CircuitOpenError, TimeoutError) as exc:
+            await session.rollback()
+            await session.refresh(review)
+            reason = str(exc)[:200] if isinstance(exc, ValueError) else "llm_unavailable"
+            review.status, review.error = ReviewStatus.failed, reason
+        review.finished_at = datetime.now(UTC)
+        await session.commit()
+
+    REVIEWS.labels(review.status.value).inc()
+    REVIEW_SECONDS.observe(time.perf_counter() - started)
+    log.info(
+        "review_finished",
+        review_id=str(review.id),
+        status=review.status.value,
+        clauses=review.clause_total,
+        prompt_tokens=review.prompt_tokens,
+    )
+    return review.status
+
+
+def _add(
+    session: AsyncSession,
+    review: ContractReview,
+    clause: Clause,
+    verdict: Verdict,
+    explanation: list[dict[str, Any]],
+    quote: str | None,
+) -> None:
+    FINDINGS.labels(verdict.value).inc()
+    session.add(
+        ClauseFinding(
+            review_id=review.id,
+            ord=clause.ord,
+            path=clause.path,
+            clause_text=clause.text,
+            char_start=clause.char_start,
+            char_end=clause.char_end,
+            verdict=verdict,
+            explanation=explanation,
+            quote=quote,
+        )
+    )
+
+
+async def _counts(
+    session: AsyncSession, review_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, dict[str, int]]:
+    out: dict[uuid.UUID, dict[str, int]] = {rid: {} for rid in review_ids}
+    if not review_ids:
+        return out
+    rows = await session.execute(
+        select(ClauseFinding.review_id, ClauseFinding.verdict, func.count())
+        .where(ClauseFinding.review_id.in_(review_ids))
+        .group_by(ClauseFinding.review_id, ClauseFinding.verdict)
+    )
+    for rid, verdict, n in rows:
+        out[rid][verdict.value] = int(n)
+    return out
+
+
+def _summary(review: ContractReview, title: str, counts: dict[str, int]) -> dict[str, Any]:
+    return {
+        "id": review.id,
+        "source_id": review.source_id,
+        "source_title": title,
+        "status": review.status,
+        "clause_total": review.clause_total,
+        "clause_done": review.clause_done,
+        "truncated": review.truncated,
+        "conflicts": counts.get("conflict", 0),
+        "compliant": counts.get("compliant", 0),
+        "not_covered": counts.get("not_covered", 0),
+        "unchecked": counts.get("unchecked", 0),
+        "error": review.error,
+        "created_at": review.created_at,
+        "finished_at": review.finished_at,
+    }
+
+
+async def list_reviews(
+    session: AsyncSession, notebook_id: uuid.UUID, limit: int
+) -> list[ReviewOut]:
+    rows = (
+        await session.execute(
+            select(ContractReview, Source.title)
+            .join(Source, Source.id == ContractReview.source_id)
+            .where(ContractReview.notebook_id == notebook_id)
+            .order_by(ContractReview.created_at.desc())
+            .limit(limit)
+        )
+    ).all()
+    counts = await _counts(session, [r.id for r, _ in rows])
+    return [ReviewOut(**_summary(r, title, counts[r.id])) for r, title in rows]
+
+
+async def render_review(session: AsyncSession, review: ContractReview) -> ReviewDetailOut:
+    title = await session.scalar(select(Source.title).where(Source.id == review.source_id)) or ""
+    findings = list(
+        await session.scalars(
+            select(ClauseFinding)
+            .where(ClauseFinding.review_id == review.id)
+            .order_by(ClauseFinding.ord)
+        )
+    )
+    ids = {uuid.UUID(c) for f in findings for s in f.explanation for c in s["chunk_ids"]}
+    info: dict[uuid.UUID, Any] = {}
+    if ids:
+        rows = await session.execute(
+            select(Chunk.id, Chunk.source_id, Chunk.path, Chunk.text, Source.title)
+            .join(Source, Source.id == Chunk.source_id)
+            .where(Chunk.id.in_(ids))
+        )
+        info = {r.id: r for r in rows}
+    counts: dict[str, int] = {}
+    for f in findings:
+        counts[f.verdict.value] = counts.get(f.verdict.value, 0) + 1
+    return ReviewDetailOut(
+        **_summary(review, title, counts),
+        findings=[
+            FindingOut(
+                id=f.id,
+                ord=f.ord,
+                path=f.path,
+                clause_text=f.clause_text,
+                char_start=f.char_start,
+                char_end=f.char_end,
+                verdict=f.verdict,
+                quote=f.quote,
+                explanation=[
+                    SentenceOut(
+                        text=s["text"],
+                        citations=[
+                            CitationOut(
+                                chunk_id=info[cid].id,
+                                source_id=info[cid].source_id,
+                                source_title=info[cid].title,
+                                path=info[cid].path,
+                                snippet=info[cid].text[:240],
+                            )
+                            for cid in (uuid.UUID(c) for c in s["chunk_ids"])
+                            if cid in info
+                        ],
+                    )
+                    for s in f.explanation
+                ],
+            )
+            for f in findings
+        ],
+    )

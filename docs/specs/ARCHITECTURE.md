@@ -45,6 +45,16 @@ fetch (adilet / upload in object storage) → parse (pdfplumber / python-docx / 
 **structure-aware chunker** (regex grammar for `Статья N.`, `N-бап.`, `пункт`, `тармақ`) →
 batch embed (100/req, with backoff) → bulk insert → `status=ready`. Progress via SSE.
 
+## 3b. Contract review flow (async, ADR-0007)
+`POST /v1/notebooks/{id}/reviews {source_id}` → editor role + review quota → row
+`contract_review(status=queued)` → 202 → arq job `review`: split the contract into clauses
+(`services/clauses.py`, exact offsets, max 60) → batch embed clauses → per clause hybrid search
+over the notebook **excluding the contract** → no relevant norm ⇒ `not_covered` (no LLM call) →
+otherwise structured Gemini judge per clause (concurrency 4, same retry/breaker) → citation
+validator (ADR-0005) → `clause_finding` rows; `clause_done` is committed every 3 clauses and the
+UI polls `GET …/reviews/{id}` for the progress bar. Metrics: `zn_reviews_total{status}`,
+`zn_review_findings_total{verdict}`, `zn_review_duration_seconds`.
+
 ## 4. Resilience for external APIs (`app/core/resilience.py`)
 | Integration | Timeout | Retries (exp backoff + full jitter) | Breaker | Degradation |
 |---|---|---|---|---|
@@ -59,9 +69,9 @@ Webhooks (Polar, Telegram) verify signatures/secret tokens and are idempotent vi
 `webhook_event(provider, event_id)` unique constraint.
 
 ## 5. Deployment topology
-- k3s cluster on Hetzner Cloud (3 nodes: 1 control-plane+worker CPX31, 2 workers CPX41; autoscaled worker pool for load tests).
+- Yandex Managed Service for Kubernetes in the kz1 region (ADR-0003): node pools `system`, `apps` (cluster autoscaler) and preemptible `loadgen` for load tests.
 - Namespaces: `zannote-prod`, `zannote-dev`, `observability`, `cnpg-system`, `ingress-nginx`, `cert-manager`.
-- Images in GHCR, scanned by Trivy, deployed by Argo CD (GitOps) with Argo Rollouts canary for `api`.
+- Images in Yandex Container Registry (`cr.yandexcloud.kz`), scanned by Trivy, deployed by Argo CD (GitOps) with Argo Rollouts canary for `api`.
 - Detailed infra: `docs/infra/` and `infra/README.md`.
 
 ## 6. Agent/dev architecture

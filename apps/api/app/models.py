@@ -67,6 +67,20 @@ class AnswerStatus(enum.StrEnum):
     llm_unavailable = "llm_unavailable"
 
 
+class ReviewStatus(enum.StrEnum):
+    queued = "queued"
+    running = "running"
+    done = "done"
+    failed = "failed"
+
+
+class Verdict(enum.StrEnum):
+    conflict = "conflict"  # clause contradicts the law or worsens a party's position
+    compliant = "compliant"  # clause is consistent with the retrieved norms
+    not_covered = "not_covered"  # no norm in the notebook regulates this clause
+    unchecked = "unchecked"  # LLM unavailable for this clause; never shown as "OK"
+
+
 class Plan(enum.StrEnum):
     free = "free"
     pro = "pro"
@@ -228,6 +242,48 @@ class UsageCounter(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("app_user.id"), primary_key=True)
     period: Mapped[str] = mapped_column(String(6), primary_key=True)
     questions: Mapped[int] = mapped_column(Integer, default=0)
+    reviews: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
+class ContractReview(Base):
+    """Clause-by-clause check of one source (the contract) against the notebook's other sources."""
+
+    __tablename__ = "contract_review"
+    __table_args__ = (Index("ix_review_notebook_created", "notebook_id", "created_at"),)
+    id: Mapped[uuid.UUID] = _uuid()
+    notebook_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("notebook.id", ondelete="CASCADE"))
+    source_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("source.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("app_user.id"))
+    status: Mapped[ReviewStatus] = mapped_column(
+        _enum(ReviewStatus, "review_status"), default=ReviewStatus.queued
+    )
+    clause_total: Mapped[int] = mapped_column(Integer, default=0)
+    clause_done: Mapped[int] = mapped_column(Integer, default=0)
+    truncated: Mapped[bool] = mapped_column(default=False)
+    model: Mapped[str] = mapped_column(String(100), default="none")
+    prompt_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    completion_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _now()
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ClauseFinding(Base):
+    __tablename__ = "clause_finding"
+    __table_args__ = (UniqueConstraint("review_id", "ord"),)
+    id: Mapped[uuid.UUID] = _uuid()
+    review_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("contract_review.id", ondelete="CASCADE"), index=True
+    )
+    ord: Mapped[int] = mapped_column(Integer)
+    path: Mapped[str] = mapped_column(Text)
+    clause_text: Mapped[str] = mapped_column(Text)
+    char_start: Mapped[int] = mapped_column(Integer)
+    char_end: Mapped[int] = mapped_column(Integer)
+    verdict: Mapped[Verdict] = mapped_column(_enum(Verdict, "clause_verdict"))
+    # [{"text": ..., "chunk_ids": [...]}] — same validated shape as Answer.sentences
+    explanation: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+    quote: Mapped[str | None] = mapped_column(Text)
 
 
 class WebhookEvent(Base):

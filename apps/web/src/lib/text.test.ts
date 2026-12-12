@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { highlightSupport, plural } from "./text";
+import { highlightSupport, plural, splitQuote } from "./text";
 
 describe("plural", () => {
   it.each([[1, "1 источник"], [3, "3 источника"], [5, "5 источников"], [11, "11 источников"], [22, "22 источника"]])(
@@ -24,5 +24,19 @@ describe("highlightSupport", () => {
   });
   it("marks nothing when overlap is weak", () => {
     expect(highlightSupport("Совсем другой текст.", "налог на имущество").some((s) => s.hit)).toBe(false);
+  });
+});
+
+describe("splitQuote", () => {
+  it("marks the violating words inside a clause", () => {
+    expect(splitQuote("Рабочая неделя — 48 часов в неделю.", "48 часов в неделю")).toEqual([
+      { text: "Рабочая неделя — ", hit: false },
+      { text: "48 часов в неделю", hit: true },
+      { text: ".", hit: false },
+    ]);
+  });
+  it("leaves the clause untouched when there is no quote or it is not found", () => {
+    expect(splitQuote("Пункт договора.", null)).toEqual([{ text: "Пункт договора.", hit: false }]);
+    expect(splitQuote("Пункт договора.", "чего-то нет")).toEqual([{ text: "Пункт договора.", hit: false }]);
   });
 });

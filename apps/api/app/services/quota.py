@@ -11,9 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import Notebook, Plan, Subscription, UsageCounter
 
 LIMITS: dict[Plan, dict[str, int]] = {
-    Plan.free: {"questions": 50, "notebooks": 3},
-    Plan.pro: {"questions": 1000, "notebooks": 50},
-    Plan.team: {"questions": 5000, "notebooks": 200},
+    Plan.free: {"questions": 50, "notebooks": 3, "reviews": 3},
+    Plan.pro: {"questions": 1000, "notebooks": 50, "reviews": 50},
+    Plan.team: {"questions": 5000, "notebooks": 200, "reviews": 300},
 }
 
 
@@ -28,14 +28,14 @@ async def plan_of(session: AsyncSession, user_id: uuid.UUID) -> Plan:
     return sub.plan
 
 
-async def consume_question(session: AsyncSession, user_id: uuid.UUID) -> None:
+async def _consume(session: AsyncSession, user_id: uuid.UUID, kind: str) -> None:
     """Atomic check-and-increment in the caller's transaction (invariant #4)."""
     plan = await plan_of(session, user_id)
-    limit = LIMITS[plan]["questions"]
+    limit = LIMITS[plan][kind]
     period = period_now()
     await session.execute(
         insert(UsageCounter)
-        .values(user_id=user_id, period=period, questions=0)
+        .values(user_id=user_id, period=period, questions=0, reviews=0)
         .on_conflict_do_nothing()
     )
     row = await session.execute(
@@ -44,14 +44,29 @@ async def consume_question(session: AsyncSession, user_id: uuid.UUID) -> None:
         .with_for_update()
     )
     counter = row.scalar_one()
-    if counter.questions >= limit:
-        raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, "question_quota_exceeded")
-    counter.questions += 1
+    if getattr(counter, kind) >= limit:
+        code = "question_quota_exceeded" if kind == "questions" else "review_quota_exceeded"
+        raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, code)
+    setattr(counter, kind, getattr(counter, kind) + 1)
+
+
+async def consume_question(session: AsyncSession, user_id: uuid.UUID) -> None:
+    await _consume(session, user_id, "questions")
+
+
+async def consume_review(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """One contract review = one unit, regardless of clause count (clauses are capped)."""
+    await _consume(session, user_id, "reviews")
 
 
 async def questions_used(session: AsyncSession, user_id: uuid.UUID) -> int:
     c = await session.get(UsageCounter, (user_id, period_now()))
     return c.questions if c else 0
+
+
+async def reviews_used(session: AsyncSession, user_id: uuid.UUID) -> int:
+    c = await session.get(UsageCounter, (user_id, period_now()))
+    return c.reviews if c else 0
 
 
 async def owned_notebooks(session: AsyncSession, user_id: uuid.UUID) -> int:

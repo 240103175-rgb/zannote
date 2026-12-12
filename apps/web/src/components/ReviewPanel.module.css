@@ -1,0 +1,41 @@
+/* A review reads like a marked-up contract: each clause keeps its number, a rule on the left
+   says what the law thinks of it, and the violating words get a red wavy underline — the
+   same mark a spell-checker uses for "wrong here". The yellow highlighter stays reserved for
+   the law text that proves it (in the viewer). */
+.panel { display: grid; gap: 20px; align-content: start; }
+.start { display: flex; gap: 10px; align-items: end; }
+.pick { flex: 1; min-width: 0; }
+.pick label { margin-bottom: 6px; }
+
+.report { display: grid; gap: 18px; }
+.summary { display: grid; gap: 6px; padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
+.doc { margin: 0; font-size: var(--t-sm); color: var(--graphite); }
+.headline { font-size: var(--t-lg); margin: 0; }
+.counts { margin: 0; color: var(--graphite); font-size: var(--t-sm); }
+.filter { display: inline-flex; gap: 8px; align-items: center; color: var(--ink); font-size: var(--t-sm); cursor: pointer; width: fit-content; }
+.filter input { width: auto; }
+.progress { height: 4px; background: var(--rule); border-radius: 2px; overflow: hidden; }
+.progress span { display: block; height: 100%; background: var(--seal); transition: width 300ms ease-out; }
+
+.findings { list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; }
+.finding { display: grid; gap: 6px; padding-left: 14px; border-left: 3px solid var(--rule); max-width: 72ch; }
+.finding[data-verdict="conflict"] { border-left-color: var(--danger); }
+.finding[data-verdict="compliant"] { border-left-color: var(--seal); }
+.finding[data-verdict="unchecked"] { border-left-style: dashed; border-left-color: var(--graphite); }
+.meta { display: flex; gap: 12px; align-items: baseline; font-size: var(--t-sm); }
+.clauseNo { font-family: var(--serif); font-weight: 700; font-size: var(--t-base); }
+.verdict { color: var(--graphite); }
+.finding[data-verdict="conflict"] .verdict { color: var(--danger); font-weight: 600; }
+.finding[data-verdict="compliant"] .verdict { color: var(--seal); }
+.clause { margin: 0; font-family: var(--serif); line-height: 1.7; }
+.breach {
+  background: none; color: inherit;
+  text-decoration: underline wavy var(--danger); text-decoration-thickness: 1.5px; text-underline-offset: 4px;
+}
+.why { margin: 0; font-size: var(--t-sm); line-height: 1.7; color: var(--ink); }
+
+.history h3 { font-size: var(--t-base); margin-bottom: 8px; }
+.history ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.history button { background: none; border: 0; padding: 2px 0; font: inherit; font-size: var(--t-sm); color: var(--seal); cursor: pointer; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+.history button[aria-current="true"] { color: var(--ink); text-decoration: none; font-weight: 600; }
+@media (max-width: 640px) { .start { flex-direction: column; align-items: stretch; } }

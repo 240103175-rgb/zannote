@@ -24,3 +24,22 @@ export function highlightSupport(chunk: string, claim: string): { text: string; 
   const best = Math.max(0, ...scored.map((s) => s.score));
   return scored.map((s) => ({ text: s.text, hit: best >= 3 && s.score === best }));
 }
+
+/** "Трудовой кодекс Республики Казахстан" -> "ТК РК" for compact citation chips. */
+export function shortTitle(t: string): string {
+  return t.replace(/Трудовой кодекс( Республики Казахстан| РК)?/i, "ТК РК")
+    .replace(/Налоговый кодекс( Республики Казахстан| РК)?/i, "НК РК")
+    .replace(/Гражданский кодекс( Республики Казахстан| РК)?/i, "ГК РК").slice(0, 40);
+}
+
+/** Split a clause into [before, quote, after] so the violating words can be marked. */
+export function splitQuote(text: string, quote: string | null | undefined): { text: string; hit: boolean }[] {
+  if (!quote) return [{ text, hit: false }];
+  const i = text.toLowerCase().indexOf(quote.toLowerCase());
+  if (i < 0) return [{ text, hit: false }];
+  return [
+    { text: text.slice(0, i), hit: false },
+    { text: text.slice(i, i + quote.length), hit: true },
+    { text: text.slice(i + quote.length), hit: false },
+  ].filter((s) => s.text);
+}

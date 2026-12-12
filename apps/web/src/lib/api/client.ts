@@ -8,6 +8,9 @@ export type Citation = components["schemas"]["CitationOut"];
 export type Chunk = components["schemas"]["ChunkOut"];
 export type User = components["schemas"]["UserOut"];
 export type Usage = components["schemas"]["UsageOut"];
+export type Review = components["schemas"]["ReviewOut"];
+export type ReviewDetail = components["schemas"]["ReviewDetailOut"];
+export type Finding = components["schemas"]["FindingOut"];
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -25,6 +28,10 @@ const MESSAGES: Record<string, string> = {
   file_too_large: "Файл больше 20 МБ. Разделите его на части.",
   unsupported_file_type: "Поддерживаются PDF и DOCX.",
   no_extractable_text: "В файле нет текста — возможно, это скан. Загрузите текстовый PDF.",
+  no_law_sources: "Добавьте в блокнот закон (например, Трудовой кодекс), с которым сравнивать договор.",
+  source_not_ready: "Документ ещё обрабатывается. Подождите несколько секунд.",
+  source_not_found: "Документ не найден в этом блокноте.",
+  review_quota_exceeded: "Проверки договоров на этот месяц закончились. Перейдите на Pro или дождитесь 1-го числа.",
 };
 
 export function errorText(error: unknown): string {
