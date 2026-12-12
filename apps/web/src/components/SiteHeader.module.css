@@ -6,3 +6,10 @@
 .nav { display: flex; gap: 24px; align-items: center; font-size: var(--t-sm); font-weight: 500; }
 .nav a { color: var(--ink); text-decoration: none; }
 .nav a:hover { text-decoration: underline; }
+
+/* landing: the header sits on the dark "desk" */
+.header[data-tone="dark"] { background: #16302a; border-bottom-color: rgba(246, 241, 228, 0.12); backdrop-filter: none; }
+.header[data-tone="dark"] .mark, .header[data-tone="dark"] .nav a { color: #f6f1e4; }
+.header[data-tone="dark"] .mark em { color: #ffd27a; }
+.header[data-tone="dark"] :global(.btn-quiet) { color: #f6f1e4; border-color: rgba(246, 241, 228, 0.3); }
+.header[data-tone="dark"] :global(.btn-quiet:hover) { background: rgba(246, 241, 228, 0.08); border-color: #f6f1e4; }

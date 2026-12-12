@@ -1,0 +1,103 @@
+/* A sheet of paper on the desk. Ink: fountain-pen blue-black for the typed text, correction red
+   for the lawyer's marks (Caveat, a real handwriting face), Kazakh-official violet-blue for the
+   stamp. One reveal on load: the sheet lands, circles are drawn, notes are written, stamp. */
+.sheet {
+  --paper: #fdfbf5;
+  --type: #15233f;
+  --pen: #c81e2c;
+  --stamp: #2d4da6;
+  position: relative; margin: 0;
+  background:
+    radial-gradient(120% 80% at 30% 0%, rgba(255, 255, 255, 0.9), transparent 60%),
+    var(--paper);
+  color: var(--type);
+  padding: 44px 48px 56px 52px;
+  border-radius: 3px;
+  box-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.04),
+    9px 10px 0 -2px #e6dfcf,             /* the second page peeking out underneath */
+    9px 12px 18px -4px rgba(0, 0, 0, 0.45),
+    0 24px 40px -18px rgba(0, 0, 0, 0.55),
+    0 60px 90px -40px rgba(0, 0, 0, 0.6);
+  transform: rotate(-1.4deg);
+  font-family: var(--serif);
+}
+.head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; border-bottom: 1px solid #e3ddcf; padding-bottom: 14px; margin-bottom: 14px; }
+.title { margin: 0; font-weight: 700; font-size: 1.15rem; letter-spacing: 0.06em; text-transform: uppercase; font-variation-settings: "opsz" 24; }
+.place { margin: 0; font-size: 0.85rem; color: #6b6458; }
+.parties { margin: 0 0 18px; font-size: 0.92rem; line-height: 1.6; color: #4a4639; text-indent: 2em; }
+
+.clauses { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.clauses li { display: grid; grid-template-columns: minmax(0, 1fr) 168px; gap: 22px; align-items: center; }
+.clauses li > p:first-child { margin: 0; font-size: 1.02rem; line-height: 1.65; text-indent: 2em; }
+.clauses b { font-weight: 700; }
+
+/* the pen */
+.circled { position: relative; white-space: nowrap; margin: 0 6px; }
+.circled svg { position: absolute; left: -12px; right: -12px; top: -9px; bottom: -8px; width: calc(100% + 24px); height: calc(100% + 17px); overflow: visible; pointer-events: none; }
+.circled path, .tick path, .arrow path { fill: none; stroke: var(--pen); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.tick { display: inline-block; width: 30px; height: 22px; margin-left: 6px; vertical-align: -3px; }
+.query { font-family: var(--hand); font-weight: 700; font-size: 1.9rem; line-height: 0; color: var(--pen); margin-left: 8px; vertical-align: -4px; }
+
+.note {
+  margin: 0; position: relative; font-family: var(--hand); font-weight: 600; font-size: 1.42rem; line-height: 1.05;
+  color: var(--pen); transform: rotate(-2.5deg); transform-origin: left center;
+}
+.note cite { display: block; font-style: normal; font-size: 1.15rem; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.arrow { position: absolute; left: -58px; top: 2px; width: 50px; height: 20px; overflow: visible; }
+.clauses li[data-v="ok"] .note, .clauses li[data-v="none"] .note { font-size: 1.25rem; }
+.clauses li[data-v="none"] .note { color: #8a3a40; }
+
+.sign { display: flex; justify-content: space-between; gap: 16px; margin-top: 28px; padding-top: 14px; border-top: 1px solid #e3ddcf; font-size: 0.85rem; color: #6b6458; }
+
+.stamp {
+  position: absolute; right: 26px; bottom: -6px; width: 156px; height: 156px;
+  color: var(--stamp); opacity: 0.88; mix-blend-mode: multiply; transform: rotate(-14deg);
+  font-family: var(--sans);
+}
+
+/* ---- index cards with the norms ---- */
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+.card {
+  background: #fffef9; color: #15233f; border-radius: 4px; padding: 18px 20px 20px;
+  box-shadow: 0 18px 30px -16px rgba(0, 0, 0, 0.55);
+  transition: transform 200ms ease;
+}
+.card:nth-child(1) { transform: rotate(-1.6deg); }
+.card:nth-child(2) { transform: rotate(1.2deg) translateY(10px); }
+.card:nth-child(3) { transform: rotate(-0.6deg); }
+.cardSrc { margin: 0; font-size: 0.78rem; color: #6b6458; font-family: var(--sans); }
+.card h3 { margin: 2px -20px 14px; padding: 0 20px 10px; border-bottom: 1px solid #efc9c9; /* index-card red rule */ font-family: var(--sans); font-size: 1.02rem; letter-spacing: -0.01em; }
+.cardText { margin: 0; font-family: var(--serif); font-size: 0.98rem; line-height: 1.65; }
+.card :global(mark.cited) { background: linear-gradient(100deg, transparent 0.4em, #ffe45c 0.5em, #ffe45c calc(100% - 0.4em), transparent calc(100% - 0.3em)); padding: 0.05em 0.25em; margin: 0 -0.15em; }
+
+/* hover a margin note → its card lifts: the note and its proof are one thing */
+:global(body):has(.clauses li[data-k="36"]:hover) .card[data-k="36"],
+:global(body):has(.clauses li[data-k="68"]:hover) .card[data-k="68"],
+:global(body):has(.clauses li[data-k="88"]:hover) .card[data-k="88"] { transform: rotate(0deg) translateY(-8px); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .sheet { animation: land 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  @keyframes land { from { opacity: 0; transform: translateY(28px) rotate(-4deg); } }
+  .clauses li { --t: calc(0.9s + var(--i) * 0.75s); }
+  .circled path, .tick path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: pen 0.55s var(--t) ease-in-out forwards; }
+  .arrow path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: pen 0.3s calc(var(--t) + 0.45s) ease-out forwards; }
+  .note { clip-path: inset(0 100% 0 0); animation: write 0.7s calc(var(--t) + 0.55s) steps(14, end) forwards; }
+  .query { opacity: 0; animation: appear 0.2s var(--t) forwards; }
+  .stamp { opacity: 0; animation: thump 0.32s 4.2s cubic-bezier(0.3, 1.6, 0.6, 1) forwards; }
+  @keyframes pen { to { stroke-dashoffset: 0; } }
+  @keyframes write { to { clip-path: inset(0 -10% 0 0); } }
+  @keyframes appear { to { opacity: 1; } }
+  @keyframes thump { from { opacity: 0; transform: rotate(-14deg) scale(1.7); } to { opacity: 0.88; transform: rotate(-14deg) scale(1); } }
+}
+
+@media (max-width: 900px) {
+  .sheet { padding: 28px 22px 72px; transform: rotate(-0.6deg); }
+  .clauses li { grid-template-columns: 1fr; gap: 4px; }
+  .note { padding-left: 2em; }
+  .arrow { display: none; }
+  .head { flex-direction: column; gap: 2px; }
+  .stamp { width: 120px; height: 120px; right: 10px; bottom: -14px; }
+  .cards { grid-template-columns: 1fr; }
+  .card:nth-child(n) { transform: none; }
+}
