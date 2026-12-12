@@ -14,6 +14,7 @@ from app.integrations.fetcher import is_adilet
 from app.models import Chunk, Role, Source, SourceKind, SourceStatus
 from app.schemas import ChunkOut, SourceList, SourceOut, SourceTextIn, SourceUrlIn
 from app.services.ingestion import parse_docx, parse_pdf, sha256_text
+from app.services.library import is_library_notebook
 from app.workers.queue import enqueue_ingest
 
 router = APIRouter(prefix="/v1/notebooks/{notebook_id}", tags=["sources"])
@@ -159,6 +160,9 @@ async def get_chunk(
 ) -> ChunkOut:
     await require_role(session, notebook_id, user, Role.viewer)
     chunk = await session.get(Chunk, chunk_id)
-    if chunk is None or chunk.notebook_id != notebook_id:  # IDOR guard
+    allowed = chunk is not None and (
+        chunk.notebook_id == notebook_id or await is_library_notebook(session, chunk.notebook_id)
+    )
+    if chunk is None or not allowed:  # IDOR guard: own notebook or the public law library
         raise HTTPException(status.HTTP_404_NOT_FOUND, "chunk_not_found")
     return ChunkOut.model_validate(chunk)

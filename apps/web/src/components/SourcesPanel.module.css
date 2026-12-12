@@ -8,3 +8,12 @@
 .tabs { display: flex; gap: 4px; }
 .tabs button { font: 500 var(--t-sm) var(--sans); background: none; border: 1px solid var(--rule); border-radius: 4px; padding: 6px 8px; cursor: pointer; color: var(--graphite); }
 .tabs button[aria-selected="true"] { border-color: var(--ink); color: var(--ink); background: var(--sheet); }
+
+/* the built-in library: a shelf of codes that every notebook already has */
+.shelf { margin-bottom: 22px; padding: 14px 14px 12px; border-radius: 10px; background: #16302a; color: #f6f1e4; }
+.shelf h2 { font-size: 0.95rem; margin: 0 0 8px; color: #ffd27a; }
+.shelf ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: var(--t-sm); }
+.shelf li::before { content: ""; display: inline-block; width: 4px; height: 14px; margin-right: 8px; vertical-align: -2px; background: #ffd27a; border-radius: 1px; }
+.shelf .status { color: #b7cbc1; }
+.mine { font-size: 0.95rem; margin: 0 0 6px; }
+.empty { margin: 0 0 10px; font-size: var(--t-sm); color: var(--muted); }

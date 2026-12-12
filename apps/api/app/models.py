@@ -19,6 +19,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -109,11 +110,14 @@ class AppUser(Base):
 
 class Notebook(Base):
     __tablename__ = "notebook"
+    __table_args__ = (Index("ix_notebook_library", "id", postgresql_where=text("is_library")),)
     id: Mapped[uuid.UUID] = _uuid()
     owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("app_user.id"), index=True)
     title: Mapped[str] = mapped_column(String(200))
     created_at: Mapped[datetime] = _now()
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # the built-in law library (system-owned; searched by every notebook) — ADR-0008
+    is_library: Mapped[bool] = mapped_column(default=False, server_default="false")
 
 
 class NotebookMember(Base):

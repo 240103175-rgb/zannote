@@ -59,6 +59,7 @@ Secondary (acquisition channel): **law students** (exam prep on codes, course pa
 | F8 | Billing: Free (3 notebooks, 50 q/mo) / Pro 3 990 ₸ / Team 14 990 ₸ via Polar | WTP proof |
 | F9 | Telegram bot: ask a notebook from Telegram | P4 "I live in Telegram" |
 | F10 | Public shared answer pages (growth loop + SEO) | growth |
+| F12 | **Built-in law library**: main codes inside every notebook, nightly refresh from the official publication; users add only their documents (ADR-0008) | onboarding friction → time-to-first-review |
 | F11 | **Contract review**: split a contract into clauses, check each against the notebook's laws, verdict + quote + cited norm, live progress; Free 3 / Pro 50 / Team 300 reviews per month | H4, differentiation vs the free state bot |
 
 ### Proposed cuts (confirm/adjust after gstack `/plan-ceo-review`, record in `docs/product/ceo-review.md`)

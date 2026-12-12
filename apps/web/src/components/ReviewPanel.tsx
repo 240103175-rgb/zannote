@@ -17,9 +17,10 @@ const VERDICT: Record<Finding["verdict"], string> = {
  * Contract review: pick a document, ZanNote checks it clause by clause against the other
  * sources of the notebook. Every verdict links to the article it rests on.
  */
-export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, reviewId, onReviewChange }: {
+export function ReviewPanel({ notebookId, sources, libraryReady, canEdit, selected, onSelect, reviewId, onReviewChange }: {
   notebookId: string;
   sources: Source[];
+  libraryReady: boolean;
   canEdit: boolean;
   selected: Selected | null;
   onSelect: (s: Selected) => void;
@@ -89,13 +90,8 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
 
   return (
     <div className={styles.panel}>
-      {canEdit && <StartForm ready={ready} pick={pick} setPick={setPick} busy={busy} onSubmit={start} />}
-      {ready.length < 2 && (
-        <p className="muted">
-          Нужны два документа: закон (например, Трудовой кодекс с adilet.zan.kz) и ваш договор.
-          ZanNote сравнит каждый пункт договора с нормами закона.
-        </p>
-      )}
+      {canEdit && <StartForm ready={ready} pick={pick} setPick={setPick} busy={busy} enough={libraryReady || ready.length >= 2} onSubmit={start} />}
+      <EmptyHint visible={ready.length === 0} />
       {err && <p className="error" role="alert">{err}</p>}
       {current && (
         <section className={styles.report} data-testid="review" data-status={current.status} aria-live="polite">
@@ -103,7 +99,7 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
           <ol className={styles.findings}>
             {shown.map((f) => <FindingItem key={f.id} f={f} selected={selected} onSelect={onSelect} />)}
           </ol>
-          <p className="muted">Проверка помогает найти риски, но не заменяет юриста. Проверяйте актуальную редакцию закона на adilet.zan.kz.</p>
+          <p className="muted">Проверка помогает найти риски, но не заменяет юриста.</p>
         </section>
       )}
       {reviews.length > 1 && (
@@ -114,8 +110,18 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
   );
 }
 
-function StartForm({ ready, pick, setPick, busy, onSubmit }: {
-  ready: Source[]; pick: string; setPick: (v: string) => void; busy: boolean; onSubmit: (e: React.FormEvent) => void;
+function EmptyHint({ visible }: { visible: boolean }) {
+  if (!visible) return null;
+  return (
+    <p className="muted">
+      Добавьте слева свой договор. Законы РК уже в библиотеке ZanNote — каждый пункт договора будет
+      сверен с ними.
+    </p>
+  );
+}
+
+function StartForm({ ready, pick, setPick, busy, enough, onSubmit }: {
+  ready: Source[]; pick: string; setPick: (v: string) => void; busy: boolean; enough: boolean; onSubmit: (e: React.FormEvent) => void;
 }) {
   return (
     <form onSubmit={onSubmit} className={styles.start}>
@@ -123,11 +129,11 @@ function StartForm({ ready, pick, setPick, busy, onSubmit }: {
         <label htmlFor="review-source">Какой документ проверить</label>
         <select id="review-source" value={pick} onChange={(e) => setPick(e.target.value)}
           disabled={ready.length === 0} data-testid="review-source">
-          {ready.length === 0 && <option value="">Сначала добавьте источники слева</option>}
+          {ready.length === 0 && <option value="">Сначала добавьте договор слева</option>}
           {ready.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
         </select>
       </div>
-      <button className="btn" type="submit" disabled={busy || !pick || ready.length < 2} data-testid="review-start">
+      <button className="btn" type="submit" disabled={busy || !pick || !enough} data-testid="review-start">
         {busy ? "Запускаем…" : "Проверить договор"}
       </button>
     </form>

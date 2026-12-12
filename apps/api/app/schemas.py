@@ -205,3 +205,17 @@ class ReviewDetailOut(ReviewOut):
 
 class ReviewList(BaseModel):
     items: list[ReviewOut]
+
+
+class LibraryItem(BaseModel):
+    """A code in the built-in law library (searched by every notebook)."""
+
+    id: uuid.UUID
+    title: str
+    status: SourceStatus
+    chunk_count: int
+    offline_excerpt: bool = False
+
+
+class LibraryList(BaseModel):
+    items: list[LibraryItem]

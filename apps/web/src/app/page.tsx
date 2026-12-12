@@ -12,7 +12,7 @@ const TIERS = [
     name: "Бесплатно",
     price: "0 ₸",
     note: "чтобы проверить на своих документах",
-    items: ["3 проверки договоров в месяц", "50 вопросов", "3 блокнота", "Кодексы с adilet.zan.kz, PDF и DOCX"],
+    items: ["3 проверки договоров в месяц", "50 вопросов", "3 блокнота", "Кодексы РК уже внутри"],
   },
   {
     plan: "pro" as const,
@@ -67,8 +67,8 @@ export default function Landing() {
                 Проверьте договор по закону РК. <em>Как дотошный юрист — только за минуту.</em>
               </h1>
               <p className={styles.lede}>
-                ZanNote читает ваш договор пункт за пунктом рядом с кодексом с adilet.zan.kz: обводит то,
-                что нарушает закон, и пишет на полях, какая статья это запрещает.
+                Загрузите договор — кодексы РК уже лежат у нас на полке. ZanNote читает его пункт за
+                пунктом, обводит то, что нарушает закон, и пишет на полях, какая статья это запрещает.
               </p>
               <div className={styles.ctaRow}>
                 <Link href="/login?utm_content=hero" className={`btn ${styles.cta}`}>Проверить свой договор</Link>
@@ -91,12 +91,12 @@ export default function Landing() {
           <h2 id="how-h">Как это работает</h2>
           <ol className={styles.steps}>
             <li>
-              <h3>Положите на стол закон и договор</h3>
-              <p>Ссылка на кодекс с adilet.zan.kz, ваш договор в PDF или DOCX. Всё лежит в одном блокноте.</p>
+              <h3>Положите на стол договор</h3>
+              <p>PDF, DOCX или просто текст. Законы искать и скачивать не нужно — они уже внутри.</p>
             </li>
             <li>
               <h3>Нажмите «Проверить договор»</h3>
-              <p>ZanNote разберёт договор на пункты и для каждого найдёт нормы в добавленных законах.</p>
+              <p>ZanNote разберёт договор на пункты и для каждого найдёт нормы в кодексах РК.</p>
             </li>
             <li>
               <h3>Прочитайте пометки</h3>
@@ -116,21 +116,21 @@ export default function Landing() {
           </ul>
         </section>
 
-        <section className={`wrap ${styles.versus}`} aria-labelledby="versus-h">
-          <h2 id="versus-h">Общий вопрос или ваш договор</h2>
-          <div className={styles.versusGrid}>
-            <div>
-              <h3>Чат-бот на adilet.zan.kz</h3>
-              <p>Бесплатно отвечает на общие вопросы о законе. Если нужно просто узнать правило — начните с него.</p>
-            </div>
-            <div className={styles.versusUs}>
-              <h3>ZanNote</h3>
-              <p>
-                Работает с вашими документами: проверяет договор пункт за пунктом, хранит законы и договоры
-                команды в общих блокнотах и отвечает на вопросы по ним со ссылками. Данные хранятся в Казахстане.
-              </p>
-            </div>
+        <section className={`wrap ${styles.library}`} aria-labelledby="library-h">
+          <div>
+            <h2 id="library-h">Кодексы РК уже на полке</h2>
+            <p className={styles.sectionLede}>
+              Ничего не нужно искать и скачивать. Действующие редакции кодексов хранятся в ZanNote
+              и обновляются каждую ночь. Вы приносите только свои документы.
+            </p>
           </div>
+          <ul className={styles.books} aria-label="Кодексы в библиотеке ZanNote">
+            <li data-tone="green"><span>Трудовой кодекс</span></li>
+            <li data-tone="wine"><span>Гражданский кодекс. Общая часть</span></li>
+            <li data-tone="navy"><span>Гражданский кодекс. Особенная часть</span></li>
+            <li data-tone="brown"><span>Предпринимательский кодекс</span></li>
+            <li data-tone="yours"><span>Ваши договоры</span></li>
+          </ul>
         </section>
 
         <section id="pricing" className={`wrap ${styles.pricing}`} aria-labelledby="pricing-h">
@@ -156,8 +156,8 @@ export default function Landing() {
       <footer className={`wrap ${styles.footer}`}>
         <p className={styles.signoff}>Проверено ZanNote</p>
         <p className="disclaimer">
-          Сделано в Казахстане. ZanNote — справочный инструмент, а не юридическая консультация;
-          проверяйте актуальную редакцию закона на adilet.zan.kz.
+          Сделано в Казахстане. ZanNote — справочный инструмент, а не юридическая консультация.
+          Тексты кодексов обновляются ежедневно по официальной публикации.
         </p>
       </footer>
     </>

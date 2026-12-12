@@ -19,6 +19,7 @@ from app.api.routes import (
     auth,
     billing,
     health,
+    library,
     notebooks,
     questions,
     reviews,
@@ -91,7 +92,17 @@ def create_app() -> FastAPI:
     async def circuit_open(_: Request, exc: CircuitOpenError) -> JSONResponse:
         return JSONResponse({"detail": f"{exc.name}_unavailable"}, status_code=503)
 
-    for module in (health, auth, notebooks, sources, questions, reviews, billing, telegram):
+    for module in (
+        health,
+        auth,
+        notebooks,
+        sources,
+        questions,
+        reviews,
+        library,
+        billing,
+        telegram,
+    ):
         app.include_router(module.router)
 
     FastAPIInstrumentor.instrument_app(app, excluded_urls="healthz,readyz,metrics")

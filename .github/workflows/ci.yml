@@ -85,7 +85,7 @@ jobs:
       - name: Start api + worker
         working-directory: apps/api
         run: |
-          uv sync --frozen && uv run alembic upgrade head
+          uv sync --frozen && uv run alembic upgrade head && uv run python -m app.library
           nohup uv run uvicorn app.main:app --port 8000 > /tmp/api.log 2>&1 &
           nohup uv run arq app.workers.worker.WorkerSettings > /tmp/worker.log 2>&1 &
       - name: Build + start web

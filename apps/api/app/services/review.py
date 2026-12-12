@@ -42,6 +42,7 @@ from app.schemas import CitationOut, FindingOut, ReviewDetailOut, ReviewOut, Sen
 from app.services import quota
 from app.services.answering import validate_citations
 from app.services.clauses import Clause, split_contract
+from app.services.library import library_ids
 from app.services.retrieval import Retrieved, hybrid_search, is_sufficient
 
 log = structlog.get_logger()
@@ -122,7 +123,7 @@ async def start_review(
         select(func.count())
         .select_from(Source)
         .where(
-            Source.notebook_id == notebook_id,
+            Source.notebook_id.in_([notebook_id, *await library_ids(session)]),
             Source.id != source_id,
             Source.status == SourceStatus.ready,
         )

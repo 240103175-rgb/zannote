@@ -63,7 +63,7 @@ export default function Notebooks() {
         {err && <p className="error" role="alert">{err}</p>}
         {items && items.length === 0 && (
           <p className={styles.empty}>
-            Блокнотов пока нет. Создайте первый и добавьте в него кодекс с adilet.zan.kz.
+            Блокнотов пока нет. Создайте первый и добавьте в него свой договор — законы РК уже внутри.
           </p>
         )}
         <ul className={styles.list}>

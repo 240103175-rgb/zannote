@@ -9,6 +9,7 @@ export type Chunk = components["schemas"]["ChunkOut"];
 export type User = components["schemas"]["UserOut"];
 export type Usage = components["schemas"]["UsageOut"];
 export type Review = components["schemas"]["ReviewOut"];
+export type LibraryItem = components["schemas"]["LibraryItem"];
 export type ReviewDetail = components["schemas"]["ReviewDetailOut"];
 export type Finding = components["schemas"]["FindingOut"];
 
@@ -22,13 +23,12 @@ const MESSAGES: Record<string, string> = {
   notebook_quota_exceeded: "На бесплатном тарифе до 3 блокнотов. Перейдите на Pro, чтобы создать больше.",
   question_quota_exceeded: "Вопросы на этот месяц закончились. Перейдите на Pro или дождитесь 1-го числа.",
   source_already_in_notebook: "Этот документ уже есть в блокноте.",
-  not_an_adilet_url: "Ссылка должна вести на adilet.zan.kz.",
   rate_limited: "Слишком много вопросов подряд. Подождите минуту.",
   insufficient_role: "У вас доступ только на чтение. Попросите владельца дать права редактора.",
   file_too_large: "Файл больше 20 МБ. Разделите его на части.",
   unsupported_file_type: "Поддерживаются PDF и DOCX.",
   no_extractable_text: "В файле нет текста — возможно, это скан. Загрузите текстовый PDF.",
-  no_law_sources: "Добавьте в блокнот закон (например, Трудовой кодекс), с которым сравнивать договор.",
+  no_law_sources: "Библиотека законов ещё загружается. Попробуйте через минуту или добавьте закон сами.",
   source_not_ready: "Документ ещё обрабатывается. Подождите несколько секунд.",
   source_not_found: "Документ не найден в этом блокноте.",
   review_quota_exceeded: "Проверки договоров на этот месяц закончились. Перейдите на Pro или дождитесь 1-го числа.",

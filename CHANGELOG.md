@@ -5,6 +5,10 @@ shipped it. Iteration-cycle entries record **feedback time → ship time** (targ
 
 ## [Unreleased]
 ### Added
+- **Built-in law library («Законы РК уже внутри»)**: the Labour Code, both parts of the Civil Code
+  and the Entrepreneurial Code live inside ZanNote and are searched by every notebook; users add
+  only their own documents. Refreshed nightly from the official publication, re-ingested only
+  when a code changes. The product no longer sends users to any other site (ADR-0008).
 - **New design — "a lawyer's desk"**: the landing shows your contract as a real sheet of paper on
   a lamp-green desk, marked up the way a meticulous lawyer does it: red-pen circles around what
   breaks the law, margin notes in handwriting with the article, a blue «ТЕКСЕРІЛДІ / ПРОВЕРЕНО»

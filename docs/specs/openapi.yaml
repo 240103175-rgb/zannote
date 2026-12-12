@@ -914,6 +914,34 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/library:
+    get:
+      tags:
+      - library
+      summary: Get Library
+      operationId: listLibrary
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/billing/usage:
     get:
       tags:
@@ -1281,6 +1309,43 @@ components:
           title: Detail
       type: object
       title: HTTPValidationError
+    LibraryItem:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        title:
+          type: string
+          title: Title
+        status:
+          $ref: '#/components/schemas/SourceStatus'
+        chunk_count:
+          type: integer
+          title: Chunk Count
+        offline_excerpt:
+          type: boolean
+          title: Offline Excerpt
+          default: false
+      type: object
+      required:
+      - id
+      - title
+      - status
+      - chunk_count
+      title: LibraryItem
+      description: A code in the built-in law library (searched by every notebook).
+    LibraryList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/LibraryItem'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: LibraryList
     NotebookIn:
       properties:
         title:

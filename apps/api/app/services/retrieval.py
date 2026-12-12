@@ -21,13 +21,14 @@ HYBRID_SQL = text(
     WITH vec AS (
         SELECT id, 1 - (embedding <=> CAST(:qvec AS vector)) AS sim,
                row_number() OVER (ORDER BY embedding <=> CAST(:qvec AS vector)) AS r
-        FROM chunk WHERE notebook_id = :nb AND source_id <> ALL(CAST(:excl AS uuid[]))
+        FROM chunk
+        WHERE notebook_id = ANY(CAST(:nbs AS uuid[])) AND source_id <> ALL(CAST(:excl AS uuid[]))
         ORDER BY embedding <=> CAST(:qvec AS vector) LIMIT :k
     ), fts AS (
         SELECT id, NULL::float AS sim,
                row_number() OVER (ORDER BY ts_rank_cd(tsv, q) DESC) AS r
         FROM chunk, to_tsquery('simple', :tsq) q
-        WHERE notebook_id = :nb AND source_id <> ALL(CAST(:excl AS uuid[]))
+        WHERE notebook_id = ANY(CAST(:nbs AS uuid[])) AND source_id <> ALL(CAST(:excl AS uuid[]))
           AND :tsq <> '' AND tsv @@ q
         ORDER BY ts_rank_cd(tsv, q) DESC LIMIT :k
     )
@@ -102,14 +103,19 @@ async def hybrid_search(
     candidates: int,
     top_k: int,
     exclude_sources: list[uuid.UUID] | None = None,
+    include_library: bool = True,
 ) -> list[Retrieved]:
+    """Search the notebook's own sources plus, by default, the built-in law library."""
+    from app.services.library import library_ids
+
+    notebooks = [notebook_id, *(await library_ids(session) if include_library else [])]
     with tracer.start_as_current_span("retrieval.hybrid") as span:
         await session.execute(text("SET LOCAL hnsw.ef_search = 100"))
         res = await session.execute(
             HYBRID_SQL,
             {
                 "qvec": str(query_vec),
-                "nb": notebook_id,
+                "nbs": notebooks,
                 "k": candidates,
                 "tsq": build_tsquery(query),
                 "excl": list(exclude_sources or []),

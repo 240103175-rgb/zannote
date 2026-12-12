@@ -8,7 +8,7 @@ import { AnswerView } from "@/components/AnswerView";
 import { SourceViewer, type Selected } from "@/components/SourceViewer";
 import { AskBox } from "@/components/AskBox";
 import { ReviewPanel } from "@/components/ReviewPanel";
-import { api, type Answer, type Notebook, type Source } from "@/lib/api/client";
+import { api, type Answer, type Notebook, type Source, type LibraryItem } from "@/lib/api/client";
 import styles from "./workspace.module.css";
 
 export default function Workspace({ params }: { params: Promise<{ id: string }> }) {
@@ -19,6 +19,7 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
   const [selected, setSelected] = useState<Selected | null>(null);
   const [tab, setTab] = useState<Tab>("ask");
   const [reviewId, setReviewId] = useState<string | null>(null);
+  const [library, setLibrary] = useState<LibraryItem[]>([]);
 
   // deep link: /app/n/<id>?tab=review&review=<review id>
   useEffect(() => {
@@ -50,6 +51,7 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
     api.GET("/v1/notebooks/{notebook_id}/answers", { params: { path: { notebook_id: id }, query: { limit: 20 } } })
       .then(({ data }) => setAnswers((data?.items ?? []).reverse()));
     void loadSources();
+    api.GET("/v1/library").then(({ data }) => setLibrary(data?.items ?? []));
   }, [id, loadSources]);
 
   // Poll while any source is still being processed.
@@ -66,7 +68,8 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
     if (first && c) setSelected({ citation: c, claim: first.text });
   }, []);
 
-  const readyCount = sources.filter((s) => s.status === "ready").length;
+  const libraryReady = library.some((l) => l.status === "ready");
+  const readyCount = sources.filter((s) => s.status === "ready").length + (libraryReady ? 1 : 0);
   const canEdit = canEditRole(nb);
 
   return (
@@ -75,7 +78,7 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
       <main className={styles.grid}>
         <aside className={styles.sources} aria-label="Источники">
           <h1 className={styles.title}>{nb?.title}</h1>
-          <SourcesPanel notebookId={id} sources={sources} canEdit={canEdit} onChange={loadSources} />
+          <SourcesPanel notebookId={id} sources={sources} library={library} canEdit={canEdit} onChange={loadSources} />
         </aside>
 
         <section className={styles.chat} aria-label={tab === "ask" ? "Вопросы и ответы" : "Проверка договора"}>
@@ -93,8 +96,8 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
                 {answers.length === 0 && (
                   <p className="muted">
                     {readyCount === 0
-                      ? "Добавьте хотя бы один источник слева, затем задайте вопрос."
-                      : "Задайте вопрос по источникам этого блокнота."}
+                      ? "Добавьте хотя бы один документ слева, затем задайте вопрос."
+                      : "Спросите о законе или о своих документах — ответ будет со ссылками на статьи."}
                   </p>
                 )}
                 {answers.map((a) => (
@@ -105,7 +108,7 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
             </>
           ) : (
             <div className={styles.thread}>
-              <ReviewPanel notebookId={id} sources={sources} canEdit={canEdit} selected={selected}
+              <ReviewPanel notebookId={id} sources={sources} libraryReady={libraryReady} canEdit={canEdit} selected={selected}
                 onSelect={setSelected} reviewId={reviewId}
                 onReviewChange={(r) => { setReviewId(r); switchTab("review", r); }} />
             </div>

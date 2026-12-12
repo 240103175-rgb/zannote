@@ -55,6 +55,12 @@ validator (ADR-0005) → `clause_finding` rows; `clause_done` is committed every
 UI polls `GET …/reviews/{id}` for the progress bar. Metrics: `zn_reviews_total{status}`,
 `zn_review_findings_total{verdict}`, `zn_review_duration_seconds`.
 
+## 3c. Built-in law library (ADR-0008)
+A system notebook (`is_library`) holds the main codes; `hybrid_search` always searches
+`notebook_id = ANY([own, *library])`. arq cron `library` (02:00 Almaty + worker start) fetches the
+official text of each code, compares the SHA-256 with the stored text and re-ingests only on
+change. `GET /v1/library` feeds the «Законы РК уже внутри» panel.
+
 ## 4. Resilience for external APIs (`app/core/resilience.py`)
 | Integration | Timeout | Retries (exp backoff + full jitter) | Breaker | Degradation |
 |---|---|---|---|---|

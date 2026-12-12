@@ -2,13 +2,14 @@
 
 ZanNote is a source-grounded AI research notebook (Track B #20, NotebookLM / Perplexity class)
 built for Kazakhstan. Its core job: **check your contract against the law, clause by clause**.
-Put the Labour/Tax/Civil Code from adilet.zan.kz and your contract into a notebook, press
-«Проверить договор», and every clause gets a verdict — contradicts the law / compliant / no norm
+The main codes of Kazakhstan are already inside ZanNote's built-in law library (refreshed every
+night from the official publication) — add only your contract, press «Проверить договор», and
+every clause gets a verdict — contradicts the law / compliant / no norm
 in the notebook — with the violating words underlined and the exact article highlighted. You can
 also ask questions in Russian or Kazakh over the same notebook; every answer sentence cites the
 article and paragraph, and if your sources don't contain the answer, ZanNote says so instead of
-guessing. (General legal questions are already answered for free by the state chat bot on
-adilet.zan.kz — ZanNote is for *your* documents; see `docs/product/competitive-teardown.md`.)
+guessing. (Competitive positioning: `docs/product/competitive-teardown.md`; library design:
+`docs/adr/0008-built-in-law-library.md`.)
 
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/240103175-rgb/zannote?quickstart=1)
 

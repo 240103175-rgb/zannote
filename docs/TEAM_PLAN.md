@@ -32,6 +32,12 @@ The core workflow is now **«Проверить договор»** (PRD v0.4, AD
 | Collect 3–5 real anonymised contracts (with permission) for the live review eval | Product | `apps/api/evals/contracts/live/` (gitignored if not anonymised) |
 | Run `uv run python -m evals.review_run --live` with the Gemini key and put the numbers in the deck | AI & Agents | JSON output committed to `docs/product/benchmark/` |
 
+## Added 13.12: built-in law library
+| Task | Owner | Evidence |
+|---|---|---|
+| Verify the document id of the 2026 Tax Code on the official portal and add it to `CATALOG` in `apps/api/app/services/library.py` (one line + test) | Full-Stack | PR + green CI |
+| After the first production sync, record chunk counts per code and sync duration in the deck | Platform | Grafana screenshot / worker log |
+
 ## Non-negotiables (each one can zero a section)
 - Never commit `.env` or keys. Secrets go only into Lockbox / GitHub environment secrets.
 - No direct pushes to `main`; every PR body says `Closes #n`; every commit says `Refs #n`.
