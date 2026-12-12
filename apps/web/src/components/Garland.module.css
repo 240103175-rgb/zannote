@@ -1,0 +1,35 @@
+/* The wire sags between hooks (scalloped radial gradient); bulbs hang from it in four colours:
+   the brand's highlighter yellow, seal green, a warm red and frost blue. They glow in a slow
+   wave, never all at once, and stand still for people who prefer reduced motion. */
+.garland {
+  position: absolute; left: 0; right: 0; bottom: -13px; height: 18px;
+  display: flex; justify-content: space-around; pointer-events: none; z-index: 5;
+  background:
+    radial-gradient(ellipse 50% 9px at 50% 0, transparent 7px, rgba(27, 38, 59, 0.35) 7.5px, transparent 8.5px)
+    0 -1px / calc(100% / 32) 18px repeat-x;
+}
+.bulb {
+  --c: #e9c43a;
+  width: 7px; height: 11px; margin-top: 5px;
+  border-radius: 50% 50% 46% 46% / 40% 40% 60% 60%;
+  background: var(--c);
+  box-shadow: 0 0 6px 1px color-mix(in srgb, var(--c) 70%, transparent);
+  position: relative;
+  animation: glow 3.2s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -0.37s);
+}
+.bulb::before { /* the socket */
+  content: ""; position: absolute; top: -3px; left: 1.5px; width: 4px; height: 3px;
+  border-radius: 1px; background: #5b6472;
+}
+.bulb:nth-child(4n + 2) { --c: #2f8f6f; }
+.bulb:nth-child(4n + 3) { --c: #d6453d; }
+.bulb:nth-child(4n + 4) { --c: #7fb2e5; }
+.bulb:nth-child(odd) { margin-top: 7px; }
+
+@keyframes glow {
+  0%, 100% { opacity: 1; filter: brightness(1.05); }
+  50% { opacity: 0.45; filter: brightness(0.8); box-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) { .bulb { animation: none; } }
+@media (max-width: 640px) { .bulb:nth-child(n + 17) { display: none; } }

@@ -1,4 +1,12 @@
-.hero { padding-top: 40px; }
+.band { position: relative; overflow: hidden; }
+.band > :not(canvas) { position: relative; z-index: 1; }
+.festive {
+  margin: 0; padding-top: 28px; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline;
+  font-size: var(--t-sm); color: var(--graphite);
+}
+.greeting { font-family: var(--serif); font-weight: 700; font-size: var(--t-base); color: var(--seal); }
+.festive a { color: var(--ink); }
+.festive + .hero { padding-top: 40px; }
 .hero {
   display: grid; grid-template-columns: 1.05fr 1fr; gap: 56px;
   align-items: start; padding-top: 72px; padding-bottom: 72px;

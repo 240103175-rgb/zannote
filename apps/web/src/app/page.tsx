@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
 import { PricingButton } from "@/components/PricingButton";
+import { Snowfall } from "@/components/Snowfall";
+import { comingYear, seasonFor } from "@/lib/season";
 import styles from "./landing.module.css";
 
 const TIERS = [
@@ -27,7 +29,12 @@ const TIERS = [
   },
 ];
 
+// re-render hourly so seasonal content switches on/off by the calendar without a deploy
+export const revalidate = 3600;
+
 export default function Landing() {
+  const now = new Date();
+  const festive = seasonFor(now) === "newyear";
   return (
     <>
       <SiteHeader
@@ -39,6 +46,19 @@ export default function Landing() {
         }
       />
       <main>
+        <div className={styles.band}>
+        <Snowfall />
+        {festive && (
+          <p className={`wrap ${styles.festive}`} data-testid="festive">
+            <span className={styles.greeting}>
+              С наступающим {comingYear(now)} годом! Жаңа жылыңыз құтты болсын!
+            </span>
+            <span>
+              Конец года — время продлевать и перезаключать договоры.{" "}
+              <Link href="/login?utm_content=newyear">Проверьте их по закону до 31 декабря</Link>.
+            </span>
+          </p>
+        )}
         <section className={`wrap ${styles.hero}`}>
           <div>
             <h1 className={styles.headline}>
@@ -79,6 +99,7 @@ export default function Landing() {
             <figcaption className="disclaimer">Пример. Не является юридической консультацией.</figcaption>
           </figure>
         </section>
+        </div>
 
         <section className={`wrap ${styles.steps}`} aria-labelledby="how">
           <h2 id="how">Как это работает</h2>
