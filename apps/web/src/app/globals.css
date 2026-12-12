@@ -1,20 +1,20 @@
 /* ZanNote design tokens.
-   Idea: the product puts two documents side by side — your contract and the law — and draws the
-   line between them. Colours come from the subject: Kazakhstan's sky blue for the product's own
-   voice (links, focus, beams), the sun's gold as the highlighter on the norm that proves a
-   finding, and red only for a clause that breaks the law. UI speaks in a modern grotesk (Onest);
-   documents are set in a reading serif (Literata) so a contract always looks like a document. */
+   Idea: your contract on a lawyer's desk under a green banker's lamp. The desk green is the
+   brand; the red pen marks only what breaks the law; the yellow highlighter sits only on the
+   norm that proves it; typed text is fountain-pen ink. Headings and documents in Literata (a
+   bookish serif), UI in Onest, the pen's margin notes in Caveat. */
 :root {
   --canvas: #f3f6f9;
   --sheet: #ffffff;
-  --ink: #0b1f33;
+  --ink: #15233f;        /* fountain-pen blue-black */
   --muted: #5a6b7d;
   --line: #dce3ea;
-  --sky: #00afca;        /* flag sky: fills and decoration only (2.6:1 on white) */
-  --sky-ink: #006e86;    /* sky for text, links, focus (5.9:1) */
-  --sky-soft: #e2f4f8;
-  --marker: #ffd84d;     /* the sun: highlighter on the supporting norm */
-  --breach: #c21f35;     /* a clause that contradicts the law (5.9:1) */
+  --desk: #16302a;       /* the lamp-green desk: brand colour, primary buttons */
+  --sky: #2f8f74;        /* green for fills, focus, decoration */
+  --sky-ink: #1d6b56;    /* green for text and links (6.3:1) */
+  --sky-soft: #e4f1ec;
+  --marker: #ffe45c;     /* highlighter on the supporting norm */
+  --breach: #c81e2c;     /* the red pen: a clause that contradicts the law */
   --breach-soft: #fbe9ec;
   --ok: #0f7a55;
   --ok-soft: #e3f3ec;
@@ -29,6 +29,7 @@
 
   --sans: "Onest Variable", "Segoe UI", system-ui, sans-serif;
   --serif: "Literata Variable", Georgia, serif;
+  --hand: "Caveat Variable", "Segoe Print", cursive;
 
   /* type scale ~1.25; display sizes for the landing */
   --t-sm: 0.875rem;
@@ -41,7 +42,7 @@
 
   --r-chip: 6px;
   --r-panel: 14px;
-  --shadow-sheet: 0 1px 2px rgba(11, 31, 51, 0.06), 0 12px 32px -12px rgba(11, 31, 51, 0.18);
+  --shadow-sheet: 0 1px 2px rgba(22, 48, 42, 0.06), 0 12px 32px -12px rgba(22, 48, 42, 0.2);
 }
 
 * { box-sizing: border-box; }
@@ -59,7 +60,7 @@ body {
 a { color: var(--seal); text-underline-offset: 3px; }
 :focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; border-radius: 4px; }
 ::selection { background: var(--sky-soft); }
-h1, h2, h3 { font-family: var(--sans); font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; margin: 0 0 0.5em; }
+h1, h2, h3 { font-family: var(--serif); font-weight: 650; line-height: 1.12; letter-spacing: -0.015em; margin: 0 0 0.5em; }
 
 .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
 
@@ -67,11 +68,11 @@ h1, h2, h3 { font-family: var(--sans); font-weight: 700; line-height: 1.1; lette
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   font: 600 var(--t-base)/1 var(--sans);
-  padding: 14px 20px; border-radius: 12px; border: 1px solid var(--ink);
-  background: var(--ink); color: #fff; cursor: pointer; text-decoration: none;
+  padding: 14px 20px; border-radius: 12px; border: 1px solid var(--desk);
+  background: var(--desk); color: #fff; cursor: pointer; text-decoration: none;
   transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
 }
-.btn:hover { background: #17324f; }
+.btn:hover { background: #1f4237; }
 .btn:active { transform: translateY(1px); }
 .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
 .btn-quiet { background: transparent; color: var(--ink); border-color: var(--rule); }

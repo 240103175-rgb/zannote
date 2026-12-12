@@ -10,7 +10,7 @@ type Flake = { x: number; y: number; r: number; vy: number; drift: number; phase
  * the paper background), ~40 of them, drawn on one canvas; stops when the tab is hidden and is
  * not rendered at all for prefers-reduced-motion.
  */
-export function Snowfall({ count = 40 }: { count?: number }) {
+export function Snowfall({ count = 40, rgb = "0, 150, 185" }: { count?: number; rgb?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [on, setOn] = useState(false);
 
@@ -56,7 +56,7 @@ export function Snowfall({ count = 40 }: { count?: number }) {
         }
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(0, 150, 185, ${0.12 + f.r / 16})`;
+        ctx.fillStyle = `rgba(${rgb}, ${0.12 + f.r / 9})`;
         ctx.fill();
       }
       raf = requestAnimationFrame(frame);
@@ -67,7 +67,7 @@ export function Snowfall({ count = 40 }: { count?: number }) {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
     };
-  }, [on, count]);
+  }, [on, count, rgb]);
 
   if (!on) return null;
   return (

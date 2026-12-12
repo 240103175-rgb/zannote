@@ -1,191 +1,112 @@
-/* Landing. One bold thing: the board where a contract is wired to the law, clause by clause.
-   Everything around it stays quiet: big grotesk type, white sheets, no decoration that does
-   not carry meaning. Motion is one orchestrated reveal of the board, once, on load. */
+/* Landing: "your contract on a lawyer's desk, late, under a green banker's lamp".
+   The desk is deep lamp-green with a warm pool of light; the contract is a real sheet of paper
+   with red-pen marks; the proofs are index cards. Below the desk the page turns into a clean
+   white sheet for reading. Headlines in Literata (a bookish serif with optical sizes), UI in
+   Onest, the pen in Caveat. */
 
-.band { position: relative; overflow: hidden; }
-.band > :not(canvas) { position: relative; z-index: 1; }
+.desk {
+  --desk: #16302a;
+  --desk-ink: #f6f1e4;
+  --desk-muted: #b7cbc1;
+  --lamp: #ffd27a;
+  position: relative; overflow: hidden; color: var(--desk-ink);
+  background:
+    radial-gradient(60% 55% at 72% 18%, rgba(255, 210, 122, 0.20), transparent 70%),
+    radial-gradient(90% 70% at 70% 30%, rgba(255, 210, 122, 0.07), transparent 75%),
+    var(--desk);
+  padding-bottom: 96px;
+}
+.desk::before { /* leather grain, barely there */
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.35;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.09 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+.desk > :not(canvas) { position: relative; z-index: 1; }
 
 .festive {
-  margin: 0 auto; padding-top: 24px; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline;
-  font-size: var(--t-sm); color: var(--muted);
+  margin: 0 auto; padding-top: 22px; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline;
+  font-size: var(--t-sm); color: var(--desk-muted);
 }
-.greeting { font-weight: 700; color: var(--sky-ink); }
-.festive a { color: var(--ink); }
+.greeting { font-family: var(--hand); font-size: 1.5rem; font-weight: 600; color: var(--lamp); line-height: 1; }
+.festive a { color: var(--desk-ink); }
 
-/* Hero: headline left, the promise and the action on the right, bottom-aligned. */
 .hero {
-  display: grid; grid-template-columns: 1.35fr 1fr; gap: 24px 64px; align-items: end;
-  padding-top: 56px; padding-bottom: 40px;
+  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; align-items: center;
+  padding-top: 48px; padding-bottom: 72px;
 }
 .headline {
-  font-size: var(--t-display); font-weight: 750; line-height: 1.02; letter-spacing: -0.035em;
-  margin: 0; max-width: 15ch; text-wrap: balance;
+  font-family: var(--serif); font-weight: 650; font-variation-settings: "opsz" 72;
+  font-size: clamp(2.4rem, 4.2vw, 3.7rem); line-height: 1.04; letter-spacing: -0.02em;
+  margin: 0; color: var(--desk-ink); text-wrap: balance;
 }
-.heroSide { padding-bottom: 8px; }
-.lede { font-size: var(--t-md); line-height: 1.5; color: var(--muted); margin: 0; max-width: 44ch; }
-.ctaRow { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-top: 28px; }
-.ctaNote { font-size: var(--t-sm); color: var(--muted); }
+.headline em { display: block; margin-top: 0.25em; font-style: italic; font-weight: 400; color: var(--lamp); font-size: 0.72em; line-height: 1.15; }
+.lede { font-size: var(--t-md); line-height: 1.55; color: var(--desk-muted); margin: 26px 0 0; max-width: 40ch; }
+.ctaRow { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; margin-top: 30px; }
+.cta { background: var(--lamp); color: #16302a; border-color: var(--lamp); }
+.cta:hover { background: #ffe0a0; border-color: #ffe0a0; }
+.ctaNote { font-size: var(--t-sm); color: var(--desk-muted); line-height: 1.35; }
 
-/* ---------- The board ---------- */
-.board { margin: 0 auto; padding-bottom: 96px; --gap: 104px; }
-.boardHead {
-  display: grid; grid-template-columns: 1fr var(--gap) 1fr;
-  grid-template-areas: "c . l" "s s s"; align-items: end; row-gap: 14px; margin-bottom: 14px;
+.proof { padding-top: 8px; }
+.proofHead {
+  font-family: var(--serif); font-weight: 600; font-variation-settings: "opsz" 36; font-size: var(--t-lg);
+  letter-spacing: -0.01em; color: var(--desk-ink); margin: 0 0 30px; max-width: 34ch;
 }
-.docHead { grid-area: c; display: grid; gap: 2px; padding: 0 4px; }
-.lawHead { grid-area: l; }
-.docKind { font-size: var(--t-sm); color: var(--muted); }
-.docTitle { font-weight: 700; font-size: var(--t-md); letter-spacing: -0.01em; }
-.summary {
-  grid-area: s; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px;
-  padding: 12px 16px; border-radius: 12px; background: var(--ink); color: #fff;
-}
-.summary strong { font-size: var(--t-md); letter-spacing: -0.01em; }
-.summary strong::before {
-  content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%;
-  background: #ff5a6e; margin-right: 10px; vertical-align: 2px;
-}
-.summary span { color: #b9c6d4; font-size: var(--t-sm); }
+.proofHead span { display: block; font-family: var(--hand); font-weight: 500; font-size: 1.45rem; color: var(--lamp); margin-top: 6px; letter-spacing: 0; }
 
-.rows { list-style: none; margin: 0; padding: 0; position: relative; }
-.row { display: grid; grid-template-columns: 1fr var(--gap) 1fr; }
-
-/* the two sheets: the contract (white) and the law (pale sky), each continuous down the rows */
-.clause, .norm { padding: 22px 26px; display: grid; gap: 8px; align-content: start; }
-.clause { background: var(--sheet); border-inline: 1px solid var(--line); }
-.norm { background: #f6fbfc; border-inline: 1px solid #cfe9ef; }
-.row:first-child .clause, .row:first-child .norm { border-top: 1px solid var(--line); border-radius: var(--r-panel) var(--r-panel) 0 0; }
-.row:first-child .norm { border-top-color: #cfe9ef; }
-.row:last-child .clause, .row:last-child .norm { border-bottom: 1px solid var(--line); border-radius: 0 0 var(--r-panel) var(--r-panel); box-shadow: var(--shadow-sheet); }
-.row:last-child .norm { border-bottom-color: #cfe9ef; }
-.row + .row .clause { box-shadow: inset 0 1px 0 #eef2f6; }
-.row + .row .norm { box-shadow: inset 0 1px 0 #e1f1f5; }
-.row:last-child .clause { box-shadow: inset 0 1px 0 #eef2f6, var(--shadow-sheet); }
-.row:last-child .norm { box-shadow: inset 0 1px 0 #e1f1f5, var(--shadow-sheet); }
-
-.no { font-size: var(--t-sm); font-weight: 600; color: var(--muted); }
-.norm .no { color: var(--sky-ink); }
-.doc { margin: 0; font-family: var(--serif); font-size: 1.06rem; line-height: 1.65; }
-.row[data-verdict="none"] .norm .doc { font-family: var(--sans); font-size: var(--t-sm); color: var(--muted); }
-
-.pill {
-  justify-self: start; display: inline-flex; align-items: center; gap: 7px;
-  font-size: 0.8rem; font-weight: 650; padding: 5px 10px 5px 8px; border-radius: 999px;
-  background: var(--canvas); color: var(--muted); border: 1px dashed #b8c4d0;
-}
-.pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-.row[data-verdict="conflict"] .pill { background: var(--breach-soft); color: var(--breach); border: 0; }
-.row[data-verdict="compliant"] .pill { background: var(--ok-soft); color: var(--ok); border: 0; }
-
-/* the beam: a wire from the clause to the norm that proves the verdict */
-.beam { position: relative; --c: var(--muted); }
-.row[data-verdict="conflict"] .beam { --c: var(--breach); }
-.row[data-verdict="compliant"] .beam { --c: var(--ok); }
-.beam span {
-  position: absolute; left: 10px; right: 14px; top: 50%; height: 2px; margin-top: -1px;
-  background: var(--c); transform-origin: left center;
-}
-.row[data-verdict="none"] .beam span {
-  background: repeating-linear-gradient(90deg, #b8c4d0 0 6px, transparent 6px 11px);
-}
-.beam::before { /* socket on the contract side */
-  content: ""; position: absolute; left: 2px; top: 50%; width: 10px; height: 10px; margin-top: -5px;
-  border-radius: 50%; background: var(--sheet); border: 2px solid var(--c);
-}
-.beam::after { /* arrowhead into the law */
-  content: ""; position: absolute; right: 4px; top: 50%; margin-top: -6px;
-  border: 6px solid transparent; border-left: 10px solid var(--c); border-right: 0;
-}
-.row[data-verdict="none"] .beam::after { display: none; }
-
-.caption { margin-top: 16px; font-size: var(--t-sm); color: var(--muted); }
-
-/* one orchestrated reveal: a scan line runs down the contract; each clause gets its verdict,
-   the wire is drawn, and the norm is highlighted */
-@media (prefers-reduced-motion: no-preference) {
-  .rows::before {
-    content: ""; position: absolute; z-index: 2; left: 0; width: calc((100% - var(--gap)) / 2);
-    top: 0; height: 2px; background: var(--sky); box-shadow: 0 0 14px 2px rgba(0, 175, 202, 0.55);
-    animation: scan 2.6s 0.3s cubic-bezier(0.4, 0, 0.6, 1) forwards; opacity: 0;
-  }
-  @keyframes scan {
-    0% { top: 0; opacity: 1; }
-    92% { opacity: 1; }
-    100% { top: 100%; opacity: 0; }
-  }
-  .row { --t: calc(0.5s + var(--i) * 0.6s); }
-  .pill { opacity: 0; animation: rise 0.35s var(--t) ease-out forwards; }
-  .board :global(.breach) { text-decoration-color: transparent; animation: ink 0.4s var(--t) forwards; }
-  .beam span { transform: scaleX(0); animation: draw 0.45s calc(var(--t) + 0.15s) ease-out forwards; }
-  .beam::before, .beam::after { opacity: 0; animation: rise 0.2s calc(var(--t) + 0.1s) forwards; }
-  .beam::after { animation-delay: calc(var(--t) + 0.55s); }
-  .norm :global(mark.cited) {
-    background-size: 0% 100%; background-repeat: no-repeat; background-position: 0 50%;
-    background-image: linear-gradient(var(--marker), var(--marker));
-    animation: sweep 0.7s calc(var(--t) + 0.55s) ease-out forwards;
-  }
-  .summary { opacity: 0; animation: rise 0.4s 2.9s ease-out forwards; }
-  @keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-  @keyframes draw { to { transform: scaleX(1); } }
-  @keyframes ink { to { text-decoration-color: var(--breach); } }
-  @keyframes sweep { to { background-size: 100% 76%; } }
+/* ---------- the white sheet below ---------- */
+.below { background: #ffffff; }
+@media (hover: none) { .hoverHint { display: none !important; } }
+.how, .trust, .versus, .pricing { padding-top: 88px; }
+.how h2, .versus h2, .pricing h2 {
+  font-family: var(--serif); font-weight: 650; font-variation-settings: "opsz" 60;
+  font-size: var(--t-xl); letter-spacing: -0.02em;
 }
 
-/* ---------- Sections ---------- */
-.how, .trust, .versus, .pricing { padding-top: 72px; padding-bottom: 24px; }
-.how h2, .trust h2, .versus h2, .pricing h2 { font-size: var(--t-xl); letter-spacing: -0.03em; }
-.sectionLede { font-size: var(--t-md); color: var(--muted); max-width: 46ch; margin: 0; }
-
-.steps { list-style: none; margin: 32px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; counter-reset: step; }
-.steps li { counter-increment: step; border-top: 2px solid var(--ink); padding-top: 18px; }
-.steps li::before {
-  content: counter(step); display: block; font-size: var(--t-xl); font-weight: 750; line-height: 1;
-  color: var(--sky-ink); letter-spacing: -0.04em; margin-bottom: 14px;
+.steps { list-style: none; margin: 36px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; counter-reset: step; }
+.steps li { counter-increment: step; position: relative; padding-top: 64px; }
+.steps li::before { /* a number circled in red pen */
+  content: counter(step); position: absolute; top: 0; left: 0; width: 50px; height: 46px;
+  display: grid; place-items: center; font-family: var(--hand); font-weight: 700; font-size: 2.1rem; color: #c81e2c;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 50 46'><path d='M14 40 C 2 32, 4 8, 24 5 C 42 3, 49 18, 45 30 C 41 42, 22 45, 12 37 C 6 31, 8 14, 18 9' fill='none' stroke='%23c81e2c' stroke-width='2.2' stroke-linecap='round'/></svg>") no-repeat center / contain;
 }
-.steps h3 { font-size: var(--t-md); margin-bottom: 6px; }
+.steps h3 { font-size: var(--t-md); margin-bottom: 6px; letter-spacing: -0.01em; }
 .steps p { margin: 0; color: var(--muted); }
 
-.trust { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; }
-.rules { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 0; }
-.rules li { padding: 18px 0; border-bottom: 1px solid var(--line); }
+.trust { display: grid; grid-template-columns: 1.1fr 1fr; gap: 56px; align-items: start; }
+.quote {
+  font-family: var(--serif); font-style: italic; font-weight: 450; font-variation-settings: "opsz" 60;
+  font-size: clamp(1.8rem, 3vw, 2.5rem); line-height: 1.2; letter-spacing: -0.015em; margin: 0;
+}
+.rules { list-style: none; margin: 6px 0 0; padding: 0; }
+.rules li { padding: 18px 0; border-bottom: 1px solid var(--line); color: var(--muted); }
 .rules li:first-child { border-top: 1px solid var(--line); }
-.rules strong { display: block; margin-bottom: 2px; }
+.rules strong { display: block; margin-bottom: 2px; color: var(--ink); }
 
-.versusGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 28px; }
-.versusGrid > div { padding: 24px 0 0; border-top: 2px solid var(--line); }
+.versusGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 28px; }
+.versusGrid > div { padding-top: 22px; border-top: 2px solid var(--line); }
 .versusGrid h3 { font-size: var(--t-md); }
 .versusGrid p { margin: 0; color: var(--muted); max-width: 46ch; }
-.versusUs { border-top-color: var(--sky) !important; }
+.versusUs { border-top-color: #16302a !important; }
 .versusUs p { color: var(--ink); }
 
-.pricing { padding-bottom: 88px; }
-.tiers {
-  display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 28px;
-  border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--sheet); box-shadow: var(--shadow-sheet);
-}
-.tier { padding: 28px; display: flex; flex-direction: column; gap: 4px; }
+.pricing { padding-bottom: 96px; }
+.tiers { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 28px; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--sheet); }
+.tier { padding: 30px 28px; display: flex; flex-direction: column; gap: 4px; }
 .tier + .tier { border-left: 1px solid var(--line); }
-.tier[data-plan="pro"] { box-shadow: inset 0 4px 0 var(--sky); }
+.tier[data-plan="pro"] { box-shadow: inset 0 4px 0 #16302a; }
 .tier h3 { font-size: var(--t-md); margin: 0; }
-.price { font-size: var(--t-lg); font-weight: 750; letter-spacing: -0.02em; margin: 6px 0 0; }
+.price { font-family: var(--serif); font-variation-settings: "opsz" 48; font-size: var(--t-lg); font-weight: 650; margin: 6px 0 0; }
 .tier ul { padding-left: 1.1em; margin: 16px 0 24px; flex: 1; }
 .tier li { margin: 5px 0; }
-.tier li::marker { color: var(--sky-ink); }
 
-.footer { padding-top: 24px; padding-bottom: 48px; border-top: 1px solid var(--line); }
+.footer { padding-top: 28px; padding-bottom: 56px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; }
+.signoff { margin: 0; font-family: var(--hand); font-size: 1.6rem; font-weight: 600; color: #2d4da6; transform: rotate(-3deg); }
+.footer :global(.disclaimer) { margin: 0; max-width: 70ch; }
 
 @media (max-width: 900px) {
-  .hero { grid-template-columns: 1fr; padding-top: 40px; gap: 20px; }
-  .board { --gap: 0px; }
-  .boardHead { grid-template-columns: 1fr; grid-template-areas: "s" "c"; }
-  .lawHead { display: none; }
-  .row { grid-template-columns: 1fr; margin-bottom: 16px; }
-  .clause, .norm { border: 1px solid var(--line) !important; border-radius: 0 !important; box-shadow: none !important; }
-  .clause { border-radius: var(--r-panel) var(--r-panel) 0 0 !important; }
-  .norm { border-top: 0 !important; border-radius: 0 0 var(--r-panel) var(--r-panel) !important; border-color: #cfe9ef !important; }
-  .beam { display: none; }
-  .rows::before { display: none; }
-  .steps, .trust, .versusGrid { grid-template-columns: 1fr; }
-  .tiers { grid-template-columns: 1fr; }
+  .hero { grid-template-columns: 1fr; gap: 40px; padding-top: 32px; }
+  .steps, .trust, .versusGrid, .tiers { grid-template-columns: 1fr; }
   .tier + .tier { border-left: 0; border-top: 1px solid var(--line); }
 }
+
+/* the landing reads on white below the desk (the app keeps the cool canvas) */
+:global(body):has(.desk) { background: #ffffff; }
