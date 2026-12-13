@@ -4,10 +4,14 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
+import ssl
 from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+import certifi
 import httpx
 from selectolax.lexbor import LexborHTMLParser as HTMLParser
 
@@ -17,6 +21,16 @@ ADILET_HOSTS = {"adilet.zan.kz", "www.adilet.zan.kz"}
 MAX_BYTES = 15 * 1024 * 1024
 _CANDIDATE_SELECTORS = ("div.container_gamma", "div#text", "div.text", "article", "main")
 _breaker = CircuitBreaker("adilet", failure_threshold=3, reset_after_s=60)
+# adilet.zan.kz omits its intermediate certificate; see certs/README.md (issue #81)
+
+
+@lru_cache(maxsize=1)
+def tls_context() -> ssl.SSLContext:
+    """certifi roots + intermediates that some .kz sites forget to send. Verification stays on."""
+    ctx = ssl.create_default_context(cafile=certifi.where())
+    for crt in sorted(Path(__file__).with_name("certs").glob("*.crt")):
+        ctx.load_verify_locations(cafile=str(crt))
+    return ctx
 
 
 class UnsafeUrlError(ValueError):
@@ -65,10 +79,22 @@ def html_to_text(html: str) -> tuple[str, str]:
     return title[:500], "\n".join(ln for ln in lines if ln)
 
 
+MIN_TEXT_CHARS = 200
+
+
+def ensure_document_text(url: str, text: str) -> None:
+    """Refuse pages that are only an app shell (adilet.zan.kz renders acts with JavaScript)."""
+    if len(text.strip()) >= MIN_TEXT_CHARS:
+        return
+    raise ValueError("adilet_page_without_text" if is_adilet(url) else "page_without_text")
+
+
 async def fetch_document(url: str, client: httpx.AsyncClient | None = None) -> Fetched:
     await assert_public_url(url)
     own = client is None
-    c = client or httpx.AsyncClient(follow_redirects=True, headers={"User-Agent": "ZanNoteBot/0.1"})
+    c = client or httpx.AsyncClient(
+        follow_redirects=True, headers={"User-Agent": "ZanNoteBot/0.1"}, verify=tls_context()
+    )
 
     async def _get() -> httpx.Response:
         r = await c.get(url)
@@ -90,4 +116,5 @@ async def fetch_document(url: str, client: httpx.AsyncClient | None = None) -> F
         if own:
             await c.aclose()
     title, text = html_to_text(resp.text)
+    ensure_document_text(url, text)
     return Fetched(title=title, text=text, final_url=str(resp.url))
