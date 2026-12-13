@@ -31,7 +31,8 @@ resource "yandex_mdb_postgresql_cluster" "main" {
       sessions_sampling_interval   = 60
       statements_sampling_interval = 600
     }
-    postgresql_config = { max_connections = 400, shared_preload_libraries = "SHARED_PRELOAD_LIBRARIES_PG_STAT_STATEMENTS", log_min_duration_statement = 500 }
+    postgresql_config = { max_connections = 400, log_min_duration_statement = 500 } # pg_stat_statements is preloaded by Managed PostgreSQL itself (enum has no such value)
+    # (the extension block below installs it).
   }
   dynamic "host" {
     for_each = range(var.postgres.hosts) # >1 = replicas: failover + read capacity
