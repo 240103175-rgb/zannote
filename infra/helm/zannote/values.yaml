@@ -20,6 +20,9 @@ config:
   ZN_DB_MAX_OVERFLOW: "4"
   ZN_RATE_LIMIT_PER_MINUTE: "30"
 
+migrate:
+  helmHook: false   # true only for plain `helm upgrade` (deploy-dev); Argo CD uses sync waves
+
 externalSecret:
   enabled: true
   store: yandex-lockbox

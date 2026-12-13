@@ -38,6 +38,7 @@ jobs:
         run: |
           scripts/ci/k8s-credentials.sh
           helm upgrade -i zannote infra/helm/zannote -n zannote-dev --create-namespace \
+            --set migrate.helmHook=true \
             -f infra/helm/zannote/values.yaml -f infra/helm/zannote/values-dev.yaml \
             --set image.registry=$REGISTRY --set image.tag=$SHA \
             --set externalSecret.lockboxSecretId=${{ vars.LOCKBOX_DEV_SECRET_ID }} \
