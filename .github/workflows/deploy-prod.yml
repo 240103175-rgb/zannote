@@ -44,4 +44,7 @@ jobs:
           scripts/ci/k8s-credentials.sh
           kubectl -n argocd patch application zannote-prod --type merge -p \
             "{\"spec\":{\"source\":{\"helm\":{\"parameters\":[{\"name\":\"image.tag\",\"value\":\"$SHA\"},{\"name\":\"image.registry\",\"value\":\"$REGISTRY\"}]}}}}"
+          # First sync: Argo CD creates the namespace and the Rollout a bit later; `wait` alone
+          # fails at once with NotFound, so wait for the object to exist first.
+          for i in $(seq 1 60); do kubectl -n zannote-prod get rollout/zannote-api >/dev/null 2>&1 && break; sleep 5; done
           kubectl -n zannote-prod wait --for=jsonpath='{.status.phase}'=Healthy rollout/zannote-api --timeout=15m
