@@ -5,9 +5,13 @@ metadata:
   name: {{ .Release.Name }}-migrate-{{ .Values.image.tag | trunc 12 }}
   labels: {{- include "zn.labels" . | nindent 4 }}
   annotations:
+    {{- if .Values.migrate.helmHook }}
+    # Plain `helm upgrade` (deploy-dev). Not rendered for Argo CD: it maps helm.sh/hook to PreSync,
+    # which ran the Job before its ConfigMap/ExternalSecret existed on the first kz1 sync.
     helm.sh/hook: pre-install,pre-upgrade
     helm.sh/hook-weight: "0"
     helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+    {{- end }}
     # Argo CD: a Sync-phase hook in wave -1, i.e. after the ConfigMap + ExternalSecret (wave -2)
     # and before the app (wave 0); a PreSync hook would start before its own config exists.
     argocd.argoproj.io/hook: Sync
