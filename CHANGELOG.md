@@ -12,6 +12,9 @@ shipped it. Iteration-cycle entries record **feedback time → ship time** (targ
 - **Copy an answer** with its article references in one click; **save a contract review as PDF**
   (clean print layout with only the report) or copy it as text; `/` jumps to the question box.
 ### Fixed
+- A contract review that fails (model outage) or never finishes (worker killed) no longer
+  uses up one of your monthly reviews, and a stuck review stops spinning after 45 minutes with a
+  clear message instead of «идёт проверка» forever. Found by the gstack `/plan-eng-review` pass.
 - Contract review now defaults to the most recently added document (the contract), not the
   first one that finished processing.
 - Production CSP allowed fonts only from Google, but the fonts are self-hosted (`font-src 'self'`).

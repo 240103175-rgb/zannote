@@ -51,6 +51,8 @@ class Settings(BaseSettings):
 
     # Contract review: clauses beyond the cap are not checked (review.truncated = true)
     review_max_clauses: int = 60
+    # worker job_timeout (600 s) x max_tries (4) + margin: past this a queued/running review is dead
+    review_stale_after_s: int = 2700
     review_concurrency: int = 4
     review_top_k: int = 5
 
