@@ -2,3 +2,5 @@ cloud_id    = "b1g..."
 folder_id   = "b1g..."
 github_repo = "your-org/zannote"
 domain      = "zannote.kz"
+# GitHub OIDC sub with immutable ids (see the "github oidc claims" line of a deploy run):
+# github_oidc_repo = "owner@123/repo@456"

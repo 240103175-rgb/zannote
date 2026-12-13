@@ -95,14 +95,18 @@ resource "yandex_iam_workload_identity_oidc_federation" "github" {
   disabled  = false
 }
 
+locals {
+  github_oidc_repo = var.github_oidc_repo != "" ? var.github_oidc_repo : var.github_repo
+}
+
 resource "yandex_iam_workload_identity_federated_credential" "github_main" {
   service_account_id  = yandex_iam_service_account.ci.id
   federation_id       = yandex_iam_workload_identity_oidc_federation.github.id
-  external_subject_id = "repo:${var.github_repo}:environment:production"
+  external_subject_id = "repo:${local.github_oidc_repo}:environment:production"
 }
 
 resource "yandex_iam_workload_identity_federated_credential" "github_dev" {
   service_account_id  = yandex_iam_service_account.ci.id
   federation_id       = yandex_iam_workload_identity_oidc_federation.github.id
-  external_subject_id = "repo:${var.github_repo}:environment:dev"
+  external_subject_id = "repo:${local.github_oidc_repo}:environment:dev"
 }

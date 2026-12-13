@@ -16,6 +16,15 @@ variable "github_repo" {
   type        = string
   description = "owner/repo allowed to assume the CI service account via OIDC"
 }
+variable "github_oidc_repo" {
+  type        = string
+  default     = ""
+  description = <<-EOT
+    Repo part of the GitHub OIDC `sub` claim. GitHub now issues immutable ids
+    ("owner@<owner_id>/repo@<repo_id>", both public); copy it from the deploy log line
+    "github oidc claims". Empty = legacy "owner/repo" (var.github_repo).
+  EOT
+}
 variable "k8s_version" {
   type = string
   # kz1 STABLE channel offered 1.32-1.35 on 13.12.2026 (yc managed-kubernetes list-versions).
