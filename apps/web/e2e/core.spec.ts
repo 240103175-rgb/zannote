@@ -1,13 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { registerNew } from "./auth";
 import { LABOR_CODE } from "./fixtures";
 
 /** The single most important workflow (PRD §3): source -> question -> cited answer -> open source. */
 test("ask a question and open the cited article", async ({ page }, info) => {
-  await page.goto("/login");
-  await page.waitForLoadState("networkidle");
-  await page.getByLabel("Тестовый вход (только dev)").fill(`e2e-${Date.now()}@zannote.kz`);
-  await page.getByTestId("dev-login").click();
-  await expect(page).toHaveURL(/\/app$/);
+  await registerNew(page, "e2e");
   await page.waitForLoadState("networkidle"); // wait for hydration before submitting forms
 
   await page.getByTestId("nb-title").fill("Трудовые споры");
@@ -34,11 +31,7 @@ test("ask a question and open the cited article", async ({ page }, info) => {
 });
 
 test("question outside the sources is refused, not invented", async ({ page }) => {
-  await page.goto("/login");
-  await page.waitForLoadState("networkidle");
-  await page.getByLabel("Тестовый вход (только dev)").fill(`e2e-r-${Date.now()}@zannote.kz`);
-  await page.getByTestId("dev-login").click();
-  await expect(page).toHaveURL(/\/app$/);
+  await registerNew(page, "e2e-r");
   await page.waitForLoadState("networkidle");
   await page.getByTestId("nb-title").fill("Пустой вопрос");
   await page.getByTestId("nb-create").click();

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, errorText, type Finding, type Review, type ReviewDetail, type Source } from "@/lib/api/client";
 import { plural, shortTitle, splitQuote } from "@/lib/text";
 import type { Selected } from "./SourceViewer";
+import { ErrorLine } from "./ErrorLine";
 import styles from "./ReviewPanel.module.css";
 
 const VERDICT: Record<Finding["verdict"], string> = {
@@ -96,7 +97,7 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
           ZanNote сравнит каждый пункт договора с нормами закона.
         </p>
       )}
-      {err && <p className="error" role="alert">{err}</p>}
+      <ErrorLine text={err} />
       {current && (
         <section className={styles.report} data-testid="review" data-status={current.status} aria-live="polite">
           <Summary review={current} onlyConflicts={onlyConflicts} setOnlyConflicts={setOnlyConflicts} />

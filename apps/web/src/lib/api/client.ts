@@ -11,6 +11,12 @@ export type Usage = components["schemas"]["UsageOut"];
 export type Review = components["schemas"]["ReviewOut"];
 export type ReviewDetail = components["schemas"]["ReviewDetailOut"];
 export type Finding = components["schemas"]["FindingOut"];
+export type Subscription = components["schemas"]["SubscriptionOut"];
+export type Payment = components["schemas"]["PaymentOut"];
+export type PlanInfo = components["schemas"]["PlanOut"];
+export type ShareLink = components["schemas"]["ShareLinkOut"];
+export type Member = components["schemas"]["MemberOut"];
+export type Providers = components["schemas"]["AuthProvidersOut"];
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -32,10 +38,54 @@ const MESSAGES: Record<string, string> = {
   source_not_ready: "Документ ещё обрабатывается. Подождите несколько секунд.",
   source_not_found: "Документ не найден в этом блокноте.",
   review_quota_exceeded: "Проверки договоров на этот месяц закончились. Перейдите на Pro или дождитесь 1-го числа.",
+  email_taken: "Аккаунт с такой почтой уже есть. Войдите или используйте другую почту.",
+  invalid_credentials: "Неверная почта или пароль.",
+  wrong_current_password: "Текущий пароль введён неверно.",
+  confirm_email_mismatch: "Почта не совпадает с почтой аккаунта.",
+  no_active_subscription: "У вас нет активной платной подписки.",
+  owner_cannot_leave: "Владелец не может выйти из своего блокнота — его можно только удалить.",
+  share_link_not_found: "Ссылка-приглашение недействительна или отозвана.",
+  notebook_not_found: "Блокнот не найден или у вас нет к нему доступа.",
+  member_not_found: "Участник не найден.",
+  google_not_configured: "Вход через Google на этом сервере не настроен. Войдите по почте и паролю.",
+  account_deleted: "Этот аккаунт удалён.",
+  bad_oauth_state: "Сессия входа устарела. Попробуйте ещё раз.",
+  polar_unavailable: "Платёжная система временно недоступна. Попробуйте через минуту.",
 };
+
+/** Pydantic 422: [{loc: ["body","password"], type: "string_too_short", ...}] -> human text. */
+function validationText(detail: unknown[]): string {
+  const first = detail[0] as { loc?: unknown[]; type?: string } | undefined;
+  const field = String(first?.loc?.[first.loc.length - 1] ?? "");
+  if (field === "password" || field === "new_password") return "Пароль должен быть не короче 8 символов.";
+  if (field === "email") return "Проверьте адрес почты.";
+  if (field === "display_name") return "Укажите имя.";
+  if (field === "title") return "Название должно быть от 1 до 200 символов.";
+  if (field === "card_last4") return "Проверьте номер карты.";
+  return "Проверьте заполненные поля.";
+}
 
 export function errorText(error: unknown): string {
   const detail = (error as { detail?: unknown } | undefined)?.detail;
   if (typeof detail === "string") return MESSAGES[detail] ?? detail;
+  if (Array.isArray(detail) && detail.length > 0) return validationText(detail);
   return "Не удалось выполнить запрос. Проверьте соединение и повторите.";
+}
+
+export const PLAN_RU: Record<string, string> = { free: "Бесплатный", pro: "Pro", team: "Команда" };
+
+export function formatKzt(n: number): string {
+  return `${n.toLocaleString("ru-RU").replace(/\u00a0/g, " ")} ₸`;
+}
+
+export function formatDate(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  // "13 декабря 2026 г." -> "13 декабря 2026" (sentences add their own full stop)
+  return new Date(iso).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }).replace(/\s*г\.$/, "");
+}
+
+/** Only same-site relative paths — never `//evil.com` or `https://…` (open redirect guard). */
+export function safeNext(raw: string | null | undefined, fallback = "/app"): string {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) return fallback;
+  return raw;
 }

@@ -51,9 +51,25 @@ same graph (`agents/telegram_devbot`). See `docs/agents/`.
 ```bash
 cp .env.example .env          # fake LLM/payments by default: runs fully offline
 make dev                      # postgres+pgvector, redis, api, worker, web, OTel LGTM
-open http://localhost:3000    # "Тестовый вход" on /login
+open http://localhost:3000    # sign up on /register (or "Тестовый вход" on /login)
 make lint test contract e2e   # the same gates CI runs
 ```
+No Docker on macOS? `./scripts/dev-local.sh` installs Postgres+pgvector, Redis, uv and Node via
+Homebrew and starts api + worker + web on the same ports.
+
+### What works end to end (test mode, no keys needed)
+| Flow | Where |
+|---|---|
+| Sign up / sign in with email + password (scrypt hash), Google when `ZN_GOOGLE_CLIENT_ID` is set | `/register`, `/login` |
+| Profile, change/set password (signs out other sessions), «sign out everywhere», delete account | `/app/account` |
+| Notebooks: create, rename, delete, leave; sources: add (adilet / PDF / DOCX / text), delete | `/app`, `/app/n/<id>` |
+| Cited answers, public answer links, clause-by-clause contract review | `/app/n/<id>` |
+| Invite links with viewer/editor roles, member list, revoke link, remove member | «Поделиться» in a notebook |
+| Plans and limits: usage meters, upgrade, checkout (test card `4242 4242 4242 4242`), payment history, cancel at period end, resume | `/pricing`, `/billing/checkout`, `/app/account#billing` |
+| Telegram account linking (deep link) | `/app/account#telegram` |
+
+With `ZN_POLAR_MODE=sandbox|production` the same buttons go to Polar's hosted checkout and
+subscription state arrives by webhook; cancel/resume call Polar's API.
 Agents: `cd agents && uv sync && uv run python -m orchestrator.cli graph`.
 
 ## Repository map

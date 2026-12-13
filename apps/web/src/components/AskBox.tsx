@@ -2,6 +2,7 @@
 
 import { memo, useState } from "react";
 import { api, errorText, type Answer } from "@/lib/api/client";
+import { ErrorLine } from "./ErrorLine";
 
 /**
  * Owns the question text so keystrokes re-render only this box, not the whole workspace
@@ -39,7 +40,7 @@ export const AskBox = memo(function AskBox({ notebookId, disabled, onAnswer, cla
           {asking ? "Ищем в источниках…" : "Спросить"}
         </button>
       </form>
-      {err && <p className="error" role="alert" style={{ padding: "0 32px" }}>{err}</p>}
+      <ErrorLine text={err} style={{ padding: "0 32px" }} />
     </>
   );
 });

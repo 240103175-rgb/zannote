@@ -6,7 +6,7 @@ import secrets
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Header, HTTPException, Request, status
+from fastapi import APIRouter, Header, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
@@ -28,6 +28,13 @@ async def create_link(request: Request, user: UserDep) -> TelegramLinkOut:
     token = secrets.token_urlsafe(16)
     await request.app.state.redis.set(f"tglink:{token}", str(user.id), ex=LINK_TTL)
     return TelegramLinkOut(deep_link=f"https://t.me/{BOT_USERNAME}?start={token}")
+
+
+@router.delete("/telegram/link", status_code=204, operation_id="unlinkTelegram")
+async def unlink(user: UserDep, session: SessionDep) -> Response:
+    user.telegram_chat_id = None
+    await session.commit()
+    return Response(status_code=204)
 
 
 def _format(answer: Any) -> str:

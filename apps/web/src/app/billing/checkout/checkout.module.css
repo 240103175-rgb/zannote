@@ -1,0 +1,40 @@
+.page { padding-top: 28px; padding-bottom: 72px; }
+.back { font-size: var(--t-sm); color: var(--muted); text-decoration: none; }
+.back:hover { color: var(--ink); }
+.grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 28px; margin-top: 16px; align-items: start; }
+.summary, .payment { background: var(--sheet); border: 1px solid var(--line); border-radius: 18px; padding: 28px; display: grid; gap: 16px; }
+.summary h1 { font-size: var(--t-lg); margin: 0; }
+.payment h2 { font-size: var(--t-md); margin: 0; }
+.switcher { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.switcher button {
+  display: grid; gap: 4px; text-align: left; padding: 14px; border-radius: 12px; border: 1.5px solid var(--line);
+  background: var(--sheet); cursor: pointer; font: inherit; color: var(--ink);
+}
+.switcher button span { font-size: var(--t-sm); color: var(--muted); }
+.switcher button[aria-checked="true"] { border-color: var(--desk); background: var(--sky-soft); }
+.features { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+.total { margin: 0; border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 8px; }
+.total div { display: flex; justify-content: space-between; gap: 12px; font-size: var(--t-sm); }
+.total dt { color: var(--muted); }
+.total dd { margin: 0; font-variant-numeric: tabular-nums; }
+.sum { border-top: 1px dashed var(--line); padding-top: 10px; font-size: var(--t-md) !important; font-weight: 700; }
+.sum dt { color: var(--ink) !important; }
+.testBanner {
+  background: #fff8db; border: 1px solid #f1df92; color: #5c4a00; border-radius: 12px; padding: 12px 14px;
+  font-size: var(--t-sm); display: grid; gap: 8px; justify-items: start;
+}
+.testBanner button {
+  background: #fff; border: 1px solid #e5cf6c; border-radius: 8px; padding: 6px 10px; font: 600 0.8rem var(--sans);
+  cursor: pointer; color: #5c4a00;
+}
+.form { display: grid; gap: 14px; }
+.form button[type="submit"] { width: 100%; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ccRow { position: relative; }
+.ccRow input { letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
+.brand {
+  position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font: 700 0.72rem/1 var(--sans);
+  background: var(--canvas); padding: 5px 7px; border-radius: 6px; color: var(--muted); letter-spacing: 0.04em;
+}
+.secure { font-size: 0.78rem; color: var(--muted); text-align: center; margin: 0; }
+@media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }

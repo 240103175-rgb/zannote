@@ -89,7 +89,7 @@ async def test_polar_fake_mode_never_calls_network() -> None:
     url = await polar.create_checkout(
         settings(polar_mode="fake"), plan=Plan.team, user_id="u", email="e@x.kz", utm_source=None
     )
-    assert "fake-checkout?plan=team" in url
+    assert "/billing/checkout?plan=team" in url
     assert polar.plan_for_product(settings(polar_product_team="t"), "t") == Plan.team
     assert polar.plan_for_product(settings(), "") is None
 

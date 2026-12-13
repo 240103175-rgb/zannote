@@ -17,6 +17,10 @@ LIMITS: dict[Plan, dict[str, int]] = {
 }
 
 
+# monthly price in tenge (shown on the pricing page, charged by checkout)
+PRICES_KZT: dict[Plan, int] = {Plan.free: 0, Plan.pro: 3990, Plan.team: 14990}
+
+
 def period_now() -> str:
     return datetime.now(UTC).strftime("%Y%m")
 
@@ -24,6 +28,13 @@ def period_now() -> str:
 async def plan_of(session: AsyncSession, user_id: uuid.UUID) -> Plan:
     sub = await session.get(Subscription, user_id)
     if sub is None or sub.status not in {"active", "trialing"}:
+        return Plan.free
+    # a cancelled subscription keeps working until the paid period ends
+    if (
+        sub.cancel_at_period_end
+        and sub.current_period_end is not None
+        and sub.current_period_end <= datetime.now(UTC)
+    ):
         return Plan.free
     return sub.plan
 
