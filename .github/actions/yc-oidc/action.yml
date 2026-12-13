@@ -2,8 +2,10 @@ name: Yandex Cloud keyless auth (GitHub OIDC -> workload identity federation)
 description: Exchanges the job's GitHub OIDC token for a short-lived Yandex Cloud IAM token. No static keys.
 inputs:
   service-account-id: { required: true }
-  # Token-exchange endpoints tried in order; the first that returns a token wins. The federation
-  # lives in the kz1 folder, so a host that does not know it answers 4xx and the next is tried.
+  # Token-exchange endpoints tried in order; the first that returns a token wins.
+  # Verified 14.12.2026 on kz1: kz.auth.yandex.cloud answers (auth.yandexcloud.kz does not resolve).
+  # GitHub's `sub` carries immutable ids (repo:owner@<id>/repo@<id>:environment:<env>); Terraform
+  # var github_oidc_repo must match the "github oidc claims" line this action prints.
   auth-urls:
     required: false
     default: "https://kz.auth.yandex.cloud/oauth/token https://auth.yandex.cloud/oauth/token"
