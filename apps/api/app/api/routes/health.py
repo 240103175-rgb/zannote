@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import structlog
 from fastapi import APIRouter, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy import text
@@ -7,6 +8,7 @@ from sqlalchemy import text
 from app.api.deps import SessionDep
 
 router = APIRouter(tags=["ops"], include_in_schema=False)
+log = structlog.get_logger()
 
 
 @router.get("/healthz")
@@ -21,12 +23,14 @@ async def readyz(request: Request, session: SessionDep, response: Response) -> d
     checks = {"db": "ok", "redis": "ok"}
     try:
         await session.execute(text("SELECT 1"))
-    except Exception:
+    except Exception as exc:
         checks["db"] = "fail"
+        log.warning("readyz_check_failed", check="db", error=type(exc).__name__)
     try:
         await request.app.state.redis.ping()
-    except Exception:
+    except Exception as exc:
         checks["redis"] = "fail"
+        log.warning("readyz_check_failed", check="redis", error=type(exc).__name__)
     if "fail" in checks.values():
         response.status_code = 503
     return checks
