@@ -39,9 +39,9 @@ helm upgrade -i kube-prometheus-stack prometheus-community/kube-prometheus-stack
 helm upgrade -i ingress-nginx ingress-nginx/ingress-nginx -n ingress-nginx --create-namespace \
   --version 4.11.3 -f platform/ingress-nginx.values.yaml --set controller.service.loadBalancerIP="$IP"
 helm upgrade -i cert-manager jetstack/cert-manager -n cert-manager --create-namespace \
-  --version v1.16.2 --set crds.enabled=true
+  --version v1.16.2 --set crds.enabled=true --wait  # webhook must be up before ClusterIssuers
 kubectl apply -f platform/cluster-issuers.yaml
-helm upgrade -i external-secrets external-secrets/external-secrets -n external-secrets --create-namespace --version 0.10.7
+helm upgrade -i external-secrets external-secrets/external-secrets -n external-secrets --create-namespace --version 0.10.7 --wait  # webhook must be up before the ClusterSecretStore
 kubectl apply -f platform/external-secrets.yaml
 helm upgrade -i argocd argo/argo-cd -n argocd --create-namespace --version 7.7.5
 helm upgrade -i argo-rollouts argo/argo-rollouts -n argo-rollouts --create-namespace --version 2.38.0
