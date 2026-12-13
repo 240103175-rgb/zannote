@@ -36,7 +36,7 @@ Kazakh or Russian, and every answer cites the exact article/paragraph it came fr
 | `agents/telegram_devbot` | AI/Agent | phone voice/text → orchestrator | `orchestrator` |
 | `agents/oncall` | AI/Agent | read-only AI on-call responder | — |
 | `.claude/skills` | AI/Agent | our custom skills | — |
-| `infra/terraform` | Platform/SRE | Hetzner + Cloudflare + k3s IaC | — |
+| `infra/terraform` | Platform/SRE | Yandex Cloud kz1 IaC: VPC, Managed Kubernetes, PostgreSQL, Valkey, registry, DNS, OIDC (ADR-0003) | — |
 | `infra/helm` | Platform/SRE | Helm chart, values-dev / values-prod | — |
 | `infra/observability` | Platform/SRE | OTel collector, dashboards, alert rules | — |
 | `load-testing` | Platform/SRE | k6 protocol + k6/browser user simulation | — |

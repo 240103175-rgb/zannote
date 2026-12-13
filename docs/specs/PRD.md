@@ -1,6 +1,7 @@
 # PRD — ZanNote v1
 
-Status: **Draft v0.4** — repositioned on 12.12.2026 around contract review (see §0); update after
+Status: **Draft v0.5** — 13.12.2026: scope frozen and ICP sharpened after the gstack reviews
+(`docs/product/office-hours.md`, `ceo-review.md`). v0.4 (12.12): repositioned around contract review (see §0). Update after
 CusDev synthesis (`docs/product/cusdev-synthesis.md`).
 Track: **B #20 — Perplexity / NotebookLM (source-grounded AI research)**, localized for Kazakhstan.
 
@@ -33,6 +34,9 @@ Hypotheses to validate in CusDev (kill gate in §7):
 ## 2. Target user (ICP)
 Primary: **in-house accountants / HR / lawyers at SMEs in Almaty & Astana** (1–3
 people per company handling compliance, no budget for a law firm).
+Sharpest hypothesis to test first (v0.5, from `/office-hours` Q3): **the HR specialist of a 20–100
+person ТОО who issues employment contracts from an old template** and is the one blamed when the
+labour inspection fines the company (probation > 3 months, > 40 h week).
 Secondary (acquisition channel): **law students** (exam prep on codes, course papers).
 
 ## 3. Core "10-star" workflow (the one thing we demo)
@@ -61,11 +65,15 @@ Secondary (acquisition channel): **law students** (exam prep on codes, course pa
 | F10 | Public shared answer pages (growth loop + SEO) | growth |
 | F11 | **Contract review**: split a contract into clauses, check each against the notebook's laws, verdict + quote + cited norm, live progress; Free 3 / Pro 50 / Team 300 reviews per month | H4, differentiation vs the free state bot |
 
-### Proposed cuts (confirm/adjust after gstack `/plan-ceo-review`, record in `docs/product/ceo-review.md`)
+### Cuts (confirmed by gstack `/plan-ceo-review`, `docs/product/ceo-review.md`)
 - Full legal database mirror of all of adilet (we ingest on demand + top 15 codes).
 - Contract drafting / generation (liability, out of wedge).
 - Multi-LLM model picker.
-- Mobile app (Telegram bot covers mobile).
+- Native mobile app (responsive web; the mobile citation viewer was fixed instead).
+
+### Feature freeze (v0.5)
+No new features until 5 interviews are logged in `cusdev-log.md`; F9 (Telegram for users) is
+frozen as-is. Remaining time goes to interviews, real users, the live load test and fixes.
 
 ## 5. Non-functional requirements
 | NFR | Target |

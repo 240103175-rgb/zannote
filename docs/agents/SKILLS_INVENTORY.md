@@ -12,10 +12,10 @@ produced. Fill the column as you use each skill; never pre-fill it.
 
 | # | Skill | Source (pinned) | Purpose in ZanNote | Wired into | Evidence |
 |---|---|---|---|---|---|
-| 1 | `office-hours` | [garrytan/gstack](https://github.com/garrytan/gstack) @87de8cc | Pressure-test wedge, ICP, problem framing | Product, before code | `docs/product/office-hours.md` |
-| 2 | `plan-ceo-review` | garrytan/gstack @87de8cc | Cut scope to the 10-star workflow | Product | `docs/product/ceo-review.md` |
-| 3 | `plan-design-review` | garrytan/gstack @87de8cc | UX friction of the cite→verify loop | Product/Design | `docs/product/design-review.md` |
-| 4 | `plan-eng-review` | garrytan/gstack @87de8cc | Data flows, failure modes | Orchestrator `eng_review` node | `docs/product/eng-review.md`, run logs |
+| 1 | `office-hours` | [garrytan/gstack](https://github.com/garrytan/gstack) @87de8cc | Pressure-test wedge, ICP, problem framing | Product, before code | `docs/product/office-hours.md` (13.12 run → PRD v0.5 ICP, feature freeze) |
+| 2 | `plan-ceo-review` | garrytan/gstack @87de8cc | Cut scope to the 10-star workflow | Product | `docs/product/ceo-review.md` (SCOPE REDUCTION, cuts confirmed) |
+| 3 | `plan-design-review` | garrytan/gstack @87de8cc | UX friction of the cite→verify loop | Product/Design | `docs/product/design-review.md` → D1 mobile citation fix + `e2e/mobile-review.spec.ts` |
+| 4 | `plan-eng-review` | garrytan/gstack @87de8cc | Data flows, failure modes | Orchestrator `eng_review` node | `docs/product/eng-review.md` → E1/E2 quota-refund and stale-review fixes (2 failing-first tests) |
 | 5 | `qa` | garrytan/gstack @87de8cc | Real-browser QA of dev preview | Manual QA after `deploy_dev` | |
 | 6 | `review` | garrytan/gstack @87de8cc | Pre-merge PR review | PR checklist | |
 | 7 | `webapp-testing` | [anthropics/skills](https://github.com/anthropics/skills) @c82f95b | Write/extend Playwright E2E | Orchestrator `dev` node (UI tasks) | `apps/web/e2e/` |
