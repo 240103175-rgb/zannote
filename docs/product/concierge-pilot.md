@@ -15,5 +15,10 @@ Before automating a workflow, deliver the outcome by hand in Telegram:
 | C4 | | | | | | | |
 | C5 | | | | | | | |
 
+**Re-scoped 13.12 (gstack `/office-hours` assignment):** the first request to each pilot user is a
+real employment contract (anonymised, with permission). Check it by hand against the Labour Code,
+then run ZanNote's «Проверить договор» on the same text and log both results — this doubles as the
+live contract eval set (`apps/api/evals/contracts/live/`).
+
 Output: which answer format they trusted (quote + link vs paraphrase), which laws came up
 most often (decides which codes we pre-load), and whether contract upload mattered.

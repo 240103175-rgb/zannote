@@ -6,7 +6,7 @@ what is **still a hypothesis**. Update it every day until the defense.
 
 | Requirement | Artifact | Owner | Status |
 |---|---|---|---|
-| gstack `/office-hours`, `/plan-ceo-review`, `/plan-design-review`, `/plan-eng-review` | `office-hours.md`, `ceo-review.md`, `design-review.md`, `eng-review.md` (raw output + "what we cut/changed") | Product | ☐ run with gstack, commit raw output |
+| gstack `/office-hours`, `/plan-ceo-review`, `/plan-design-review`, `/plan-eng-review` | `office-hours.md`, `ceo-review.md`, `design-review.md`, `eng-review.md` (raw output + "what we cut/changed") | Product | ☑ run 13.12 by Claude Code (agent) after V1, see timing note in each file; ☐ re-run `/office-hours` live with the Product lead |
 | Competitive teardown + kill criteria | `competitive-teardown.md` | Product | ☑ drafted from public sources, ☐ add pricing from calls |
 | ≥ 15 Mom Test interviews | `cusdev-script.md`, `cusdev-log.md`, `cusdev-synthesis.md` | Product (+ everyone does ≥ 3) | ☐ 0 / 15 |
 | AI-era proof 1: anti-wrapper | `anti-wrapper.md` | Product + AI | ☑ argued; ☐ add a recorded side-by-side vs ChatGPT on 10 questions |
