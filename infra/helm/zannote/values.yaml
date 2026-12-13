@@ -15,7 +15,7 @@ config:
   ZN_POLAR_MODE: production
   ZN_TELEGRAM_MODE: live
   ZN_DEV_LOGIN_ENABLED: "false"
-  ZN_OTEL_ENDPOINT: http://otel-collector.observability:4317
+  ZN_OTEL_ENDPOINT: http://otel-collector-opentelemetry-collector.observability:4317  # chart Service name
   ZN_DB_POOL_SIZE: "8"
   ZN_DB_MAX_OVERFLOW: "4"
   ZN_RATE_LIMIT_PER_MINUTE: "30"
