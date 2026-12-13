@@ -42,7 +42,23 @@ Real auth tokens (dev-login per VU), dynamic payloads (no dedup short-circuit), 
 | 100k | 100,000 | 10,000 + 15 | not run yet | | | | | | | | | |
 <!-- TABLE:END -->
 
-## Harness findings from the smoke run (fixed in the suite)
+## Local baseline — 1K tier on one 4-vCPU machine (not the cluster)
+Real runs of the same `hybrid.js` on 13.12.2026 against a production build of the stack on one
+4 vCPU / 16 GB box (Next.js `next start`, uvicorn 2 workers, arq worker, Postgres 16 + pgvector,
+Redis, fake LLM) — k6 and its Chromium share the same CPUs, so treat latencies as a floor check,
+not as cluster capacity. `RESULT_PREFIX=local-` keeps these out of the tier table above.
+Raw k6 summaries: `load-testing/results/local-1k-*.json`, `local-after-1k-*.json`.
+
+| Run | VUs (protocol + browser) | Requests | RPS | list p50 / p95 / p99 | get notebook p95 | cited chunk p95 | ask p95 | LCP p50 / p95 | FCP p50 / p95 | Failed | UI errors |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| before fix | 100 + 2 | 8 619 | 17.1 | 8 / 16 / 23 ms | 18 ms | 15 ms | 41 ms | 100 / 217 ms | 88 / 380 ms | **10 (0.12 %)** | 0 |
+| after fix (#88) | 100 + 2 | 8 613 | 17.0 | 10 / 30 / 57 ms | 39 ms | 27 ms | 79 ms | 96 / 233 ms | 84 / 383 ms | **0** | 0 |
+
+The latency difference between the two runs is noise from the shared machine (the after-run
+overlapped with other work on the same CPUs); both are far inside the 300 ms read SLO. The fix
+is about the failures, not the latency.
+
+
 | Finding | Evidence | Fix |
 |---|---|---|
 | Two personas looped without think time when the free notebook quota (402) hit, so one VU produced ~80 RPS of 402s | first smoke run: 15 768 iterations in 3 min from 12 VUs | every early-return path now sleeps; creators reuse their notebook |
@@ -57,7 +73,7 @@ For each bottleneck: the tier where it appeared, Grafana panel screenshot (befor
 
 | Tier | Symptom (metric) | Root cause | Fix (PR) | Before → after |
 |---|---|---|---|---|
-| | | | | |
+| 1K (local) | 10 / 8 619 requests failed with `EOF` / `connection reset by peer`, always the first request after a think time (`http_req_failed`) | uvicorn closes idle keep-alive connections after **5 s** (default); clients reuse them after 4–12 s of think time. In the cluster ingress-nginx keeps upstream connections for 60 s → the same race shows up as sporadic **502s**. Deterministic repro: 5/5 connections reused after 6 s idle dropped | `--timeout-keep-alive 75` (above ingress `upstream-keepalive-timeout: 60`, now pinned) + unit test guarding the invariant — #88 | 10 → **0** failed requests at the same load; repro 5/5 → 0/5 |
 
 Design choices already in place that a test should confirm or refute:
 - `GET /v1/notebooks` uses one aggregated query (no N+1 per notebook).

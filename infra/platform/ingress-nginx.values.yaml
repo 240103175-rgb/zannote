@@ -7,6 +7,8 @@ controller:
     loadBalancerIP: INGRESS_IP          # terraform output ingress_ip (DDoS-protected, KZ-announced)
     externalTrafficPolicy: Local        # keep real client IPs for per-IP rate limiting
   config:
+    # pinned explicitly: must stay BELOW the api's uvicorn --timeout-keep-alive (75 s, apps/api/Dockerfile)
+    upstream-keepalive-timeout: "60"
     ssl-protocols: "TLSv1.2 TLSv1.3"
     ssl-ciphers: "ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305"
     ssl-prefer-server-ciphers: "true"

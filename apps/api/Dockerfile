@@ -21,4 +21,7 @@ HEALTHCHECK NONE
 # api:    uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'
 # worker: arq app.workers.worker.WorkerSettings
 # migrate: alembic upgrade head
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips=*", "--workers", "2"]
+# --timeout-keep-alive 75 must stay ABOVE ingress-nginx upstream-keepalive-timeout (60 s): with
+# uvicorn's default 5 s the proxy reuses connections uvicorn already closed -> sporadic 502s under
+# load (found by the local 1K tier, docs/load-testing/REPORT.md "Bottleneck & tuning log").
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips=*", "--workers", "2", "--timeout-keep-alive", "75"]
