@@ -2,7 +2,11 @@ name: Yandex Cloud keyless auth (GitHub OIDC -> workload identity federation)
 description: Exchanges the job's GitHub OIDC token for a short-lived Yandex Cloud IAM token. No static keys.
 inputs:
   service-account-id: { required: true }
-  auth-url: { required: false, default: "https://auth.yandexcloud.kz/oauth/token" }
+  # Token-exchange endpoints tried in order; the first that returns a token wins. The federation
+  # lives in the kz1 folder, so a host that does not know it answers 4xx and the next is tried.
+  auth-urls:
+    required: false
+    default: "https://auth.yandexcloud.kz/oauth/token https://kz.auth.yandex.cloud/oauth/token https://auth.yandex.cloud/oauth/token"
 outputs:
   iam-token: { value: "${{ steps.x.outputs.token }}" }
 runs:
@@ -11,16 +15,25 @@ runs:
     - id: x
       shell: bash
       env:
-        AUTH_URL: ${{ inputs.auth-url }}
+        AUTH_URLS: ${{ inputs.auth-urls }}
         SA_ID: ${{ inputs.service-account-id }}
       run: |
         GH_JWT=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
           "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://github.com/${GITHUB_REPOSITORY_OWNER}" | jq -r .value)
-        TOKEN=$(curl -sSf -X POST "$AUTH_URL" \
-          --data-urlencode "grant_type=urn:ietf:params:oauth:grant-type:token-exchange" \
-          --data-urlencode "requested_token_type=urn:ietf:params:oauth:token-type:access_token" \
-          --data-urlencode "audience=${SA_ID}" \
-          --data-urlencode "subject_token=${GH_JWT}" \
-          --data-urlencode "subject_token_type=urn:ietf:params:oauth:token-type:id_token" | jq -r .access_token)
-        echo "::add-mask::$TOKEN"
+        TOKEN=""
+        for AUTH_URL in $AUTH_URLS; do
+          if ! RESP=$(curl -sS -X POST "$AUTH_URL" \
+              --data-urlencode "grant_type=urn:ietf:params:oauth:grant-type:token-exchange" \
+              --data-urlencode "requested_token_type=urn:ietf:params:oauth:token-type:access_token" \
+              --data-urlencode "audience=${SA_ID}" \
+              --data-urlencode "subject_token=${GH_JWT}" \
+              --data-urlencode "subject_token_type=urn:ietf:params:oauth:token-type:id_token" 2>&1); then
+            echo "token exchange: ${AUTH_URL} unreachable"; continue
+          fi
+          TOKEN=$(jq -r '.access_token // empty' <<<"$RESP" 2>/dev/null || true)
+          if [ -n "$TOKEN" ]; then echo "::add-mask::$TOKEN"; echo "token exchange: ${AUTH_URL} ok"; break; fi
+          # Never print RESP itself; only the error fields.
+          echo "token exchange: ${AUTH_URL} -> $(jq -c '{error, error_description}' <<<"$RESP" 2>/dev/null || echo 'non-JSON answer')"
+        done
+        [ -n "$TOKEN" ] || { echo "::error::no endpoint issued an IAM token (federation, subject or audience mismatch?)"; exit 1; }
         echo "token=$TOKEN" >> "$GITHUB_OUTPUT"

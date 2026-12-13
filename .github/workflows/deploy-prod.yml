@@ -3,7 +3,8 @@
 # Prometheus analysis and rolls back automatically on error/latency spikes.
 name: deploy-prod
 on:
-  push: { branches: [main], paths: ["apps/**", "infra/helm/**"] }
+  push: { branches: [main], paths: ["apps/**", "infra/helm/**", ".github/workflows/deploy-prod.yml", ".github/actions/**", "scripts/ci/**"] }
+  workflow_dispatch: {}
 permissions: { contents: read, id-token: write }
 concurrency: { group: deploy-prod, cancel-in-progress: false }
 jobs:
