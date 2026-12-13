@@ -3,6 +3,9 @@ kind: ConfigMap
 metadata:
   name: {{ .Release.Name }}-config
   labels: {{- include "zn.labels" . | nindent 4 }}
+  annotations:
+    # Wave -2: must exist before the migrate Job (wave -1) that reads it via envFrom.
+    argocd.argoproj.io/sync-wave: "-2"
 data:
   {{- range $k, $v := .Values.config }}
   {{ $k }}: {{ $v | quote }}
@@ -14,6 +17,9 @@ kind: ExternalSecret
 metadata:
   name: {{ .Release.Name }}-secrets
   labels: {{- include "zn.labels" . | nindent 4 }}
+  annotations:
+    # Wave -2: must exist before the migrate Job (wave -1) that reads it via envFrom.
+    argocd.argoproj.io/sync-wave: "-2"
 spec:
   refreshInterval: 15m
   secretStoreRef: { kind: ClusterSecretStore, name: {{ .Values.externalSecret.store }} }
