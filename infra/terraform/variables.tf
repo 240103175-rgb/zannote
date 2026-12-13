@@ -17,8 +17,9 @@ variable "github_repo" {
   description = "owner/repo allowed to assume the CI service account via OIDC"
 }
 variable "k8s_version" {
-  type    = string
-  default = "1.31"
+  type = string
+  # kz1 STABLE channel offered 1.32-1.35 on 13.12.2026 (yc managed-kubernetes list-versions).
+  default = "1.33"
 }
 variable "apps_nodes" {
   type    = object({ min = number, max = number, cores = number, memory = number })
