@@ -16,7 +16,7 @@ from __future__ import annotations
 import asyncio
 import time
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import structlog
@@ -26,7 +26,7 @@ from prometheus_client import Counter, Histogram
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.core.resilience import CircuitOpenError, RetryableError
 from app.integrations.gemini import LLM, Judgement
 from app.models import (
@@ -246,6 +246,7 @@ async def run_review(
             await session.refresh(review)
             reason = str(exc)[:200] if isinstance(exc, ValueError) else "llm_unavailable"
             review.status, review.error = ReviewStatus.failed, reason
+            await quota.refund_review(session, review.user_id, _period(review))
         review.finished_at = datetime.now(UTC)
         await session.commit()
 
@@ -320,6 +321,27 @@ def _summary(review: ContractReview, title: str, counts: dict[str, int]) -> dict
     }
 
 
+def _period(review: ContractReview) -> str:
+    return review.created_at.astimezone(UTC).strftime("%Y%m")
+
+
+async def expire_if_stale(
+    session: AsyncSession, review: ContractReview, settings: Settings
+) -> None:
+    """A worker killed mid-run (OOM, node drain, job_timeout cancel) never reaches the except
+    in run_review, so the review would stay queued/running and the UI would poll forever."""
+    if review.status not in (ReviewStatus.queued, ReviewStatus.running):
+        return
+    if datetime.now(UTC) - review.created_at < timedelta(seconds=settings.review_stale_after_s):
+        return
+    review.status, review.error = ReviewStatus.failed, "timed_out"
+    review.finished_at = datetime.now(UTC)
+    await quota.refund_review(session, review.user_id, _period(review))
+    await session.commit()
+    REVIEWS.labels("timed_out").inc()
+    log.warning("review_timed_out", review_id=str(review.id))
+
+
 async def list_reviews(
     session: AsyncSession, notebook_id: uuid.UUID, limit: int
 ) -> list[ReviewOut]:
@@ -332,11 +354,14 @@ async def list_reviews(
             .limit(limit)
         )
     ).all()
+    for r, _ in rows:
+        await expire_if_stale(session, r, get_settings())
     counts = await _counts(session, [r.id for r, _ in rows])
     return [ReviewOut(**_summary(r, title, counts[r.id])) for r, title in rows]
 
 
 async def render_review(session: AsyncSession, review: ContractReview) -> ReviewDetailOut:
+    await expire_if_stale(session, review, get_settings())
     title = await session.scalar(select(Source.title).where(Source.id == review.source_id)) or ""
     findings = list(
         await session.scalars(

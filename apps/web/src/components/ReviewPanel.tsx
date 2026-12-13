@@ -243,8 +243,9 @@ function headline(conflicts: number): string {
 
 function failReason(code: string | null | undefined): string {
   if (code === "no_clauses_found") return "в нём не нашлось пунктов. Проверьте, что это текст договора.";
-  if (code === "llm_unavailable") return "модель сейчас недоступна, попробуйте через минуту.";
-  return "внутренняя ошибка, попробуйте ещё раз.";
+  if (code === "llm_unavailable") return "модель сейчас недоступна, попробуйте через минуту. Проверка не списана с лимита.";
+  if (code === "timed_out") return "проверка не завершилась вовремя. Она не списана с лимита — запустите её ещё раз.";
+  return "внутренняя ошибка, попробуйте ещё раз. Проверка не списана с лимита.";
 }
 
 /** Save the finished report as PDF (browser print dialog) or copy it as plain text. */

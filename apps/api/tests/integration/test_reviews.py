@@ -157,3 +157,50 @@ async def test_llm_outage_marks_clauses_unchecked_not_ok(client: Any, monkeypatc
     assert review["status"] == "done"
     assert review["conflicts"] == 0 and review["compliant"] == 0
     assert review["unchecked"] >= 2
+
+
+async def _usage(client: Any, h: dict[str, str]) -> int:
+    return int((await client.get("/v1/billing/usage", headers=h)).json()["reviews_used"])
+
+
+async def test_failed_review_gives_the_quota_unit_back(client: Any, monkeypatch: Any) -> None:
+    """eng-review E1: a Gemini outage must not burn one of the 3 free reviews."""
+
+    async def down(*_: Any, **__: Any) -> Any:
+        raise RetryableError("gemini 503")
+
+    h = await login(client)
+    nb, contract = await setup(client, h)
+    monkeypatch.setattr(gemini.FakeLLM, "embed", down)
+    review = (
+        await client.post(f"/v1/notebooks/{nb}/reviews", json={"source_id": contract}, headers=h)
+    ).json()
+    assert review["status"] == "failed"
+    assert await _usage(client, h) == 0
+
+
+async def test_review_stuck_after_worker_death_is_failed_and_refunded(client: Any) -> None:
+    """eng-review E2: a review whose worker died must not spin in the UI forever."""
+    from datetime import UTC, datetime, timedelta
+
+    from app.db import get_sessionmaker
+    from app.models import ContractReview, ReviewStatus
+
+    h = await login(client)
+    nb, contract = await setup(client, h)
+    review = (
+        await client.post(f"/v1/notebooks/{nb}/reviews", json={"source_id": contract}, headers=h)
+    ).json()
+    assert await _usage(client, h) == 1
+    async with get_sessionmaker()() as s:  # simulate: worker killed mid-run an hour ago
+        row = await s.get(ContractReview, uuid.UUID(review["id"]))
+        assert row is not None
+        row.status, row.finished_at = ReviewStatus.running, None
+        row.created_at = datetime.now(UTC) - timedelta(hours=1)
+        await s.commit()
+
+    got = (await client.get(f"/v1/notebooks/{nb}/reviews/{review['id']}", headers=h)).json()
+    assert got["status"] == "failed" and got["error"] == "timed_out"
+    assert await _usage(client, h) == 0
+    listed = (await client.get(f"/v1/notebooks/{nb}/reviews", headers=h)).json()["items"]
+    assert next(r for r in listed if r["id"] == review["id"])["status"] == "failed"
