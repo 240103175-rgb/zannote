@@ -4,11 +4,19 @@ Prices: Yandex Cloud Kazakhstan region price list (KZT), checked on the day of t
 Fill the cells with real numbers from the price list and the billing console; don't estimate
 from memory.
 
-**Budget alert is code, not ClickOps:** `infra/billing/budget.json` (60 000 ₸/month, alerts at
+## Grant profile (13.12.2026)
+The team's Yandex Cloud grant is **38 400 ₸**. The default sizing (prod) would spend it in a few
+days, so until the defense the platform runs with `infra/terraform/profiles/grant.tfvars`:
+1 system node (4 vCPU / 8 GB) + 1–3 apps nodes (2 vCPU / 4 GB), 50 % guaranteed vCPU, one
+PostgreSQL host `s3-c2-m8`, Valkey `hm3-c2-m8`, no paid DDoS IP (L7 WAF stays on). Same
+architecture, fewer and smaller machines. Fill the tables below from the billing console after
+the first full day and compare with the grant: daily cost × days left ≤ remaining grant.
+Load tiers: raise `apps_nodes.max` / `loadgen_nodes_max` only for the test window, then back.
+
+**Budget alert is code, not ClickOps:** `infra/billing/budget.json` (38 400 ₸ = the grant, alerts at
 50 / 80 / 100 %) is applied by `infra/billing/apply-budget.sh` from the `infra` workflow on every
 push to `main` that touches it, authenticated with the GitHub OIDC → Yandex IAM token (no static
-keys). The Yandex Terraform provider has no budget resource, hence the script. Change the amount
-in `budget.json` once the idle baseline below is filled. Repo variables: `YC_BILLING_ACCOUNT_ID`,
+keys). The Yandex Terraform provider has no budget resource, hence the script.  Repo variables: `YC_BILLING_ACCOUNT_ID`,
 `YC_BUDGET_NOTIFY_USER_IDS`; the CI service account needs `billing.accounts.editor` on the billing account.
 
 ## Idle baseline (24/7)

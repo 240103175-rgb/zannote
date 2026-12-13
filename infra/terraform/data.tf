@@ -14,9 +14,9 @@ resource "yandex_mdb_postgresql_cluster" "main" {
   config {
     version = 16
     resources {
-      resource_preset_id = "s3-c4-m16"
+      resource_preset_id = var.postgres.preset
       disk_type_id       = "network-ssd"
-      disk_size          = 64
+      disk_size          = var.postgres.disk_size
     }
     pooler_config {
       pooling_mode = "TRANSACTION"
@@ -33,13 +33,12 @@ resource "yandex_mdb_postgresql_cluster" "main" {
     }
     postgresql_config = { max_connections = 400, shared_preload_libraries = "SHARED_PRELOAD_LIBRARIES_PG_STAT_STATEMENTS", log_min_duration_statement = 500 }
   }
-  host {
-    zone      = var.zone
-    subnet_id = yandex_vpc_subnet.kz1a.id
-  }
-  host {
-    zone      = var.zone
-    subnet_id = yandex_vpc_subnet.kz1a.id # replica: failover + read capacity
+  dynamic "host" {
+    for_each = range(var.postgres.hosts) # >1 = replicas: failover + read capacity
+    content {
+      zone      = var.zone
+      subnet_id = yandex_vpc_subnet.kz1a.id
+    }
   }
 }
 
@@ -88,8 +87,8 @@ resource "yandex_mdb_redis_cluster" "main" {
     version  = "7.2-valkey"
   }
   resources {
-    resource_preset_id = "hm3-c2-m8"
-    disk_size          = 16
+    resource_preset_id = var.valkey.preset
+    disk_size          = var.valkey.disk_size
   }
   host {
     zone      = var.zone

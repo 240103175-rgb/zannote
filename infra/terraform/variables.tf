@@ -29,3 +29,30 @@ variable "loadgen_nodes_max" {
   default     = 0
   description = "Set to 6-10 only during load-test windows (preemptible), then back to 0."
 }
+
+# --- Sizing knobs. Defaults = production sizing; profiles/grant.tfvars = the small footprint
+# that fits the 38 400 ₸ Yandex Cloud grant (see docs/infra/finops.md).
+variable "system_nodes" {
+  type        = object({ count = number, cores = number, memory = number })
+  default     = { count = 2, cores = 4, memory = 8 }
+  description = "Fixed-size pool for ingress, cert-manager, Argo CD and the observability stack."
+}
+variable "node_core_fraction" {
+  type        = number
+  default     = 100
+  description = "Guaranteed vCPU share for system/apps nodes (standard-v3: 20, 50 or 100). 50 roughly halves vCPU cost."
+}
+variable "postgres" {
+  type        = object({ preset = string, disk_size = number, hosts = number })
+  default     = { preset = "s3-c4-m16", disk_size = 64, hosts = 2 }
+  description = "Managed PostgreSQL. hosts = 2 adds a replica (failover + read capacity)."
+}
+variable "valkey" {
+  type    = object({ preset = string, disk_size = number })
+  default = { preset = "hm3-c2-m8", disk_size = 16 }
+}
+variable "ddos_protection" {
+  type        = bool
+  default     = true
+  description = "L3/L4 DDoS protection on the ingress IP (paid). L7 WAF (ModSecurity CRS in ingress-nginx) stays on either way."
+}

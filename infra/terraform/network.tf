@@ -14,7 +14,7 @@ resource "yandex_vpc_address" "ingress" {
   name = "zannote-ingress"
   external_ipv4_address {
     zone_id                  = var.zone
-    ddos_protection_provider = "qrator"
+    ddos_protection_provider = var.ddos_protection ? "qrator" : null
   }
 }
 

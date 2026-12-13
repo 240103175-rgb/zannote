@@ -67,7 +67,7 @@ resource "yandex_kubernetes_cluster" "main" {
 # - apps: api/web/worker; the cluster autoscaler grows it when HPA adds pods
 # - loadgen: k6 / browser load generators; preemptible (cheap), 0 nodes outside test windows
 locals {
-  pool_system  = { min = 2, max = 2, cores = 4, memory = 8, preemptible = false, labels = { pool = "system" } }
+  pool_system  = { min = var.system_nodes.count, max = var.system_nodes.count, cores = var.system_nodes.cores, memory = var.system_nodes.memory, preemptible = false, labels = { pool = "system" } }
   pool_apps    = { min = var.apps_nodes.min, max = var.apps_nodes.max, cores = var.apps_nodes.cores, memory = var.apps_nodes.memory, preemptible = false, labels = { pool = "apps" } }
   pool_loadgen = { min = 0, max = var.loadgen_nodes_max, cores = 8, memory = 16, preemptible = true, labels = { pool = "loadgen" } }
   node_groups  = { system = local.pool_system, apps = local.pool_apps, loadgen = local.pool_loadgen }
@@ -82,8 +82,9 @@ resource "yandex_kubernetes_node_group" "pools" {
   instance_template {
     platform_id = "standard-v3"
     resources {
-      cores  = each.value.cores
-      memory = each.value.memory
+      cores         = each.value.cores
+      memory        = each.value.memory
+      core_fraction = each.key == "loadgen" ? 100 : var.node_core_fraction
     }
     boot_disk {
       type = "network-ssd"
