@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
-from app.core.security import read_session
+from app.core.security import read_session_claims
 from app.core.telemetry import current_user_id
 from app.db import get_session
 from app.models import AppUser, Notebook, NotebookMember, Role
@@ -32,9 +32,15 @@ async def current_user(
     authorization: Annotated[str | None, Header()] = None,
 ) -> AppUser:
     token = _token(request, authorization)
-    uid = read_session(settings, token) if token else None
-    user = await session.get(AppUser, uid) if uid else None
-    if user is None:
+    claims = read_session_claims(settings, token) if token else None
+    user = await session.get(AppUser, claims.user_id) if claims else None
+    # deleted accounts and tokens issued before "sign out everywhere"/password change are dead
+    if (
+        user is None
+        or claims is None
+        or user.deleted_at is not None
+        or claims.version != user.token_version
+    ):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not_authenticated")
     current_user_id.set(str(user.id))
     return user

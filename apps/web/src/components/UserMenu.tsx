@@ -1,0 +1,69 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { PLAN_RU, type User } from "@/lib/api/client";
+import { logout, useSession } from "@/lib/useMe";
+import styles from "./ui.module.css";
+
+/** Header right side: "Войти / Регистрация" for guests, an account menu for signed-in users. */
+export function UserMenu({ me: given, extra }: { me?: User | null; extra?: React.ReactNode }) {
+  const session = useSession();
+  const me = given !== undefined ? given : session.me;
+  const loading = given === undefined && session.loading;
+
+  if (loading) return <>{extra}</>;
+  if (!me) {
+    return (
+      <>
+        {extra}
+        <Link href="/login" data-testid="nav-login">Войти</Link>
+        <Link href="/register" className="btn btn-quiet" data-testid="nav-register">Регистрация</Link>
+      </>
+    );
+  }
+  return (
+    <>
+      {extra}
+      <AccountDropdown me={me} />
+    </>
+  );
+}
+
+function AccountDropdown({ me }: { me: User }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onDoc); document.removeEventListener("keydown", onKey); };
+  }, [open]);
+
+  return (
+    <div className={styles.menu} ref={ref}>
+      <button type="button" className={styles.menuBtn} aria-haspopup="menu" aria-expanded={open}
+        onClick={() => setOpen((o) => !o)} data-testid="user-menu">
+        <span className={styles.avatar} aria-hidden="true">{(me.display_name || me.email).slice(0, 1)}</span>
+        <span className={styles.menuName}>{me.display_name}</span>
+      </button>
+      {open && (
+        <div className={styles.menuList} role="menu">
+          <div className={styles.menuWho}>
+            <strong>{me.display_name}</strong>
+            <span>{me.email}</span>
+            <span>Тариф: {PLAN_RU[me.plan]}</span>
+          </div>
+          <Link href="/app" role="menuitem" onClick={() => setOpen(false)}>Мои блокноты</Link>
+          <Link href="/app/account" role="menuitem" onClick={() => setOpen(false)}>Профиль и безопасность</Link>
+          <Link href="/app/account#billing" role="menuitem" onClick={() => setOpen(false)}>Тариф и оплата</Link>
+          <Link href="/pricing" role="menuitem" onClick={() => setOpen(false)}>Тарифы</Link>
+          <button type="button" role="menuitem" onClick={() => void logout()} data-testid="logout">Выйти</button>
+        </div>
+      )}
+    </div>
+  );
+}

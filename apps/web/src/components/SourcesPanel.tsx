@@ -11,9 +11,11 @@ const STATUS: Record<string, string> = {
 
 type Mode = "adilet" | "file" | "text";
 
-function SourcesPanelImpl({ notebookId, sources, canEdit, onChange }: {
+function SourcesPanelImpl({ notebookId, sources, canEdit, onChange, onDelete }: {
   notebookId: string; sources: Source[]; canEdit: boolean; onChange: () => Promise<unknown>;
+  onDelete?: (sourceId: string) => Promise<void>;
 }) {
+  const [confirm, setConfirm] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>("adilet");
   const [url, setUrl] = useState("");
   const [title, setTitle] = useState("");
@@ -47,12 +49,30 @@ function SourcesPanelImpl({ notebookId, sources, canEdit, onChange }: {
 
   return (
     <div>
+      {sources.length === 0 && (
+        <p className="muted" style={{ fontSize: "0.875rem", marginTop: 0 }}>
+          Источников пока нет. Добавьте закон (ссылка на adilet.zan.kz) и договор — файл или текст.
+        </p>
+      )}
       <ul className={styles.list}>
         {sources.map((s) => (
           <li key={s.id} data-status={s.status} data-testid="source">
             <span className={styles.name}>{s.title}</span>
             <span className={styles.status}>{STATUS[s.status]}{s.status === "ready" ? `, ${s.chunk_count} фрагм.` : ""}</span>
             {s.error && <span className="error">{s.error}</span>}
+            {canEdit && onDelete && (
+              confirm === s.id ? (
+                <span className={styles.confirm}>
+                  Удалить документ?{" "}
+                  <button type="button" onClick={() => { setConfirm(null); void onDelete(s.id); }} data-testid="src-delete-yes">Да</button>
+                  <button type="button" onClick={() => setConfirm(null)}>Нет</button>
+                </span>
+              ) : (
+                <button type="button" className={styles.del} onClick={() => setConfirm(s.id)} aria-label={`Удалить ${s.title}`} data-testid="src-delete">
+                  Удалить
+                </button>
+              )
+            )}
           </li>
         ))}
       </ul>

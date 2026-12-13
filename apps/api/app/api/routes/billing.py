@@ -3,19 +3,30 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import structlog
 from fastapi import APIRouter, HTTPException, Request, status
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import SessionDep, SettingsDep, UserDep
 from app.core.config import Settings
 from app.integrations import polar
-from app.models import AppUser, Plan, Subscription, WebhookEvent
-from app.schemas import CheckoutIn, CheckoutOut, UsageOut, WebhookAck
+from app.models import AppUser, Payment, Plan, Subscription, WebhookEvent
+from app.schemas import (
+    CheckoutIn,
+    CheckoutOut,
+    FakePaymentIn,
+    PaymentOut,
+    PlanList,
+    PlanOut,
+    SubscriptionOut,
+    UsageOut,
+    WebhookAck,
+)
 from app.services import quota
 
 router = APIRouter(prefix="/v1", tags=["billing"])
@@ -36,6 +47,118 @@ async def usage(user: UserDep, session: SessionDep) -> UsageOut:
         reviews_used=await quota.reviews_used(session, user.id),
         reviews_limit=quota.LIMITS[plan]["reviews"],
     )
+
+
+@router.get("/billing/plans", response_model=PlanList, operation_id="listPlans")
+async def plans() -> PlanList:
+    """Public price list: what each plan costs and what it includes."""
+    return PlanList(
+        items=[
+            PlanOut(
+                plan=p,
+                price_kzt=quota.PRICES_KZT[p],
+                questions=quota.LIMITS[p]["questions"],
+                notebooks=quota.LIMITS[p]["notebooks"],
+                reviews=quota.LIMITS[p]["reviews"],
+            )
+            for p in Plan
+        ]
+    )
+
+
+async def _subscription_out(
+    session: AsyncSession, settings: Settings, user_id: uuid.UUID
+) -> SubscriptionOut:
+    sub = await session.get(Subscription, user_id)
+    plan = await quota.plan_of(session, user_id)
+    rows = await session.scalars(
+        select(Payment)
+        .where(Payment.user_id == user_id)
+        .order_by(Payment.created_at.desc())
+        .limit(24)
+    )
+    return SubscriptionOut(
+        plan=plan,
+        status=sub.status if sub and plan != Plan.free else "none",
+        current_period_end=sub.current_period_end if sub and plan != Plan.free else None,
+        cancel_at_period_end=bool(sub and plan != Plan.free and sub.cancel_at_period_end),
+        payment_mode=settings.polar_mode,
+        payments=[PaymentOut.model_validate(p) for p in rows],
+    )
+
+
+@router.get("/billing/subscription", response_model=SubscriptionOut, operation_id="getSubscription")
+async def subscription(
+    user: UserDep, session: SessionDep, settings: SettingsDep
+) -> SubscriptionOut:
+    return await _subscription_out(session, settings, user.id)
+
+
+@router.post(
+    "/billing/fake-checkout/confirm",
+    response_model=SubscriptionOut,
+    operation_id="confirmFakeCheckout",
+)
+async def confirm_fake_checkout(
+    body: FakePaymentIn, user: UserDep, session: SessionDep, settings: SettingsDep
+) -> SubscriptionOut:
+    """Test-mode payment (ZN_POLAR_MODE=fake only): activates the plan for 30 days, no charge."""
+    if settings.polar_mode != "fake":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
+    plan = Plan(body.plan)
+    values = {
+        "user_id": user.id,
+        "plan": plan,
+        "status": "active",
+        "cancel_at_period_end": False,
+        "current_period_end": datetime.now(UTC) + timedelta(days=30),
+    }
+    await session.execute(
+        insert(Subscription)
+        .values(**values)
+        .on_conflict_do_update(
+            index_elements=[Subscription.user_id],
+            set_={k: v for k, v in values.items() if k != "user_id"},
+        )
+    )
+    session.add(
+        Payment(
+            user_id=user.id,
+            plan=plan,
+            amount_kzt=quota.PRICES_KZT[plan],
+            status="paid",
+            provider="fake",
+            card_last4=body.card_last4,
+        )
+    )
+    await session.commit()
+    log.info("fake_payment", plan=plan.value)
+    return await _subscription_out(session, settings, user.id)
+
+
+async def _set_cancel(
+    session: AsyncSession, settings: Settings, user_id: uuid.UUID, cancel: bool
+) -> SubscriptionOut:
+    sub = await session.get(Subscription, user_id)
+    if sub is None or await quota.plan_of(session, user_id) == Plan.free:
+        raise HTTPException(status.HTTP_409_CONFLICT, "no_active_subscription")
+    if settings.polar_mode != "fake" and sub.polar_subscription_id:
+        await polar.cancel_subscription(settings, sub.polar_subscription_id, cancel=cancel)
+    sub.cancel_at_period_end = cancel
+    await session.commit()
+    return await _subscription_out(session, settings, user_id)
+
+
+@router.post("/billing/cancel", response_model=SubscriptionOut, operation_id="cancelSubscription")
+async def cancel(user: UserDep, session: SessionDep, settings: SettingsDep) -> SubscriptionOut:
+    """Stop renewal. The plan keeps working until the end of the paid period."""
+    return await _set_cancel(session, settings, user.id, True)
+
+
+@router.post("/billing/resume", response_model=SubscriptionOut, operation_id="resumeSubscription")
+async def resume(user: UserDep, session: SessionDep, settings: SettingsDep) -> SubscriptionOut:
+    """Undo a cancellation before the period ends."""
+    return await _set_cancel(session, settings, user.id, False)
 
 
 @router.post("/billing/checkout", response_model=CheckoutOut, operation_id="createCheckout")
@@ -65,6 +188,7 @@ async def apply_subscription_event(
         "status": sub_status,
         "polar_subscription_id": data.get("id"),
         "current_period_end": datetime.fromisoformat(period_end) if period_end else None,
+        "cancel_at_period_end": bool(data.get("cancel_at_period_end", False)),
     }
     await session.execute(
         insert(Subscription)

@@ -1,0 +1,37 @@
+.page {
+  min-height: calc(100vh - 65px); display: grid; place-items: start center; padding: 48px 16px 72px;
+  background: radial-gradient(1200px 500px at 50% -10%, var(--sky-soft), transparent 70%), var(--canvas);
+}
+.card {
+  width: min(460px, 100%); background: var(--sheet); border: 1px solid var(--line); border-radius: 18px;
+  padding: 28px 28px 24px; box-shadow: var(--shadow-sheet); display: grid; gap: 6px;
+}
+.tabs { display: grid; grid-template-columns: 1fr 1fr; background: var(--canvas); border-radius: 12px; padding: 4px; margin-bottom: 18px; }
+.tabs a {
+  text-align: center; padding: 9px 0; border-radius: 9px; color: var(--muted); text-decoration: none;
+  font: 600 var(--t-sm) var(--sans);
+}
+.tabs a[aria-selected="true"] { background: var(--sheet); color: var(--ink); box-shadow: 0 1px 3px rgba(21, 35, 63, 0.12); }
+.title { font-size: var(--t-lg); margin: 0; }
+.sub { color: var(--muted); margin: 0 0 8px; font-size: var(--t-sm); }
+.note { background: var(--sky-soft); color: var(--sky-ink); padding: 10px 12px; border-radius: 10px; font-size: var(--t-sm); margin: 0 0 4px; }
+.form { display: grid; gap: 14px; margin-top: 8px; }
+.form > .btn, .form > button[type="submit"] { width: 100%; }
+.pwRow { position: relative; }
+.pwRow input { padding-right: 90px; }
+.eye {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: 0;
+  font: 500 0.8rem var(--sans); color: var(--sky-ink); cursor: pointer; padding: 6px 8px; border-radius: 6px;
+}
+.eye:hover { background: var(--canvas); }
+.strength { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; margin-top: 8px; font-size: 0.78rem; color: var(--muted); }
+.strength::before { content: ""; grid-row: 1; grid-column: 1; height: 4px; border-radius: 4px; background: #e8edf2; }
+.strength i { grid-row: 1; grid-column: 1; height: 4px; border-radius: 4px; background: var(--breach); transition: width 200ms ease; }
+.strength[data-level="2"] i { background: #d98a00; }
+.strength[data-level="3"] i, .strength[data-level="4"] i { background: var(--ok); }
+.fine { font-size: 0.78rem; color: var(--muted); margin: 0; text-align: center; }
+.or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: var(--t-sm); margin: 14px 0 6px; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.alt { display: grid; gap: 8px; }
+.alt :global(.btn) { width: 100%; }
+.switch { text-align: center; font-size: var(--t-sm); color: var(--muted); margin: 16px 0 0; }

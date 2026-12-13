@@ -1,13 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { registerNew } from "./auth";
 import { CONTRACT, LABOR_LIMITS } from "./fixtures";
 
 /** Differentiator vs a legal chatbot: check *your* contract clause by clause against the law. */
 test("contract review flags violating clauses and opens the article", async ({ page }, info) => {
-  await page.goto("/login");
-  await page.waitForLoadState("networkidle");
-  await page.getByLabel("Тестовый вход (только dev)").fill(`e2e-rev-${Date.now()}@zannote.kz`);
-  await page.getByTestId("dev-login").click();
-  await expect(page).toHaveURL(/\/app$/);
+  await registerNew(page, "e2e-rev");
   await page.waitForLoadState("networkidle");
 
   await page.getByTestId("nb-title").fill("Проверка договора");

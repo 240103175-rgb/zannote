@@ -36,3 +36,4 @@ next-env.d.ts
 .claude/skills/vendor/
 .claude/.skill-cache/
 dump.rdb
+.local/

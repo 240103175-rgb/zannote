@@ -5,6 +5,17 @@ shipped it. Iteration-cycle entries record **feedback time → ship time** (targ
 
 ## [Unreleased]
 ### Added
+- **Accounts**: sign up and sign in with email and password (no Google account needed), profile
+  (name, answer language), change or set a password, «выйти на всех устройствах», delete account.
+  A user menu in every header: notebooks, account, plan, sign out.
+- **Plans that actually switch**: pricing page with FAQ, checkout for Pro/Team (test mode: card
+  4242 4242 4242 4242, nothing is charged), success page, usage meters, payment history,
+  cancel at the end of the paid period and resume. Guests who pick a plan sign up and land on
+  checkout.
+- **Team work in a notebook**: «Поделиться» creates invite links (reader/editor), shows members,
+  revokes links and removes members; members can leave a notebook. Notebooks can be renamed and
+  deleted from the list and from the notebook; sources can be deleted.
+- Terms of use, privacy policy and a 404 page.
 - **New design — "a lawyer's desk"**: the landing shows your contract as a real sheet of paper on
   a lamp-green desk, marked up the way a meticulous lawyer does it: red-pen circles around what
   breaks the law, margin notes in handwriting with the article, a blue «ТЕКСЕРІЛДІ / ПРОВЕРЕНО»

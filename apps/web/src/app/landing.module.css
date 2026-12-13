@@ -110,3 +110,11 @@
 
 /* the landing reads on white below the desk (the app keeps the cool canvas) */
 :global(body):has(.desk) { background: #ffffff; }
+
+.tier[data-current] { background: linear-gradient(180deg, var(--sky-soft), transparent 140px); }
+.currentBadge {
+  display: inline-block; vertical-align: middle; margin-left: 6px; font: 600 0.7rem/1 var(--sans); text-transform: uppercase;
+  letter-spacing: 0.05em; background: var(--desk); color: #fff; padding: 4px 7px; border-radius: 999px;
+}
+.footerNav { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: var(--t-sm); margin: 0 0 12px; }
+.footerNav a { color: var(--muted); }

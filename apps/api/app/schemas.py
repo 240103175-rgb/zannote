@@ -20,12 +20,50 @@ class ErrorOut(BaseModel):
     message: str
 
 
+EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+
 class UserOut(_Out):
     id: uuid.UUID
     email: str
     display_name: str
     locale: str
     plan: Plan = Plan.free
+    has_password: bool = False
+    has_google: bool = False
+    telegram_linked: bool = False
+    created_at: datetime | None = None
+
+
+class RegisterIn(BaseModel):
+    email: str = Field(min_length=5, max_length=320, pattern=EMAIL_PATTERN)
+    password: str = Field(min_length=8, max_length=128)
+    display_name: str = Field(min_length=1, max_length=200)
+
+
+class LoginIn(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class ProfileIn(BaseModel):
+    display_name: str | None = Field(default=None, min_length=1, max_length=200)
+    locale: Literal["ru", "kk"] | None = None
+
+
+class PasswordChangeIn(BaseModel):
+    current_password: str | None = Field(default=None, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class DeleteAccountIn(BaseModel):
+    confirm_email: str = Field(min_length=3, max_length=320)
+
+
+class AuthProvidersOut(BaseModel):
+    password: bool = True
+    google: bool
+    dev_login: bool
 
 
 class SessionOut(BaseModel):
@@ -62,6 +100,23 @@ class ShareLinkOut(_Out):
     token: str
     role: Role
     url: str
+    created_at: datetime | None = None
+
+
+class ShareLinkList(BaseModel):
+    items: list[ShareLinkOut]
+
+
+class MemberOut(BaseModel):
+    user_id: uuid.UUID
+    email: str
+    display_name: str
+    role: Role
+    is_you: bool = False
+
+
+class MemberList(BaseModel):
+    items: list[MemberOut]
 
 
 class SourceUrlIn(BaseModel):
@@ -142,6 +197,44 @@ class CheckoutIn(BaseModel):
 
 class CheckoutOut(BaseModel):
     checkout_url: str
+
+
+class PlanOut(BaseModel):
+    plan: Plan
+    price_kzt: int
+    questions: int
+    notebooks: int
+    reviews: int
+
+
+class PlanList(BaseModel):
+    items: list[PlanOut]
+
+
+class FakePaymentIn(BaseModel):
+    """Test-mode checkout. The card number never reaches the server: only its last 4 digits."""
+
+    plan: Literal[Plan.pro, Plan.team]
+    card_last4: str = Field(pattern=r"^\d{4}$")
+
+
+class PaymentOut(_Out):
+    id: uuid.UUID
+    plan: Plan
+    amount_kzt: int
+    status: str
+    provider: str
+    card_last4: str | None
+    created_at: datetime
+
+
+class SubscriptionOut(BaseModel):
+    plan: Plan
+    status: str
+    current_period_end: datetime | None = None
+    cancel_at_period_end: bool = False
+    payment_mode: Literal["fake", "sandbox", "production"]
+    payments: list[PaymentOut] = []
 
 
 class UsageOut(BaseModel):

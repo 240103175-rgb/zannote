@@ -32,7 +32,7 @@ async def create_checkout(
     settings: Settings, *, plan: Plan, user_id: str, email: str, utm_source: str | None
 ) -> str:
     if settings.polar_mode == "fake":
-        return f"{settings.public_web_url}/billing/fake-checkout?plan={plan.value}"
+        return f"{settings.public_web_url}/billing/checkout?plan={plan.value}"
     body: dict[str, Any] = {
         "products": [product_for(settings, plan)],
         "customer_email": email,
@@ -66,3 +66,23 @@ def verify_webhook(settings: Settings, headers: dict[str, str], body: bytes) -> 
         body,
         headers.get("webhook-signature", ""),
     )
+
+
+async def cancel_subscription(settings: Settings, subscription_id: str, *, cancel: bool) -> None:
+    """Set (or clear) cancel-at-period-end on a Polar subscription."""
+    async with httpx.AsyncClient(
+        base_url=API[settings.polar_mode],
+        headers={"Authorization": f"Bearer {settings.polar_access_token.get_secret_value()}"},
+    ) as c:
+
+        async def _call() -> None:
+            r = await c.patch(
+                f"/v1/subscriptions/{subscription_id}", json={"cancel_at_period_end": cancel}
+            )
+            if r.status_code == 429 or r.status_code >= 500:
+                raise RetryableError(f"polar {r.status_code}")
+            r.raise_for_status()
+
+        await resilient(
+            "polar", _call, policy=RetryPolicy(attempts=2, timeout_s=8), breaker=_breaker
+        )

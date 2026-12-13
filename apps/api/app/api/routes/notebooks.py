@@ -9,8 +9,17 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 
 from app.api.deps import SessionDep, SettingsDep, UserDep, require_role
-from app.models import Notebook, NotebookMember, Role, ShareLink, Source
-from app.schemas import NotebookIn, NotebookList, NotebookOut, ShareLinkIn, ShareLinkOut
+from app.models import AppUser, Notebook, NotebookMember, Role, ShareLink, Source
+from app.schemas import (
+    MemberList,
+    MemberOut,
+    NotebookIn,
+    NotebookList,
+    NotebookOut,
+    ShareLinkIn,
+    ShareLinkList,
+    ShareLinkOut,
+)
 from app.services.quota import check_notebook_quota
 
 router = APIRouter(prefix="/v1", tags=["notebooks"])
@@ -108,8 +117,105 @@ async def create_share_link(
     session.add(link)
     await session.commit()
     return ShareLinkOut(
-        token=link.token, role=link.role, url=f"{settings.public_web_url}/join/{link.token}"
+        token=link.token,
+        role=link.role,
+        url=f"{settings.public_web_url}/join/{link.token}",
+        created_at=link.created_at,
     )
+
+
+@router.get(
+    "/notebooks/{notebook_id}/share-links",
+    response_model=ShareLinkList,
+    operation_id="listShareLinks",
+)
+async def list_share_links(
+    notebook_id: uuid.UUID, user: UserDep, session: SessionDep, settings: SettingsDep
+) -> ShareLinkList:
+    await require_role(session, notebook_id, user, Role.owner)
+    rows = await session.scalars(
+        select(ShareLink)
+        .where(ShareLink.notebook_id == notebook_id, ShareLink.revoked_at.is_(None))
+        .order_by(ShareLink.created_at.desc())
+    )
+    return ShareLinkList(
+        items=[
+            ShareLinkOut(
+                token=link.token,
+                role=link.role,
+                url=f"{settings.public_web_url}/join/{link.token}",
+                created_at=link.created_at,
+            )
+            for link in rows
+        ]
+    )
+
+
+@router.delete(
+    "/notebooks/{notebook_id}/share-links/{token}",
+    status_code=204,
+    operation_id="revokeShareLink",
+)
+async def revoke_share_link(
+    notebook_id: uuid.UUID, token: str, user: UserDep, session: SessionDep
+) -> Response:
+    await require_role(session, notebook_id, user, Role.owner)
+    link = await session.scalar(
+        select(ShareLink).where(ShareLink.notebook_id == notebook_id, ShareLink.token == token)
+    )
+    if link is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "share_link_not_found")
+    link.revoked_at = datetime.now(UTC)
+    await session.commit()
+    return Response(status_code=204)
+
+
+@router.get(
+    "/notebooks/{notebook_id}/members", response_model=MemberList, operation_id="listMembers"
+)
+async def list_members(notebook_id: uuid.UUID, user: UserDep, session: SessionDep) -> MemberList:
+    await require_role(session, notebook_id, user, Role.viewer)
+    rows = await session.execute(
+        select(AppUser, NotebookMember.role)
+        .join(NotebookMember, NotebookMember.user_id == AppUser.id)
+        .where(NotebookMember.notebook_id == notebook_id, AppUser.deleted_at.is_(None))
+        .order_by(AppUser.display_name)
+    )
+    return MemberList(
+        items=[
+            MemberOut(
+                user_id=u.id,
+                email=u.email,
+                display_name=u.display_name,
+                role=role,
+                is_you=u.id == user.id,
+            )
+            for u, role in rows
+        ]
+    )
+
+
+@router.delete(
+    "/notebooks/{notebook_id}/members/{user_id}",
+    status_code=204,
+    operation_id="removeMember",
+)
+async def remove_member(
+    notebook_id: uuid.UUID, user_id: uuid.UUID, user: UserDep, session: SessionDep
+) -> Response:
+    """Owner removes anyone but themself; any member may remove themself (leave)."""
+    leaving = user_id == user.id
+    role = await require_role(session, notebook_id, user, Role.viewer if leaving else Role.owner)
+    if leaving and role == Role.owner:
+        raise HTTPException(status.HTTP_409_CONFLICT, "owner_cannot_leave")
+    member = await session.get(NotebookMember, (notebook_id, user_id))
+    if member is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "member_not_found")
+    if member.role == Role.owner:
+        raise HTTPException(status.HTTP_409_CONFLICT, "owner_cannot_leave")
+    await session.delete(member)
+    await session.commit()
+    return Response(status_code=204)
 
 
 @router.post(

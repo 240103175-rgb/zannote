@@ -104,6 +104,11 @@ class AppUser(Base):
     display_name: Mapped[str] = mapped_column(String(200))
     locale: Mapped[str] = mapped_column(String(2), default="ru")
     telegram_chat_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
+    # scrypt hash ("scrypt$n$r$p$salt$hash"); NULL for Google-only accounts
+    password_hash: Mapped[str | None] = mapped_column(String(255))
+    # bumped on password change / "sign out everywhere": older session tokens stop working
+    token_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _now()
 
 
@@ -235,6 +240,22 @@ class Subscription(Base):
     polar_subscription_id: Mapped[str | None] = mapped_column(String(100), unique=True)
     status: Mapped[str] = mapped_column(String(30), default="active")
     current_period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancel_at_period_end: Mapped[bool] = mapped_column(default=False, server_default="false")
+
+
+class Payment(Base):
+    """One charge for a plan (fake checkout locally; Polar orders in sandbox/production)."""
+
+    __tablename__ = "payment"
+    __table_args__ = (Index("ix_payment_user_created", "user_id", "created_at"),)
+    id: Mapped[uuid.UUID] = _uuid()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"))
+    plan: Mapped[Plan] = mapped_column(_enum(Plan, "plan"))
+    amount_kzt: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(30), default="paid")
+    provider: Mapped[str] = mapped_column(String(20), default="fake")
+    card_last4: Mapped[str | None] = mapped_column(String(4))
+    created_at: Mapped[datetime] = _now()
 
 
 class UsageCounter(Base):

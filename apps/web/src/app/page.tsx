@@ -1,34 +1,13 @@
 import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
-import { PricingButton } from "@/components/PricingButton";
+import { PricingTable } from "@/components/PricingTable";
+import { SiteFooter } from "@/components/SiteFooter";
+import { UserMenu } from "@/components/UserMenu";
 import { Snowfall } from "@/components/Snowfall";
 import { ContractSheet, LawCards } from "@/components/landing/ContractSheet";
 import { comingYear, seasonFor } from "@/lib/season";
 import styles from "./landing.module.css";
 
-const TIERS = [
-  {
-    plan: null,
-    name: "Бесплатно",
-    price: "0 ₸",
-    note: "чтобы проверить на своих документах",
-    items: ["3 проверки договоров в месяц", "50 вопросов", "3 блокнота", "Кодексы с adilet.zan.kz, PDF и DOCX"],
-  },
-  {
-    plan: "pro" as const,
-    name: "Pro",
-    price: "3 990 ₸ / мес",
-    note: "для бухгалтера, кадровика, юриста",
-    items: ["50 проверок договоров в месяц", "1 000 вопросов", "50 блокнотов", "Вопросы из Telegram"],
-  },
-  {
-    plan: "team" as const,
-    name: "Команда",
-    price: "14 990 ₸ / мес",
-    note: "до 5 человек в компании",
-    items: ["300 проверок договоров в месяц", "5 000 вопросов", "200 общих блокнотов", "Роли: редактор и читатель", "Счёт на ТОО"],
-  },
-];
 
 // re-render hourly so seasonal content switches on/off by the calendar without a deploy
 export const revalidate = 3600;
@@ -41,11 +20,14 @@ export default function Landing() {
       <SiteHeader
         tone="dark"
         right={
-          <>
-            <a href="#how" className="hide-sm">Как работает</a>
-            <a href="#pricing">Тарифы</a>
-            <Link href="/login" className="btn btn-quiet">Войти</Link>
-          </>
+          <UserMenu
+            extra={
+              <>
+                <a href="#how" className="hide-sm">Как работает</a>
+                <a href="#pricing" className="hide-sm">Тарифы</a>
+              </>
+            }
+          />
         }
       />
       <main>
@@ -57,7 +39,7 @@ export default function Landing() {
               <span className={styles.greeting}>С наступающим {comingYear(now)}! Жаңа жылыңыз құтты болсын!</span>
               <span>
                 Конец года — время продлевать договоры.{" "}
-                <Link href="/login?utm_content=newyear">Проверьте их до 31 декабря</Link>.
+                <Link href="/register?utm_content=newyear">Проверьте их до 31 декабря</Link>.
               </span>
             </p>
           )}
@@ -71,7 +53,7 @@ export default function Landing() {
                 что нарушает закон, и пишет на полях, какая статья это запрещает.
               </p>
               <div className={styles.ctaRow}>
-                <Link href="/login?utm_content=hero" className={`btn ${styles.cta}`}>Проверить свой договор</Link>
+                <Link href="/register?utm_content=hero" className={`btn ${styles.cta}`}>Проверить свой договор</Link>
                 <span className={styles.ctaNote}>Бесплатно, 3 проверки в месяц.<br />Карта не нужна.</span>
               </div>
             </div>
@@ -135,31 +117,11 @@ export default function Landing() {
 
         <section id="pricing" className={`wrap ${styles.pricing}`} aria-labelledby="pricing-h">
           <h2 id="pricing-h">Тарифы</h2>
-          <div className={styles.tiers}>
-            {TIERS.map((t) => (
-              <div key={t.name} className={styles.tier} data-plan={t.plan ?? "free"}>
-                <h3>{t.name}</h3>
-                <p className={styles.price}>{t.price}</p>
-                <p className="muted">{t.note}</p>
-                <ul>{t.items.map((i) => <li key={i}>{i}</li>)}</ul>
-                {t.plan ? (
-                  <PricingButton plan={t.plan} />
-                ) : (
-                  <Link href="/login?utm_content=pricing_free" className="btn btn-quiet">Начать бесплатно</Link>
-                )}
-              </div>
-            ))}
-          </div>
+          <PricingTable />
         </section>
         </div>
       </main>
-      <footer className={`wrap ${styles.footer}`}>
-        <p className={styles.signoff}>Проверено ZanNote</p>
-        <p className="disclaimer">
-          Сделано в Казахстане. ZanNote — справочный инструмент, а не юридическая консультация;
-          проверяйте актуальную редакцию закона на adilet.zan.kz.
-        </p>
-      </footer>
+      <SiteFooter />
     </>
   );
 }

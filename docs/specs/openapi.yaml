@@ -4,6 +4,70 @@ info:
   summary: Source-grounded AI research notebooks for Kazakhstan law
   version: 1.0.0
 paths:
+  /v1/auth/providers:
+    get:
+      tags:
+      - auth
+      summary: Providers
+      description: Which sign-in methods this deployment offers (the login page renders only these).
+      operationId: authProviders
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthProvidersOut'
+  /v1/auth/register:
+    post:
+      tags:
+      - auth
+      summary: Register
+      operationId: register
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterIn'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/auth/login:
+    post:
+      tags:
+      - auth
+      summary: Login
+      operationId: login
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/auth/dev-login:
     post:
       tags:
@@ -90,6 +154,36 @@ paths:
       responses:
         '204':
           description: Successful Response
+  /v1/auth/logout-all:
+    post:
+      tags:
+      - auth
+      summary: Logout Everywhere
+      description: Invalidate every session of this user (other browsers, Telegram excluded) except this
+        one.
+      operationId: logoutEverywhere
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/me:
     get:
       tags:
@@ -112,6 +206,105 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/UserOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - auth
+      summary: Update Me
+      operationId: updateMe
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/me/password:
+    post:
+      tags:
+      - auth
+      summary: Change Password
+      description: Set (Google-only accounts) or change the password. Signs out every other session.
+      operationId: changePassword
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChangeIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/me/delete:
+    post:
+      tags:
+      - auth
+      summary: Delete Account
+      description: Anonymise the account, drop its notebooks and subscription. Cannot be undone.
+      operationId: deleteAccount
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteAccountIn'
+      responses:
+        '204':
+          description: Successful Response
         '422':
           description: Validation Error
           content:
@@ -319,6 +512,151 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ShareLinkOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - notebooks
+      summary: List Share Links
+      operationId: listShareLinks
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShareLinkList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/share-links/{token}:
+    delete:
+      tags:
+      - notebooks
+      summary: Revoke Share Link
+      operationId: revokeShareLink
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Token
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/members:
+    get:
+      tags:
+      - notebooks
+      summary: List Members
+      operationId: listMembers
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/members/{user_id}:
+    delete:
+      tags:
+      - notebooks
+      summary: Remove Member
+      description: Owner removes anyone but themself; any member may remove themself (leave).
+      operationId: removeMember
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: User Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '204':
+          description: Successful Response
         '422':
           description: Validation Error
           content:
@@ -942,6 +1280,141 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/billing/plans:
+    get:
+      tags:
+      - billing
+      summary: Plans
+      description: 'Public price list: what each plan costs and what it includes.'
+      operationId: listPlans
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanList'
+  /v1/billing/subscription:
+    get:
+      tags:
+      - billing
+      summary: Subscription
+      operationId: getSubscription
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/billing/fake-checkout/confirm:
+    post:
+      tags:
+      - billing
+      summary: Confirm Fake Checkout
+      description: 'Test-mode payment (ZN_POLAR_MODE=fake only): activates the plan for 30 days, no charge.'
+      operationId: confirmFakeCheckout
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FakePaymentIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/billing/cancel:
+    post:
+      tags:
+      - billing
+      summary: Cancel
+      description: Stop renewal. The plan keeps working until the end of the paid period.
+      operationId: cancelSubscription
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/billing/resume:
+    post:
+      tags:
+      - billing
+      summary: Resume
+      description: Undo a cancellation before the period ends.
+      operationId: resumeSubscription
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/billing/checkout:
     post:
       tags:
@@ -1012,6 +1485,29 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TelegramLinkOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - telegram
+      summary: Unlink
+      operationId: unlinkTelegram
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '204':
+          description: Successful Response
         '422':
           description: Validation Error
           content:
@@ -1109,6 +1605,23 @@ components:
       - insufficient_context
       - llm_unavailable
       title: AnswerStatus
+    AuthProvidersOut:
+      properties:
+        password:
+          type: boolean
+          title: Password
+          default: true
+        google:
+          type: boolean
+          title: Google
+        dev_login:
+          type: boolean
+          title: Dev Login
+      type: object
+      required:
+      - google
+      - dev_login
+      title: AuthProvidersOut
     Body_uploadSourceFile:
       properties:
         file:
@@ -1211,6 +1724,17 @@ components:
       - path
       - snippet
       title: CitationOut
+    DeleteAccountIn:
+      properties:
+        confirm_email:
+          type: string
+          maxLength: 320
+          minLength: 3
+          title: Confirm Email
+      type: object
+      required:
+      - confirm_email
+      title: DeleteAccountIn
     DevLoginIn:
       properties:
         email:
@@ -1228,6 +1752,24 @@ components:
       required:
       - email
       title: DevLoginIn
+    FakePaymentIn:
+      properties:
+        plan:
+          type: string
+          enum:
+          - pro
+          - team
+          title: Plan
+        card_last4:
+          type: string
+          pattern: ^\d{4}$
+          title: Card Last4
+      type: object
+      required:
+      - plan
+      - card_last4
+      title: FakePaymentIn
+      description: 'Test-mode checkout. The card number never reaches the server: only its last 4 digits.'
     FindingOut:
       properties:
         id:
@@ -1281,6 +1823,59 @@ components:
           title: Detail
       type: object
       title: HTTPValidationError
+    LoginIn:
+      properties:
+        email:
+          type: string
+          maxLength: 320
+          minLength: 3
+          title: Email
+        password:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Password
+      type: object
+      required:
+      - email
+      - password
+      title: LoginIn
+    MemberList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/MemberOut'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: MemberList
+    MemberOut:
+      properties:
+        user_id:
+          type: string
+          format: uuid
+          title: User Id
+        email:
+          type: string
+          title: Email
+        display_name:
+          type: string
+          title: Display Name
+        role:
+          $ref: '#/components/schemas/Role'
+        is_you:
+          type: boolean
+          title: Is You
+          default: false
+      type: object
+      required:
+      - user_id
+      - email
+      - display_name
+      - role
+      title: MemberOut
     NotebookIn:
       properties:
         title:
@@ -1329,6 +1924,59 @@ components:
       - role
       - created_at
       title: NotebookOut
+    PasswordChangeIn:
+      properties:
+        current_password:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          title: Current Password
+        new_password:
+          type: string
+          maxLength: 128
+          minLength: 8
+          title: New Password
+      type: object
+      required:
+      - new_password
+      title: PasswordChangeIn
+    PaymentOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        plan:
+          $ref: '#/components/schemas/Plan'
+        amount_kzt:
+          type: integer
+          title: Amount Kzt
+        status:
+          type: string
+          title: Status
+        provider:
+          type: string
+          title: Provider
+        card_last4:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Card Last4
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - plan
+      - amount_kzt
+      - status
+      - provider
+      - card_last4
+      - created_at
+      title: PaymentOut
     Plan:
       type: string
       enum:
@@ -1336,6 +1984,60 @@ components:
       - pro
       - team
       title: Plan
+    PlanList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/PlanOut'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: PlanList
+    PlanOut:
+      properties:
+        plan:
+          $ref: '#/components/schemas/Plan'
+        price_kzt:
+          type: integer
+          title: Price Kzt
+        questions:
+          type: integer
+          title: Questions
+        notebooks:
+          type: integer
+          title: Notebooks
+        reviews:
+          type: integer
+          title: Reviews
+      type: object
+      required:
+      - plan
+      - price_kzt
+      - questions
+      - notebooks
+      - reviews
+      title: PlanOut
+    ProfileIn:
+      properties:
+        display_name:
+          anyOf:
+          - type: string
+            maxLength: 200
+            minLength: 1
+          - type: 'null'
+          title: Display Name
+        locale:
+          anyOf:
+          - type: string
+            enum:
+            - ru
+            - kk
+          - type: 'null'
+          title: Locale
+      type: object
+      title: ProfileIn
     PublishOut:
       properties:
         public_slug:
@@ -1360,6 +2062,30 @@ components:
       required:
       - text
       title: QuestionIn
+    RegisterIn:
+      properties:
+        email:
+          type: string
+          maxLength: 320
+          minLength: 5
+          pattern: ^[^@\s]+@[^@\s]+\.[^@\s]+$
+          title: Email
+        password:
+          type: string
+          maxLength: 128
+          minLength: 8
+          title: Password
+        display_name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Display Name
+      type: object
+      required:
+      - email
+      - password
+      - display_name
+      title: RegisterIn
     ReviewDetailOut:
       properties:
         id:
@@ -1573,6 +2299,17 @@ components:
           default: viewer
       type: object
       title: ShareLinkIn
+    ShareLinkList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ShareLinkOut'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: ShareLinkList
     ShareLinkOut:
       properties:
         token:
@@ -1583,6 +2320,12 @@ components:
         url:
           type: string
           title: Url
+        created_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Created At
       type: object
       required:
       - token
@@ -1695,6 +2438,42 @@ components:
       - kind
       - url
       title: SourceUrlIn
+    SubscriptionOut:
+      properties:
+        plan:
+          $ref: '#/components/schemas/Plan'
+        status:
+          type: string
+          title: Status
+        current_period_end:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Current Period End
+        cancel_at_period_end:
+          type: boolean
+          title: Cancel At Period End
+          default: false
+        payment_mode:
+          type: string
+          enum:
+          - fake
+          - sandbox
+          - production
+          title: Payment Mode
+        payments:
+          items:
+            $ref: '#/components/schemas/PaymentOut'
+          type: array
+          title: Payments
+          default: []
+      type: object
+      required:
+      - plan
+      - status
+      - payment_mode
+      title: SubscriptionOut
     TelegramLinkOut:
       properties:
         deep_link:
@@ -1758,6 +2537,24 @@ components:
         plan:
           $ref: '#/components/schemas/Plan'
           default: free
+        has_password:
+          type: boolean
+          title: Has Password
+          default: false
+        has_google:
+          type: boolean
+          title: Has Google
+          default: false
+        telegram_linked:
+          type: boolean
+          title: Telegram Linked
+          default: false
+        created_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Created At
       type: object
       required:
       - id
