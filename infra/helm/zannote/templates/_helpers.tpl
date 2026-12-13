@@ -27,5 +27,6 @@ livenessProbe:
 readinessProbe:
   httpGet: { path: /readyz, port: http }
   periodSeconds: 5
+  timeoutSeconds: 5
   failureThreshold: 2
 {{- end }}

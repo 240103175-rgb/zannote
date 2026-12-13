@@ -22,6 +22,7 @@ spec:
           startupProbe:
             exec: { command: ["arq", "--check", "app.workers.worker.WorkerSettings"] }
             periodSeconds: 10
+            timeoutSeconds: 10  # python + arq import alone takes >1s
             failureThreshold: 12
           livenessProbe:
             exec: { command: ["arq", "--check", "app.workers.worker.WorkerSettings"] }
@@ -30,6 +31,7 @@ spec:
           readinessProbe:
             exec: { command: ["python", "-c", "import redis,os; redis.Redis.from_url(os.environ['ZN_REDIS_URL']).ping()"] }
             periodSeconds: 15
+            timeoutSeconds: 10
           resources: {{- toYaml .Values.worker.resources | nindent 12 }}
           securityContext: {{- toYaml .Values.containerSecurity | nindent 12 }}
           volumeMounts: [{ name: tmp, mountPath: /tmp }]
