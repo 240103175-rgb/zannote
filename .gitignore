@@ -12,6 +12,8 @@ kubeconfig*
 .terraform/
 *.tfvars
 !*.tfvars.example
+# sizing profiles hold no IDs or secrets and are referenced by docs/CI
+!infra/terraform/profiles/*.tfvars
 
 # python
 __pycache__/
