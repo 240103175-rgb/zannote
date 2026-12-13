@@ -8,18 +8,23 @@ permissions: { contents: read, id-token: write }
 concurrency: { group: deploy-prod, cancel-in-progress: false }
 jobs:
   release:
-    # skipped (not failed) until the Yandex Cloud CI service account is configured in repo variables
-    if: vars.YC_CI_SA_ID != ''
+    # Kill switch: set repo variable YC_DEPLOY_DISABLED=true to skip deploys.
+    if: vars.YC_DEPLOY_DISABLED != 'true'
     runs-on: ubuntu-latest
     environment: production
-    env: { REGISTRY: "cr.yandexcloud.kz/${{ vars.YC_REGISTRY_ID }}" }
+    # Resource ids from `terraform output` (not credentials: auth is keyless OIDC bound to this
+    # repo + the `production` environment). Repo variables override the defaults.
+    env:
+      REGISTRY: "cr.yandexcloud.kz/${{ vars.YC_REGISTRY_ID || 'crk6cemi0k0hepj4faj7' }}"
+      YC_CI_SA_ID: "${{ vars.YC_CI_SA_ID || 'b2boh1cob3qvhigngogo' }}"
+      YC_CLUSTER_ID: "${{ vars.YC_CLUSTER_ID || 'b87v30it557gnkhm6bpk' }}"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - id: yc
         uses: ./.github/actions/yc-oidc
-        with: { service-account-id: "${{ vars.YC_CI_SA_ID }}" }
+        with: { service-account-id: "${{ env.YC_CI_SA_ID }}" }
       - name: Build, scan (block CRITICAL), push immutable SHA tags
-        env: { YC_TOKEN: "${{ steps.yc.outputs.iam-token }}", YC_CLUSTER_ID: "${{ vars.YC_CLUSTER_ID }}" }
+        env: { YC_TOKEN: "${{ steps.yc.outputs.iam-token }}" }
         run: |
           SHA=$(git rev-parse --short HEAD)
           echo "$YC_TOKEN" | docker login cr.yandexcloud.kz -u iam --password-stdin
@@ -33,7 +38,7 @@ jobs:
           done
           echo "SHA=$SHA" >> $GITHUB_ENV
       - name: Point Argo CD at the new image (GitOps sync + canary)
-        env: { YC_TOKEN: "${{ steps.yc.outputs.iam-token }}", YC_CLUSTER_ID: "${{ vars.YC_CLUSTER_ID }}" }
+        env: { YC_TOKEN: "${{ steps.yc.outputs.iam-token }}" }
         run: |
           scripts/ci/k8s-credentials.sh
           kubectl -n argocd patch application zannote-prod --type merge -p \
