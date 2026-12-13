@@ -8,12 +8,30 @@ RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-ins
 COPY app ./app
 COPY migrations ./migrations
 COPY alembic.ini ./
+# Managed Valkey/PostgreSQL in Yandex Cloud present certs signed by Yandex's internal root CA,
+# which is not in Debian's bundle (prod crash: CERTIFICATE_VERIFY_FAILED on rediss://). Fetch it
+# for both regions' endpoints; at least one must succeed. Verification stays on.
+RUN python - <<'PY'
+import urllib.request
+urls = ["https://storage.yandexcloud.kz/cloud-certs/CA.pem", "https://storage.yandexcloud.net/cloud-certs/CA.pem"]
+pems = []
+for u in urls:
+    try:
+        body = urllib.request.urlopen(u, timeout=20).read().decode()
+        if "BEGIN CERTIFICATE" in body:
+            pems.append(body.strip()); print("yandex ca:", u, "ok")
+    except Exception as e:  # noqa: BLE001
+        print("yandex ca:", u, "skipped:", type(e).__name__)
+assert pems, "could not download the Yandex Cloud CA"
+open("/app/yandex-cloud-ca.crt", "w").write("\n".join(pems) + "\n")
+PY
 
 # ---- runtime: slim, non-root, no build tools ----
 FROM python:3.12-slim-bookworm AS runtime
 RUN groupadd --system --gid 10001 app && useradd --system --uid 10001 --gid app --no-create-home app
 WORKDIR /app
 COPY --from=build --chown=app:app /app /app
+RUN cp /app/yandex-cloud-ca.crt /usr/local/share/ca-certificates/yandex-cloud-ca.crt && update-ca-certificates
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 USER 10001
 EXPOSE 8000
