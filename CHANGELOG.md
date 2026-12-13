@@ -15,6 +15,10 @@ shipped it. Iteration-cycle entries record **feedback time → ship time** (targ
 - A contract review that fails (model outage) or never finishes (worker killed) no longer
   uses up one of your monthly reviews, and a stuck review stops spinning after 45 minutes with a
   clear message instead of «идёт проверка» forever. Found by the gstack `/plan-eng-review` pass.
+- On a phone, tapping an article link in a contract review or an answer now scrolls to the
+  highlighted article, and «Закрыть» brings you back to the clause you were reading. Before, the
+  article opened at the very bottom of the page and the tap looked like it did nothing.
+  Found by the gstack `/plan-design-review` pass.
 - Contract review now defaults to the most recently added document (the contract), not the
   first one that finished processing.
 - Production CSP allowed fonts only from Google, but the fonts are self-hosted (`font-src 'self'`).

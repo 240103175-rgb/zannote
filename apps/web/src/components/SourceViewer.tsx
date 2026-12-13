@@ -1,9 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type Chunk, type Citation } from "@/lib/api/client";
 import { highlightSupport } from "@/lib/text";
 import styles from "./SourceViewer.module.css";
+
+/** Same breakpoint as workspace.module.css: below it the three panes stack. */
+const STACKED = "(max-width: 1080px)";
 
 export type Selected = { citation: Citation; claim: string };
 
@@ -12,6 +15,22 @@ export function SourceViewer({ notebookId, selected, onClose }: {
   notebookId: string; selected: Selected | null; onClose: () => void;
 }) {
   const [chunk, setChunk] = useState<Chunk | null>(null);
+  const ref = useRef<HTMLElement>(null);
+  // In the one-column layout (phones, narrow windows) the viewer sits below the whole report, so
+  // a tapped citation would open off-screen. Bring it into view and remember where the reader was.
+  const returnTo = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!chunk || !ref.current || !window.matchMedia(STACKED).matches) return;
+    if (returnTo.current === null) returnTo.current = window.scrollY;
+    ref.current.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [chunk]);
+
+  const close = () => {
+    onClose();
+    if (returnTo.current !== null) window.scrollTo({ top: returnTo.current });
+    returnTo.current = null;
+  };
 
   useEffect(() => {
     if (!selected) return;
@@ -29,13 +48,13 @@ export function SourceViewer({ notebookId, selected, onClose }: {
   }
   const segs = chunk ? highlightSupport(chunk.text, selected.claim) : [];
   return (
-    <aside className={styles.viewer} aria-label="Источник" data-testid="viewer">
+    <aside ref={ref} className={styles.viewer} aria-label="Источник" data-testid="viewer">
       <div className={styles.head}>
         <div>
           <p className={styles.doc}>{selected.citation.source_title}</p>
           <h2 className={styles.path}>{selected.citation.path.replaceAll(" > ", ", ")}</h2>
         </div>
-        <button type="button" className="btn btn-quiet" onClick={onClose}>Закрыть</button>
+        <button type="button" className="btn btn-quiet" onClick={close}>Закрыть</button>
       </div>
       <p className="law">
         {segs.map((s, i) => (s.hit ? <mark key={i} className="cited">{s.text}</mark> : <span key={i}>{s.text}</span>))}
