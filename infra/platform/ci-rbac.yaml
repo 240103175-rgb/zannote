@@ -1,0 +1,35 @@
+# Least-privilege Kubernetes RBAC for the GitHub CI service account (Yandex IAM subject =
+# service account id, a public identifier; see `terraform output ci_service_account_id`).
+# The cloud role k8s.cluster-api.editor does not cover Argo CD / Argo Rollouts CRDs.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: ci-deployer, namespace: argocd }
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [applications]
+    resourceNames: [zannote-prod, zannote-dev]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: ci-deployer, namespace: argocd }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: ci-deployer }
+subjects:
+  - { apiGroup: rbac.authorization.k8s.io, kind: User, name: b2boh1cob3qvhigngogo }
+---
+# `kubectl wait rollout/...` in deploy-prod: read-only, cluster-wide because the app namespaces
+# are created by Argo CD after the first sync.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: ci-rollout-reader }
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [rollouts]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: ci-rollout-reader }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: ci-rollout-reader }
+subjects:
+  - { apiGroup: rbac.authorization.k8s.io, kind: User, name: b2boh1cob3qvhigngogo }
