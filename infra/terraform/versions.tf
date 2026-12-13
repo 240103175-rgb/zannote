@@ -20,10 +20,12 @@ terraform {
 
 provider "yandex" {
   # Kazakhstan region: .kz rules require hosting on IPs announced in KZ.
-  endpoint  = "api.yandexcloud.kz:443"
-  cloud_id  = var.cloud_id
-  folder_id = var.folder_id
-  zone      = var.zone
+  endpoint = "api.yandexcloud.kz:443"
+  # Bucket API too: the provider defaults to the RU region (storage.yandexcloud.net) -> 403.
+  storage_endpoint = "storage.yandexcloud.kz"
+  cloud_id         = var.cloud_id
+  folder_id        = var.folder_id
+  zone             = var.zone
   # Auth: in CI via GitHub OIDC -> workload identity federation (no static keys);
   # locally via `yc` CLI profile (YC_TOKEN). Never commit keys.
 }
