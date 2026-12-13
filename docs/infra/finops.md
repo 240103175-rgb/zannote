@@ -2,7 +2,14 @@
 
 Prices: Yandex Cloud Kazakhstan region price list (KZT), checked on the day of the estimate.
 Fill the cells with real numbers from the price list and the billing console; don't estimate
-from memory. The budget alert is set in Billing → Budgets (50 / 80 / 100 % → email + Telegram).
+from memory.
+
+**Budget alert is code, not ClickOps:** `infra/billing/budget.json` (60 000 ₸/month, alerts at
+50 / 80 / 100 %) is applied by `infra/billing/apply-budget.sh` from the `infra` workflow on every
+push to `main` that touches it, authenticated with the GitHub OIDC → Yandex IAM token (no static
+keys). The Yandex Terraform provider has no budget resource, hence the script. Change the amount
+in `budget.json` once the idle baseline below is filled. Repo variables: `YC_BILLING_ACCOUNT_ID`,
+`YC_BUDGET_NOTIFY_USER_IDS`; the CI service account needs `billing.accounts.editor` on the billing account.
 
 ## Idle baseline (24/7)
 | Resource | Spec | Qty | KZT / month |
