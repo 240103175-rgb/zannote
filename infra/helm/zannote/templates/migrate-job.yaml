@@ -8,7 +8,11 @@ metadata:
     helm.sh/hook: pre-install,pre-upgrade
     helm.sh/hook-weight: "0"
     helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
-    argocd.argoproj.io/hook: PreSync
+    # Argo CD: a Sync-phase hook in wave -1, i.e. after the ConfigMap + ExternalSecret (wave -2)
+    # and before the app (wave 0); a PreSync hook would start before its own config exists.
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    argocd.argoproj.io/sync-wave: "-1"
 spec:
   backoffLimit: 1
   activeDeadlineSeconds: 600
