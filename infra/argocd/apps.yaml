@@ -6,7 +6,7 @@ metadata: { name: zannote-prod, namespace: argocd }
 spec:
   project: default
   source:
-    repoURL: https://github.com/ORG/zannote
+    repoURL: https://github.com/240103175-rgb/zannote
     targetRevision: main
     path: infra/helm/zannote
     helm:
@@ -24,7 +24,7 @@ metadata: { name: zannote-dev, namespace: argocd }
 spec:
   project: default
   source:
-    repoURL: https://github.com/ORG/zannote
+    repoURL: https://github.com/240103175-rgb/zannote
     targetRevision: HEAD
     path: infra/helm/zannote
     helm: { valueFiles: [values.yaml, values-dev.yaml] }
