@@ -23,7 +23,7 @@ config:
 externalSecret:
   enabled: true
   store: yandex-lockbox
-  lockboxSecretId: LOCKBOX_SECRET_ID
+  lockboxSecretId: ap23qfr2bfcds8ehpa7q  # terraform output lockbox_secret_id (id, not a secret)
 
 podSecurity: &podSecurity
   runAsNonRoot: true
