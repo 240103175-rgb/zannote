@@ -99,7 +99,8 @@ resource "yandex_mdb_redis_cluster" "main" {
 
 # Object storage: Postgres logical dumps for the restore drill, orchestrator state backups.
 resource "yandex_storage_bucket" "backups" {
-  bucket = "zannote-backups"
+  bucket    = "zannote-backups"
+  folder_id = var.folder_id # required when applied with a user IAM token
   lifecycle_rule {
     id      = "expire-old"
     enabled = true
