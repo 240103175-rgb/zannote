@@ -5,6 +5,16 @@ shipped it. Iteration-cycle entries record **feedback time → ship time** (targ
 
 ## [Unreleased]
 ### Added
+- **Оформление**: ⚙ in the header and an «Оформление» section in the account — light / dark / auto
+  theme (applied before first paint, no white flash), snow and garland on/off in the New Year
+  season. Remembered in this browser only.
+- **Dark theme** across the landing, auth, notebooks, contract review, checkout and account.
+- **Copy an answer** with its article references in one click; **save a contract review as PDF**
+  (clean print layout with only the report) or copy it as text; `/` jumps to the question box.
+### Fixed
+- Contract review now defaults to the most recently added document (the contract), not the
+  first one that finished processing.
+- Production CSP allowed fonts only from Google, but the fonts are self-hosted (`font-src 'self'`).
 - **Accounts**: sign up and sign in with email and password (no Google account needed), profile
   (name, answer language), change or set a password, «выйти на всех устройствах», delete account.
   A user menu in every header: notebooks, account, plan, sign out.

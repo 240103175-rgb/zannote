@@ -43,3 +43,15 @@ export function splitQuote(text: string, quote: string | null | undefined): { te
     { text: text.slice(i + quote.length), hit: false },
   ].filter((s) => s.text);
 }
+
+/** Plain-text version of an answer for the clipboard: each sentence followed by its sources. */
+export function answerToText(a: {
+  question: string;
+  sentences: { text: string; citations: { source_title: string; path: string }[] }[];
+}): string {
+  const lines = a.sentences.map((s) => {
+    const refs = s.citations.map((c) => `${c.source_title}, ${c.path}`).join("; ");
+    return refs ? `${s.text} [${refs}]` : s.text;
+  });
+  return `Вопрос: ${a.question}\n\n${lines.join("\n")}\n\n— ZanNote. Не является юридической консультацией.`;
+}

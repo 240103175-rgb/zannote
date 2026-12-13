@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePrefs } from "@/lib/prefs";
 import { seasonFor } from "@/lib/season";
 
 type Flake = { x: number; y: number; r: number; vy: number; drift: number; phase: number };
@@ -8,15 +9,17 @@ type Flake = { x: number; y: number; r: number; vy: number; drift: number; phase
 /**
  * Light snow behind the hero during the New Year season. Sky-blue flakes (white would vanish on
  * the paper background), ~40 of them, drawn on one canvas; stops when the tab is hidden and is
- * not rendered at all for prefers-reduced-motion.
+ * not rendered at all for prefers-reduced-motion or when the visitor switched snow off.
  */
 export function Snowfall({ count = 40, rgb = "0, 150, 185" }: { count?: number; rgb?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const [on, setOn] = useState(false);
+  const [allowed, setAllowed] = useState(false);
+  const { snow } = usePrefs();
+  const on = allowed && snow;
 
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setOn(!reduced && seasonFor(new Date()) === "newyear");
+    setAllowed(!reduced && seasonFor(new Date()) === "newyear");
   }, []);
 
   useEffect(() => {

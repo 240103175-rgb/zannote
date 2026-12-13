@@ -2,7 +2,8 @@
 
 import { memo, useState } from "react";
 import { api, type Answer } from "@/lib/api/client";
-import { shortTitle } from "@/lib/text";
+import { answerToText, shortTitle } from "@/lib/text";
+import { copyText } from "@/lib/toast";
 import type { Selected } from "./SourceViewer";
 import styles from "./AnswerView.module.css";
 
@@ -20,7 +21,7 @@ function AnswerViewImpl({ answer, selected, onSelect, readOnly = false }: {
     const { data } = await api.POST("/v1/answers/{answer_id}/publish", { params: { path: { answer_id: answer.id } } });
     if (data) {
       setShareUrl(data.url);
-      await navigator.clipboard?.writeText(data.url).catch(() => undefined);
+      await copyText(data.url, "Публичная ссылка скопирована");
     }
   }
 
@@ -53,6 +54,10 @@ function AnswerViewImpl({ answer, selected, onSelect, readOnly = false }: {
           ) : (
             <button type="button" className={styles.link} onClick={publish}>Поделиться ответом</button>
           )}
+          <button type="button" className={styles.link} onClick={() => void copyText(answerToText(answer), "Ответ со ссылками скопирован")}
+            data-testid="copy-answer">
+            Скопировать
+          </button>
         </div>
       )}
     </article>

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, errorText, type Finding, type Review, type ReviewDetail, type Source } from "@/lib/api/client";
 import { plural, shortTitle, splitQuote } from "@/lib/text";
 import type { Selected } from "./SourceViewer";
+import { copyText } from "@/lib/toast";
 import { ErrorLine } from "./ErrorLine";
 import styles from "./ReviewPanel.module.css";
 
@@ -36,10 +37,13 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
   const [err, setErr] = useState<string | null>(null);
   const path = { notebook_id: notebookId };
 
-  // default: the most recently added document is usually the contract
+  const [touched, setTouched] = useState(false);
+  // default: the most recently added document is usually the contract — follow new uploads
+  // until the user picks a document themselves
   useEffect(() => {
-    if (!pick && ready.length > 0) setPick(ready[ready.length - 1]!.id);
-  }, [ready, pick]);
+    if (!touched && ready.length > 0) setPick(ready[ready.length - 1]!.id);
+  }, [ready, touched]);
+  const choose = useCallback((id: string) => { setTouched(true); setPick(id); }, []);
 
   const loadList = useCallback(async () => {
     const { data } = await api.GET("/v1/notebooks/{notebook_id}/reviews", { params: { path, query: { limit: 20 } } });
@@ -90,7 +94,7 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
 
   return (
     <div className={styles.panel}>
-      {canEdit && <StartForm ready={ready} pick={pick} setPick={setPick} busy={busy} onSubmit={start} />}
+      {canEdit && <StartForm ready={ready} pick={pick} setPick={choose} busy={busy} onSubmit={start} />}
       {ready.length < 2 && (
         <p className="muted">
           Нужны два документа: закон (например, Трудовой кодекс с adilet.zan.kz) и ваш договор.
@@ -99,8 +103,10 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
       )}
       <ErrorLine text={err} />
       {current && (
-        <section className={styles.report} data-testid="review" data-status={current.status} aria-live="polite">
+        <section className={styles.report} data-testid="review" data-status={current.status} aria-live="polite" data-print="report">
+          <p className="print-only">Отчёт о проверке договора · ZanNote · {new Date().toLocaleDateString("ru-RU")}</p>
           <Summary review={current} onlyConflicts={onlyConflicts} setOnlyConflicts={setOnlyConflicts} />
+          <ReportActions review={current} />
           <ol className={styles.findings}>
             {shown.map((f) => <FindingItem key={f.id} f={f} selected={selected} onSelect={onSelect} />)}
           </ol>
@@ -239,4 +245,28 @@ function failReason(code: string | null | undefined): string {
   if (code === "no_clauses_found") return "в нём не нашлось пунктов. Проверьте, что это текст договора.";
   if (code === "llm_unavailable") return "модель сейчас недоступна, попробуйте через минуту.";
   return "внутренняя ошибка, попробуйте ещё раз.";
+}
+
+/** Save the finished report as PDF (browser print dialog) or copy it as plain text. */
+function ReportActions({ review }: { review: ReviewDetail }) {
+  if (review.status !== "done") return null;
+  return (
+    <div className={styles.reportActions} data-print="hide">
+      <button type="button" className="btn btn-quiet" onClick={() => window.print()} data-testid="report-pdf">
+        Сохранить отчёт в PDF
+      </button>
+      <button type="button" className="btn btn-quiet" onClick={() => void copyText(reviewToText(review), "Отчёт скопирован")}
+        data-testid="report-copy">
+        Скопировать текстом
+      </button>
+    </div>
+  );
+}
+
+function reviewToText(r: ReviewDetail): string {
+  const items = r.findings.map((f) => {
+    const why = f.explanation.map((s) => s.text + (s.citations.length ? ` [${s.citations.map((c) => `${c.source_title}, ${c.path}`).join("; ")}]` : "")).join(" ");
+    return `${f.path}: ${VERDICT[f.verdict]}\n  «${f.clause_text.trim()}»${why ? `\n  ${why}` : ""}`;
+  });
+  return [`Проверка: ${r.source_title}`, headline(r.conflicts), "", ...items, "", "ZanNote — не является юридической консультацией."].join("\n");
 }
