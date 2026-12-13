@@ -18,3 +18,16 @@ def test_api_keepalive_outlives_ingress_upstream_keepalive() -> None:
     n = re.search(r'upstream-keepalive-timeout:\s*"(\d+)"', ingress)
     assert n, "pin upstream-keepalive-timeout in ingress-nginx values"
     assert int(m.group(1)) > int(n.group(1))
+
+
+def test_terraform_sizing_profiles_are_committed_and_declared() -> None:
+    """`*.tfvars` is git-ignored (real IDs), so a profile can silently stay local-only and a
+    fresh clone fails `terraform plan -var-file=profiles/grant.tfvars` (issue #97)."""
+    tf = ROOT / "infra/terraform"
+    grant = tf / "profiles/grant.tfvars"
+    assert grant.is_file(), "profiles/grant.tfvars must be committed (see .gitignore exception)"
+    declared = set(
+        re.findall(r'^variable\s+"(\w+)"', (tf / "variables.tf").read_text("utf-8"), re.M)
+    )
+    used = set(re.findall(r"^(\w+)\s*=", grant.read_text("utf-8"), re.M))
+    assert used <= declared, f"undeclared variables in grant.tfvars: {sorted(used - declared)}"
