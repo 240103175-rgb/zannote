@@ -112,6 +112,7 @@ export async function browserFlow() {
 }
 
 export function handleSummary(data) {
-  const out = `results/${__ENV.TIER || "1k"}-${new Date().toISOString().slice(0, 16)}.json`;
+  // RESULT_PREFIX=local- keeps laptop/CI baselines out of the cluster tier table (report.py globs <tier>-*).
+  const out = `results/${__ENV.RESULT_PREFIX || ""}${__ENV.TIER || "1k"}-${new Date().toISOString().slice(0, 16)}.json`;
   return { [out]: JSON.stringify(data), stdout: `\nSaved ${out}\n` };
 }
