@@ -29,6 +29,14 @@ resource "yandex_lockbox_secret_iam_binding" "eso_read" {
   members   = ["serviceAccount:${yandex_iam_service_account.eso.id}"]
 }
 
+# The secret is encrypted with our KMS key, so reading its payload also needs decrypt on that key
+# (without it: ClusterSecretStore is Ready but ExternalSecrets fail "could not get secret data").
+resource "yandex_kms_symmetric_key_iam_member" "eso_decrypt" {
+  symmetric_key_id = yandex_kms_symmetric_key.k8s_secrets.id
+  role             = "kms.keys.decrypter"
+  member           = "serviceAccount:${yandex_iam_service_account.eso.id}"
+}
+
 # --- DNS: public zone; every record points at the KZ-announced ingress IP --------------------
 resource "yandex_dns_zone" "public" {
   name   = "zannote-kz"
