@@ -1,0 +1,12 @@
+{
+  "name": "zannote-monthly",
+  "costBudget": {
+    "amount": "60000",
+    "resetPeriod": "MONTHLY",
+    "thresholdRules": [
+      { "type": "PERCENT", "amount": "50" },
+      { "type": "PERCENT", "amount": "80" },
+      { "type": "PERCENT", "amount": "100" }
+    ]
+  }
+}

@@ -1,7 +1,7 @@
 name: infra
 on:
-  pull_request: { paths: ["infra/terraform/**"] }
-  push: { branches: [main], paths: ["infra/terraform/**"] }
+  pull_request: { paths: ["infra/terraform/**", "infra/billing/**"] }
+  push: { branches: [main], paths: ["infra/terraform/**", "infra/billing/**"] }
 permissions: { contents: read, id-token: write, pull-requests: write }
 jobs:
   plan-apply:
@@ -36,3 +36,12 @@ jobs:
       - if: github.event_name == 'push'
         run: terraform apply -auto-approve tfplan
         env: { YC_TOKEN: "${{ steps.yc.outputs.iam-token }}", AWS_ACCESS_KEY_ID: "${{ secrets.TFSTATE_ACCESS_KEY }}", AWS_SECRET_ACCESS_KEY: "${{ secrets.TFSTATE_SECRET_KEY }}" }
+      - name: Billing budget as code (infra/billing/budget.json)
+        if: github.event_name == 'push' && vars.YC_BILLING_ACCOUNT_ID != ''
+        working-directory: infra/billing
+        run: ./apply-budget.sh
+        env:
+          YC_TOKEN: ${{ steps.yc.outputs.iam-token }}
+          BILLING_ACCOUNT_ID: ${{ vars.YC_BILLING_ACCOUNT_ID }}
+          NOTIFY_USER_IDS: ${{ vars.YC_BUDGET_NOTIFY_USER_IDS }}
+          BILLING_API: ${{ vars.YC_BILLING_API || 'https://billing.api.cloud.yandex.net/billing/v1' }}
