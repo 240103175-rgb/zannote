@@ -1,6 +1,6 @@
 # Shared defaults. Environment overrides: values-dev.yaml, values-prod.yaml.
 image:
-  registry: cr.yandexcloud.kz/REGISTRY_ID
+  registry: cr.yandexcloud.kz/crk6cemi0k0hepj4faj7  # terraform output registry
   tag: latest   # CI sets the immutable git SHA tag; never deploy :latest
   pullPolicy: IfNotPresent
 
