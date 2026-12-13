@@ -1,4 +1,4 @@
-.header { position: relative; border-bottom: 1px solid var(--rule); background: rgba(255, 255, 255, 0.85); backdrop-filter: saturate(1.4) blur(10px); }
+.header { position: relative; border-bottom: 1px solid var(--rule); background: var(--header-bg); backdrop-filter: saturate(1.4) blur(10px); }
 .row { display: flex; align-items: center; justify-content: space-between; height: 64px; }
 .mark { display: inline-flex; align-items: center; gap: 10px; font: 750 1.3rem/1 var(--sans); color: var(--ink); text-decoration: none; letter-spacing: -0.03em; }
 .mark em { font-style: normal; color: var(--sky-ink); }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Garland } from "./Garland";
+import { PrefsMenu } from "./PrefsMenu";
 import styles from "./SiteHeader.module.css";
 
 export function SiteHeader({ right, tone = "light" }: { right?: React.ReactNode; tone?: "light" | "dark" }) {
@@ -15,7 +16,7 @@ export function SiteHeader({ right, tone = "light" }: { right?: React.ReactNode;
           </svg>
           <span>Zan<em>Note</em></span>
         </Link>
-        <nav className={styles.nav}>{right}</nav>
+        <nav className={styles.nav}>{right}<PrefsMenu /></nav>
       </div>
       <Garland />
     </header>

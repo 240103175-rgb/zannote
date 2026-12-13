@@ -29,7 +29,7 @@
   padding: 5px 9px; border-radius: 999px; background: var(--sky-soft); color: var(--sky-ink);
   text-transform: uppercase; letter-spacing: 0.04em;
 }
-.badge[data-plan="free"] { background: #eef1f4; color: var(--muted); }
+.badge[data-plan="free"] { background: var(--chip); color: var(--muted); }
 .badge[data-plan="team"] { background: #fff3d6; color: #7a5300; }
 .badge[data-tone="warn"] { background: var(--breach-soft); color: var(--breach); }
 
@@ -38,7 +38,7 @@
 .meter { display: grid; gap: 6px; }
 .meterLabel { display: flex; justify-content: space-between; font-size: var(--t-sm); }
 .meterLabel span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
-.bar { height: 8px; border-radius: 999px; background: #e8edf2; overflow: hidden; }
+.bar { height: 8px; border-radius: 999px; background: var(--track); overflow: hidden; }
 .bar > i { display: block; height: 100%; background: var(--sky); border-radius: inherit; transition: width 400ms ease; }
 .bar[data-full="true"] > i { background: var(--breach); }
 
@@ -93,7 +93,7 @@
 
 /* toast */
 .toast {
-  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff;
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #15233f; color: #fff; border: 1px solid rgba(255, 255, 255, 0.12);
   padding: 12px 18px; border-radius: 12px; font-size: var(--t-sm); z-index: 60; box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.4);
   animation: fade 150ms ease;
 }

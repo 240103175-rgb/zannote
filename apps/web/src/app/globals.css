@@ -43,7 +43,32 @@
   --r-chip: 6px;
   --r-panel: 14px;
   --shadow-sheet: 0 1px 2px rgba(22, 48, 42, 0.06), 0 12px 32px -12px rgba(22, 48, 42, 0.2);
+  --header-bg: rgba(255, 255, 255, 0.85);
+  --track: #e8edf2;
+  --chip: #eef1f4;
 }
+
+/* Dark theme: the same desk at night. data-theme="dark" (user choice) or the OS setting when
+   the user left it on "system" (no data-theme attribute). */
+:root[data-theme="dark"] {
+  --canvas: #0f1a17; --sheet: #16231f; --ink: #e8ece9; --muted: #9fb0aa; --line: #2a3a35;
+  --desk: #2f8f74; --sky: #3fae8f; --sky-ink: #7fd3b8; --sky-soft: #1b3a31;
+  --marker: #ffe45c; --breach: #ff6b74; --breach-soft: #3a1e22; --ok: #5fd0a2; --ok-soft: #173329;
+  --header-bg: rgba(15, 26, 23, 0.85); --track: #23332e; --chip: #20302b;
+  --shadow-sheet: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -12px rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --canvas: #0f1a17; --sheet: #16231f; --ink: #e8ece9; --muted: #9fb0aa; --line: #2a3a35;
+    --desk: #2f8f74; --sky: #3fae8f; --sky-ink: #7fd3b8; --sky-soft: #1b3a31;
+    --marker: #ffe45c; --breach: #ff6b74; --breach-soft: #3a1e22; --ok: #5fd0a2; --ok-soft: #173329;
+    --header-bg: rgba(15, 26, 23, 0.85); --track: #23332e; --chip: #20302b;
+    --shadow-sheet: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -12px rgba(0, 0, 0, 0.6);
+    color-scheme: dark;
+  }
+}
+
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -72,7 +97,7 @@ h1, h2, h3 { font-family: var(--serif); font-weight: 650; line-height: 1.12; let
   background: var(--desk); color: #fff; cursor: pointer; text-decoration: none;
   transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
 }
-.btn:hover { background: #1f4237; }
+.btn:hover { filter: brightness(1.15); }
 .btn:active { transform: translateY(1px); }
 .btn[disabled] { opacity: 0.5; cursor: not-allowed; }
 .btn-quiet { background: transparent; color: var(--ink); border-color: var(--rule); }
@@ -88,7 +113,7 @@ label { font-size: var(--t-sm); color: var(--graphite); display: block; margin-b
 /* The signature element: a cited span under a highlighter */
 mark.cited {
   background: linear-gradient(transparent 12%, var(--marker) 12%, var(--marker) 88%, transparent 88%);
-  color: inherit; padding: 0 2px;
+  color: #15233f; /* the highlighter stays yellow, so its text stays dark in both themes */ padding: 0 2px;
   -webkit-box-decoration-break: clone; box-decoration-break: clone; /* each wrapped line gets its own marker */
 }
 
@@ -123,3 +148,15 @@ mark.cited {
 }
 
 @media (max-width: 640px) { .hide-sm { display: none !important; } }
+
+/* Printing / "Save as PDF": only the contract review report, black on white. */
+.print-only { display: none; }
+@media print {
+  html, body { height: auto !important; background: #fff !important; color: #000 !important; }
+  body * { visibility: hidden; }
+  [data-print="report"], [data-print="report"] * { visibility: visible; }
+  [data-print="report"] { position: absolute; left: 0; top: 0; width: 100%; padding: 0 12mm; }
+  [data-print="hide"] { display: none !important; }
+  .print-only { display: block; font-size: 10pt; color: #555; margin-bottom: 8pt; }
+  [data-print="report"] li { break-inside: avoid; }
+}

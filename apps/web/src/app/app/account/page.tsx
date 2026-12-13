@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog } from "@/components/Dialog";
 import { PricingButton } from "@/components/PricingButton";
+import { PrefsPanel } from "@/components/PrefsPanel";
 import { SiteHeader } from "@/components/SiteHeader";
 import { UsageMeters } from "@/components/UsageMeters";
 import { UserMenu } from "@/components/UserMenu";
@@ -49,6 +50,7 @@ export default function Account() {
               <a href="#security">Вход и безопасность</a>
               <a href="#billing">Тариф и оплата</a>
               <a href="#telegram">Telegram</a>
+              <a href="#appearance">Оформление</a>
               <a href="#danger">Удаление аккаунта</a>
             </nav>
             <div className={styles.sections}>
@@ -56,6 +58,10 @@ export default function Account() {
               <Security me={me} onSaved={reload} />
               <Billing sub={sub} usage={usage} onChange={async () => { await loadBilling(); await reload(); }} />
               <Telegram me={me} onChange={reload} />
+              <section id="appearance" className={ui.card}>
+                <h2>Оформление</h2>
+                <div style={{ maxWidth: 360 }}><PrefsPanel /></div>
+              </section>
               <Danger me={me} />
             </div>
           </div>

@@ -72,7 +72,7 @@ ingress:
     default: { rps: 20, burstMultiplier: 3, bodySize: 1m }
     upload: { rps: 2, burstMultiplier: 2, bodySize: 21m }
     webhooks: { rps: 50, burstMultiplier: 2, bodySize: 256k }
-  csp: "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://api.zannote.kz; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://api.zannote.kz"
+  csp: "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data:; img-src 'self' data:; connect-src 'self' https://api.zannote.kz; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://api.zannote.kz"
 
 networkPolicy:
   enabled: true

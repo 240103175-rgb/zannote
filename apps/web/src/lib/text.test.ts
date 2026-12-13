@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { highlightSupport, plural, splitQuote } from "./text";
+import { answerToText, highlightSupport, plural, splitQuote } from "./text";
 
 describe("plural", () => {
   it.each([[1, "1 источник"], [3, "3 источника"], [5, "5 источников"], [11, "11 источников"], [22, "22 источника"]])(
@@ -38,5 +38,17 @@ describe("splitQuote", () => {
   it("leaves the clause untouched when there is no quote or it is not found", () => {
     expect(splitQuote("Пункт договора.", null)).toEqual([{ text: "Пункт договора.", hit: false }]);
     expect(splitQuote("Пункт договора.", "чего-то нет")).toEqual([{ text: "Пункт договора.", hit: false }]);
+  });
+});
+
+
+describe("answerToText", () => {
+  it("puts sources after each sentence", () => {
+    const t = answerToText({
+      question: "Можно ли уволить?",
+      sentences: [{ text: "Нельзя.", citations: [{ source_title: "ТК РК", path: "Статья 54 > п. 1" }] }],
+    });
+    expect(t).toContain("Вопрос: Можно ли уволить?");
+    expect(t).toContain("Нельзя. [ТК РК, Статья 54 > п. 1]");
   });
 });

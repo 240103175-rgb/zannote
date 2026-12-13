@@ -5,6 +5,8 @@ import "@fontsource-variable/literata/standard.css";
 import "@fontsource-variable/literata/standard-italic.css";
 import "@fontsource-variable/caveat"; // the red pen
 import "./globals.css";
+import { THEME_BOOT_SCRIPT } from "@/lib/themeBoot";
+import { Toaster } from "@/components/Toaster";
 
 export const metadata: Metadata = {
   title: "ZanNote — проверка договоров по закону РК со ссылкой на статью",
@@ -17,8 +19,15 @@ export const viewport: Viewport = { themeColor: "#16302A" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ru">
-      <body>{children}</body>
+    <html lang="ru" suppressHydrationWarning>
+      <head>
+        {/* set the saved theme before first paint (no white flash in dark mode) */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+      </head>
+      <body>
+        {children}
+        <Toaster />
+      </body>
     </html>
   );
 }

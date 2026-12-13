@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { api, errorText, type Answer } from "@/lib/api/client";
 import { ErrorLine } from "./ErrorLine";
 
@@ -14,6 +14,19 @@ export const AskBox = memo(function AskBox({ notebookId, disabled, onAnswer, cla
   const [q, setQ] = useState("");
   const [asking, setAsking] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+
+  // "/" anywhere on the page (outside a field) jumps to the question box
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const inField = e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable]");
+      if (e.key !== "/" || e.ctrlKey || e.metaKey || inField) return;
+      e.preventDefault();
+      box.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   async function ask(e: React.FormEvent) {
     e.preventDefault();
@@ -32,10 +45,10 @@ export const AskBox = memo(function AskBox({ notebookId, disabled, onAnswer, cla
     <>
       <form className={className} onSubmit={ask}>
         <label htmlFor="q" className="sr-only">Вопрос</label>
-        <textarea id="q" rows={2} minLength={3} maxLength={2000} required value={q}
+        <textarea ref={box} id="q" rows={2} minLength={3} maxLength={2000} required value={q}
           onChange={(e) => setQ(e.target.value)} disabled={disabled}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
-          placeholder="Например: можно ли уволить сотрудника на больничном?" data-testid="question" />
+          placeholder="Например: можно ли уволить сотрудника на больничном?  (нажмите / чтобы начать)" data-testid="question" />
         <button className="btn" type="submit" disabled={asking || disabled} data-testid="ask">
           {asking ? "Ищем в источниках…" : "Спросить"}
         </button>
