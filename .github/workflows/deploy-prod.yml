@@ -44,7 +44,19 @@ jobs:
           scripts/ci/k8s-credentials.sh
           kubectl -n argocd patch application zannote-prod --type merge -p \
             "{\"spec\":{\"source\":{\"helm\":{\"parameters\":[{\"name\":\"image.tag\",\"value\":\"$SHA\"},{\"name\":\"image.registry\",\"value\":\"$REGISTRY\"}]}}}}"
+          # Start the sync explicitly: after Argo CD's automatic retries for a revision run out,
+          # a param change alone does not sync again.
+          kubectl -n argocd patch application zannote-prod --type merge -p \
+            "{\"operation\":{\"initiatedBy\":{\"username\":\"github-ci\"},\"sync\":{\"revision\":\"$GITHUB_SHA\",\"prune\":true}}}"
           # First sync: Argo CD creates the namespace and the Rollout a bit later; `wait` alone
           # fails at once with NotFound, so wait for the object to exist first.
           for i in $(seq 1 60); do kubectl -n zannote-prod get rollout/zannote-api >/dev/null 2>&1 && break; sleep 5; done
           kubectl -n zannote-prod wait --for=jsonpath='{.status.phase}'=Healthy rollout/zannote-api --timeout=15m
+      - name: Diagnostics (on failure)
+        if: failure() && steps.yc.outcome == 'success'
+        env: { YC_TOKEN: "${{ steps.yc.outputs.iam-token }}" }
+        run: |
+          kubectl -n argocd get application zannote-prod -o jsonpath='{.status.sync.status} | {.status.health.status} | op: {.status.operationState.phase}{"\n"}{.status.operationState.message}{"\n"}{range .status.conditions[*]}{.type}: {.message}{"\n"}{end}' || true
+          kubectl -n zannote-prod get pods,jobs,rollout,externalsecret || true
+          for j in $(kubectl -n zannote-prod get jobs -o name 2>/dev/null | grep migrate); do kubectl -n zannote-prod logs "$j" --tail=40 || true; done
+          kubectl -n zannote-prod get events --sort-by=.lastTimestamp | tail -25 || true
