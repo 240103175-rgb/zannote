@@ -6,7 +6,7 @@ inputs:
   # lives in the kz1 folder, so a host that does not know it answers 4xx and the next is tried.
   auth-urls:
     required: false
-    default: "https://auth.yandexcloud.kz/oauth/token https://kz.auth.yandex.cloud/oauth/token https://auth.yandex.cloud/oauth/token"
+    default: "https://kz.auth.yandex.cloud/oauth/token https://auth.yandex.cloud/oauth/token"
 outputs:
   iam-token: { value: "${{ steps.x.outputs.token }}" }
 runs:
@@ -20,6 +20,8 @@ runs:
       run: |
         GH_JWT=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
           "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://github.com/${GITHUB_REPOSITORY_OWNER}" | jq -r .value)
+        # Non-secret claims, for matching the federated credential's external subject.
+        jq -R 'split(".")[1] | gsub("-";"+") | gsub("_";"/") | . + ("=" * ((4 - length % 4) % 4)) | @base64d | fromjson | {iss, aud, sub}' -c <<<"$GH_JWT" | sed 's/^/github oidc claims: /'
         TOKEN=""
         for AUTH_URL in $AUTH_URLS; do
           if ! RESP=$(curl -sS -X POST "$AUTH_URL" \
