@@ -47,3 +47,6 @@ class WorkerSettings:
     max_jobs = 8
     job_timeout = 600
     max_tries = 4
+    # arq deletes the shared health key on shutdown; refresh it often so a terminating old pod
+    # cannot leave the new one failing its liveness probe for the default hour.
+    health_check_interval = 30
