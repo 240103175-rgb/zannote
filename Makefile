@@ -8,8 +8,14 @@ setup:
 	cd $(WEB) && npm ci
 	pre-commit install || true
 
+# In a GitHub Codespace the browser reaches only the forwarded web port, so the stack runs with the
+# same-origin /api proxy (.devcontainer/compose.codespaces.yml); locally web :3000 calls api :8000.
 dev:
+ifdef CODESPACES
+	bash .devcontainer/start.sh
+else
 	docker compose up --build
+endif
 
 lint:
 	cd $(API) && uv run ruff check app tests migrations && uv run ruff format --check app tests && uv run mypy app

@@ -51,3 +51,14 @@ test("empty notebook guides, the asked question shows progress, a failed one com
   await expect(page.getByTestId("question")).toHaveValue("Что если сервер не ответит?");
   await expect(page.getByTestId("answer-pending")).toHaveCount(0);
 });
+
+test("sign-in with the API unreachable stops spinning and says why", async ({ page }) => {
+  await page.goto("/login");
+  await page.waitForLoadState("networkidle");
+  await page.route("**/v1/auth/login", (route) => route.abort("connectionrefused"));
+  await page.getByTestId("auth-email").fill("nobody@zannote.kz");
+  await page.getByTestId("auth-password").fill("E2e-password-1");
+  await page.getByTestId("auth-submit").click();
+  await expect(page.getByRole("alert").filter({ hasText: "Нет связи с сервером" })).toBeVisible();
+  await expect(page.getByTestId("auth-submit")).toBeEnabled();
+});

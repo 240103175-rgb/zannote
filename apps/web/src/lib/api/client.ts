@@ -20,8 +20,37 @@ export type Providers = components["schemas"]["AuthProvidersOut"];
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
+/** Answers and uploads may take a minute (model, big files); everything else is quick. */
+const SLOW = /\/(questions|reviews|sources\/(file|url))$/;
+export const TIMEOUT_MS = 20_000;
+const SLOW_TIMEOUT_MS = 120_000;
+
+function failure(detail: "network_error" | "timeout"): Response {
+  return new Response(JSON.stringify({ detail }), { status: 503, headers: { "Content-Type": "application/json" } });
+}
+
+/**
+ * A request never hangs and never throws: no connection or no answer in time becomes an ordinary
+ * API error ({detail: "network_error" | "timeout"}), so every form stops its spinner and says why.
+ */
+export async function resilientFetch(request: Request, fetcher: typeof fetch = fetch): Promise<Response> {
+  const path = new URL(request.url, "http://x").pathname;
+  const ms = request.method === "POST" && SLOW.test(path) ? SLOW_TIMEOUT_MS : TIMEOUT_MS;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await fetcher(new Request(request, { signal: ctrl.signal }));
+  } catch {
+    return failure(ctrl.signal.aborted ? "timeout" : "network_error");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Typed client generated from docs/specs/openapi.yaml — never hand-write request types. */
-export const api = createClient<paths>({ baseUrl: API_URL, credentials: "include" });
+export const api = createClient<paths>({
+  baseUrl: API_URL, credentials: "include", fetch: (r: Request) => resilientFetch(r),
+});
 
 const MESSAGES: Record<string, string> = {
   not_authenticated: "Войдите, чтобы продолжить.",
@@ -54,6 +83,8 @@ const MESSAGES: Record<string, string> = {
   gemini_generate_unavailable: "ИИ-модель сейчас перегружена. Попробуйте через минуту.",
   gemini_embed_unavailable: "ИИ-модель сейчас перегружена. Попробуйте через минуту.",
   adilet_unavailable: "Сайт adilet.zan.kz сейчас не отвечает. Попробуйте позже или вставьте текст закона вручную.",
+  network_error: "Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.",
+  timeout: "Сервер не ответил вовремя. Попробуйте ещё раз через минуту.",
   internal_error: "Ошибка на сервере. Мы уже видим её в логах — попробуйте ещё раз.",
 };
 
