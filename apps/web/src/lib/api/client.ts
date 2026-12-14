@@ -29,7 +29,7 @@ const MESSAGES: Record<string, string> = {
   question_quota_exceeded: "Вопросы на этот месяц закончились. Перейдите на Pro или дождитесь 1-го числа.",
   source_already_in_notebook: "Этот документ уже есть в блокноте.",
   not_an_adilet_url: "Ссылка должна вести на adilet.zan.kz.",
-  rate_limited: "Слишком много вопросов подряд. Подождите минуту.",
+  rate_limited: "Слишком много попыток подряд. Подождите минуту и повторите.",
   insufficient_role: "У вас доступ только на чтение. Попросите владельца дать права редактора.",
   file_too_large: "Файл больше 20 МБ. Разделите его на части.",
   unsupported_file_type: "Поддерживаются PDF и DOCX.",
