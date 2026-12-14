@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import time
+import traceback
+import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
@@ -8,6 +10,7 @@ import structlog
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from opentelemetry import trace
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from opentelemetry.instrumentation.httpx import HTTPXClientInstrumentor
 from opentelemetry.instrumentation.redis import RedisInstrumentor
@@ -55,6 +58,24 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await get_engine().dispose()
 
 
+def _trace_id() -> str:
+    ctx = trace.get_current_span().get_span_context()
+    return format(ctx.trace_id, "032x") if ctx.is_valid else uuid.uuid4().hex
+
+
+def _where(exc: BaseException) -> str:
+    """Deepest frame of our own code as `pkg/file.py:line function` (library frames say little).
+
+    The exception message stays out of the log: it can hold user text.
+    """
+    frames = traceback.extract_tb(exc.__traceback__)
+    ours = [f for f in frames if not any(m in f.filename for m in ("site-packages", "/lib/python"))]
+    if not (ours or frames):
+        return "unknown"
+    f = (ours or frames)[-1]
+    return f"{'/'.join(f.filename.split('/')[-2:])}:{f.lineno} {f.name}"
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings.log_level)
@@ -66,6 +87,33 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
         openapi_url="/openapi.json",
     )
+
+    # Registered before CORS so it sits inside it: Starlette's own 500 page is produced outside
+    # every middleware, without CORS headers (the browser sees a network error) and unseen by
+    # red_metrics (the canary's 5xx rate missed it).
+    @app.middleware("http")
+    async def unhandled_errors(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        try:
+            return await call_next(request)
+        except Exception as exc:
+            tid = _trace_id()
+            route = getattr(request.scope.get("route"), "path", "unmatched")
+            log.error(
+                "unhandled_error",
+                method=request.method,
+                route=route,
+                error=type(exc).__name__,
+                where=_where(exc),
+                trace_id=tid,
+            )
+            return JSONResponse(
+                {"detail": "internal_error", "trace_id": tid},
+                status_code=500,
+                headers={"X-Trace-Id": tid},
+            )
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[settings.public_web_url],
