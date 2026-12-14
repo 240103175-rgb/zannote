@@ -244,18 +244,20 @@ function Thread({ answers, pending, selected, onSelect, children }: {
 }) {
   const box = useRef<HTMLDivElement>(null);
   const count = answers?.length ?? -1;
-  const first = useRef(true);
+  const seen = useRef(-1);
 
   // open on the latest answer; afterwards follow the pending card and each new answer
+  // (a failed question only removes the pending card: nothing new to scroll to)
   useEffect(() => {
     const el = box.current;
     if (!el || count < 0) return;
-    if (first.current) {
-      first.current = false;
+    const before = seen.current;
+    seen.current = count;
+    if (before < 0) {
       el.scrollTop = el.scrollHeight;
-      return;
+    } else if (pending || count > before) {
+      (el.lastElementChild as HTMLElement | null)?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
-    (el.lastElementChild as HTMLElement | null)?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [count, pending]);
 
   if (answers === null) {
