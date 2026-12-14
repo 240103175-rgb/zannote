@@ -12,7 +12,8 @@
 .ok { color: var(--ok); font-size: var(--t-sm); margin: 0; }
 .danger { border-color: #f0c8cd; }
 .danger h2 { color: var(--breach); }
-.btnDanger { background: var(--breach) !important; border-color: var(--breach) !important; color: #fff !important; }
+/* a fixed dark red: the dark theme lightens --breach for red text, too light under white text */
+.btnDanger { background: #c81e2c !important; border-color: #c81e2c !important; color: #fff !important; }
 .btnDanger:hover { background: #a3141f !important; }
 .btnSmall { padding: 9px 14px !important; font-size: var(--t-sm) !important; border-radius: 10px !important; }
 
