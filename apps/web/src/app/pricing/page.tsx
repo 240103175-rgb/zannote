@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { sharePreview } from "@/lib/seo";
 import { PricingTable } from "@/components/PricingTable";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -6,7 +7,10 @@ import { UserMenu } from "@/components/UserMenu";
 import styles from "../landing.module.css";
 import doc from "../doc.module.css";
 
-export const metadata: Metadata = { title: "Тарифы — ZanNote" };
+export const metadata: Metadata = {
+  title: "Тарифы — ZanNote",
+  ...sharePreview({ title: "Тарифы ZanNote: бесплатно, Pro и для команды", description: "3 проверки договоров в месяц бесплатно. Pro — 50 проверок и 1 000 вопросов за 3 990 ₸ в месяц." }),
+};
 
 const FAQ = [
   ["Можно ли начать бесплатно?", "Да. Бесплатный тариф не требует карты: 3 проверки договоров, 50 вопросов и 3 блокнота в месяц."],

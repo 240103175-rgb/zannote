@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { sharePreview } from "@/lib/seo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -13,7 +14,11 @@ async function load(slug: string): Promise<Answer | null> {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const a = await load((await params).slug);
-  return a ? { title: `${a.question} — ответ со ссылками на закон | ZanNote`, description: a.sentences[0]?.text } : {};
+  if (!a) return {};
+  const title = `${a.question} — ответ со ссылками на закон | ZanNote`;
+  const description = a.sentences[0]?.text;
+  // shared answers are the growth loop: their link preview shows the question, not the homepage
+  return { title, description, ...sharePreview({ title: a.question, description, type: "article" }) };
 }
 
 /** Public, cacheable, indexable answer page: the product's built-in growth loop. */
