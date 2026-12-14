@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
 // self-hosted fonts (no third-party requests; both cover Kazakh: ә ғ қ ң ө ұ ү һ і)
 import "@fontsource-variable/onest";
-import "@fontsource-variable/literata/standard.css";
-import "@fontsource-variable/literata/standard-italic.css";
+// Literata: the wght-only build. The "standard" one adds an optical-size axis and doubles every
+// file (~430 KB -> ~210 KB on the landing page); headings get their weight from wght alone.
+import "@fontsource-variable/literata/wght.css";
+import "@fontsource-variable/literata/wght-italic.css";
 import "@fontsource-variable/caveat"; // the red pen
 import "./globals.css";
 import { THEME_BOOT_SCRIPT } from "@/lib/themeBoot";
