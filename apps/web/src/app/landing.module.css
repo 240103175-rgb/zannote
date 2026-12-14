@@ -53,7 +53,7 @@
 .proofHead span { display: block; font-family: var(--hand); font-weight: 500; font-size: 1.45rem; color: var(--lamp); margin-top: 6px; letter-spacing: 0; }
 
 /* ---------- the white sheet below ---------- */
-.below { background: #ffffff; }
+.below { background: var(--page); }
 @media (hover: none) { .hoverHint { display: none !important; } }
 .how, .trust, .versus, .pricing { padding-top: 88px; }
 .how h2, .versus h2, .pricing h2 {
@@ -93,13 +93,13 @@
 .tier { padding: 30px 28px; display: flex; flex-direction: column; gap: 4px; }
 .tier + .tier { border-left: 1px solid var(--line); }
 .tier[data-plan="pro"] { box-shadow: inset 0 4px 0 #16302a; }
-.tier h3 { font-size: var(--t-md); margin: 0; }
+.tiers .tierName { font-size: var(--t-md); margin: 0; }
 .price { font-family: var(--serif); font-variation-settings: "opsz" 48; font-size: var(--t-lg); font-weight: 650; margin: 6px 0 0; }
 .tier ul { padding-left: 1.1em; margin: 16px 0 24px; flex: 1; }
 .tier li { margin: 5px 0; }
 
 .footer { padding-top: 28px; padding-bottom: 56px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; }
-.signoff { margin: 0; font-family: var(--hand); font-size: 1.6rem; font-weight: 600; color: #2d4da6; transform: rotate(-3deg); }
+.signoff { margin: 0; font-family: var(--hand); font-size: 1.6rem; font-weight: 600; color: var(--stamp-ink); transform: rotate(-3deg); }
 .footer :global(.disclaimer) { margin: 0; max-width: 70ch; }
 
 @media (max-width: 900px) {
@@ -109,7 +109,7 @@
 }
 
 /* the landing reads on white below the desk (the app keeps the cool canvas) */
-:global(body):has(.desk) { background: #ffffff; }
+:global(body):has(.desk) { background: var(--page); }
 
 .tier[data-current] { background: linear-gradient(180deg, var(--sky-soft), transparent 140px); }
 .currentBadge {

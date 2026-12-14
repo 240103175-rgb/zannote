@@ -30,7 +30,7 @@ export default function Pricing() {
           <p className="muted" style={{ maxWidth: "60ch" }}>
             Платите помесячно, отменяйте в любой момент. Цены в тенге, НДС не облагается.
           </p>
-          <PricingTable />
+          <PricingTable level={2} />
         </section>
         <section className={`wrap ${doc.faq}`} aria-labelledby="faq-h">
           <h2 id="faq-h">Частые вопросы</h2>
