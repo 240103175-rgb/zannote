@@ -12,7 +12,7 @@ spec:
   {{- if $canary }}
   strategy:
     canary:
-      maxUnavailable: 0
+      maxUnavailable: {{ .Values.api.canary.maxUnavailable | default 0 }}
       analysis:
         templates: [{ templateName: {{ .Release.Name }}-api-health }]
         startingStep: 1

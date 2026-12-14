@@ -10,6 +10,10 @@ config:
 api:
   replicas: 1
   hpa: { min: 1, max: 6, cpu: 65 }
+  # With one replica the surge is one pod. If the stable ReplicaSet is broken and an older canary
+  # holds the only ready pod, maxUnavailable 0 leaves the controller no move: the new canary pod
+  # never starts (ProgressDeadlineExceeded). Allowing one unavailable pod lets it replace that pod.
+  canary: { maxUnavailable: 1 }
 web:
   replicas: 1
   hpa: { min: 1, max: 4, cpu: 65 }
