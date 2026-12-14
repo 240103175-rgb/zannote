@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -22,6 +22,14 @@ class Settings(BaseSettings):
 
     session_secret: SecretStr = SecretStr("dev-only-change-me-dev-only-change-me")
     session_ttl_seconds: int = 60 * 60 * 24 * 14
+    # Parent domain for the non-secret "signed in" hint cookie, so the web app on zannote.kz can
+    # skip the /v1/me round trip for guests. None = host-only (local dev on localhost).
+    cookie_domain: str | None = None
+
+    @field_validator("cookie_domain", mode="before")
+    @classmethod
+    def _blank_is_none(cls, v: object) -> object:
+        return None if v == "" else v
 
     # External integrations. `fake` mode = deterministic offline mocks (CI, load tests).
     llm_mode: Literal["gemini", "fake"] = "fake"

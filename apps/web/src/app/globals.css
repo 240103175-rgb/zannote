@@ -85,7 +85,7 @@ body {
 a { color: var(--seal); text-underline-offset: 3px; }
 :focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; border-radius: 4px; }
 ::selection { background: var(--sky-soft); }
-h1, h2, h3 { font-family: var(--serif); font-weight: 650; line-height: 1.12; letter-spacing: -0.015em; margin: 0 0 0.5em; }
+h1, h2, h3 { font-family: var(--serif); font-weight: 650; line-height: 1.12; letter-spacing: -0.015em; margin: 0 0 0.5em; overflow-wrap: break-word; }
 
 .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
 
@@ -148,6 +148,7 @@ mark.cited {
 }
 
 @media (max-width: 640px) { .hide-sm { display: none !important; } }
+@media (max-width: 480px) { .hide-xs { display: none !important; } }
 
 /* Printing / "Save as PDF": only the contract review report, black on white. */
 .print-only { display: none; }

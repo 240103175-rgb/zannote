@@ -38,6 +38,9 @@ def _norm(email: str) -> str:
     return email.strip().lower()
 
 
+HINT_COOKIE = "zn_signed_in"
+
+
 def _set_cookie(response: Response, token: str, settings: Settings) -> None:
     response.set_cookie(
         "zn_session",
@@ -47,6 +50,21 @@ def _set_cookie(response: Response, token: str, settings: Settings) -> None:
         samesite="lax",
         max_age=settings.session_ttl_seconds,
     )
+    # Readable by the web app, carries nothing secret: only "someone is signed in here".
+    response.set_cookie(
+        HINT_COOKIE,
+        "1",
+        httponly=False,
+        secure=settings.env != "local",
+        samesite="lax",
+        max_age=settings.session_ttl_seconds,
+        domain=settings.cookie_domain,
+    )
+
+
+def _clear_cookies(response: Response, settings: Settings) -> None:
+    response.delete_cookie("zn_session")
+    response.delete_cookie(HINT_COOKIE, domain=settings.cookie_domain)
 
 
 async def _user_out(session: SessionDep, user: AppUser) -> UserOut:
@@ -191,8 +209,8 @@ async def google_callback(
 
 
 @router.post("/auth/logout", status_code=204, operation_id="logout")
-async def logout(response: Response) -> Response:
-    response.delete_cookie("zn_session")
+async def logout(response: Response, settings: SettingsDep) -> Response:
+    _clear_cookies(response, settings)
     response.status_code = 204
     return response
 
@@ -245,7 +263,11 @@ async def change_password(
 
 @router.post("/me/delete", status_code=204, operation_id="deleteAccount")
 async def delete_account(
-    body: DeleteAccountIn, user: UserDep, response: Response, session: SessionDep
+    body: DeleteAccountIn,
+    user: UserDep,
+    response: Response,
+    session: SessionDep,
+    settings: SettingsDep,
 ) -> Response:
     """Anonymise the account, drop its notebooks and subscription. Cannot be undone."""
     if _norm(body.confirm_email) != _norm(user.email):
@@ -267,6 +289,6 @@ async def delete_account(
     user.deleted_at = now
     user.token_version += 1
     await session.commit()
-    response.delete_cookie("zn_session")
+    _clear_cookies(response, settings)
     response.status_code = 204
     return response

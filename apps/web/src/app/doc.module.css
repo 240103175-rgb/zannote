@@ -1,5 +1,5 @@
 .doc { max-width: 760px; padding-top: 48px; padding-bottom: 72px; }
-.doc h1 { font-size: var(--t-xl); }
+.doc h1 { font-size: var(--t-xl); hyphens: auto; } /* «конфиденциальности» is wider than a phone */
 .doc h2 { font-size: var(--t-md); margin-top: 2em; }
 .doc p, .doc li { line-height: 1.7; }
 .updated { color: var(--muted); font-size: var(--t-sm); }

@@ -97,6 +97,10 @@ def chunk_legal_text(text: str) -> list[ChunkDraft]:
             spans.append(("Преамбула", 0, articles[0].start()))
         for i, m in enumerate(articles):
             end = articles[i + 1].start() if i + 1 < len(articles) else len(text)
+            # a chapter heading between two articles opens the next one, not the tail of this one
+            next_chapter = CHAPTER_RE.search(text, m.end(), end)
+            if next_chapter is not None:
+                end = next_chapter.start()
             chapter = _chapter_at(text, m.start())
             label = _label(m, "Статья", "бап")
             prefix = f"{chapter} > {label}" if chapter else label

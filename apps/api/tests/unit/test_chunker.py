@@ -55,3 +55,18 @@ def test_unstructured_text_falls_back_to_windows() -> None:
 
 def test_tiny_text_still_one_chunk() -> None:
     assert len(chunk_legal_text("кратко")) == 1
+
+
+def test_next_chapter_heading_is_not_glued_to_the_previous_article() -> None:
+    text = (
+        "Глава 10. Гарантии\n"
+        "Статья 56. Расторжение по инициативе работника\n"
+        "1. Работник вправе расторгнуть трудовой договор, предупредив работодателя за месяц.\n\n"
+        "Глава 4. Трудовой договор\n"
+        "Статья 36. Испытательный срок\n"
+        "2. Испытательный срок не может превышать три месяца, включается в трудовой стаж.\n"
+    )
+    drafts = chunk_legal_text(text)
+    assert [d.path for d in drafts] == ["Глава 10 > Статья 56", "Глава 4 > Статья 36"]
+    assert "Глава 4" not in drafts[0].text
+    assert drafts[0].text.endswith("за месяц.")

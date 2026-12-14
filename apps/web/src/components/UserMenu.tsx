@@ -18,7 +18,8 @@ export function UserMenu({ me: given, extra }: { me?: User | null; extra?: React
       <>
         {extra}
         <Link href="/login" data-testid="nav-login">Войти</Link>
-        <Link href="/register" className="btn btn-quiet" data-testid="nav-register">Регистрация</Link>
+        {/* on a phone the hero CTA already leads to sign-up; the header keeps «Войти» and the gear */}
+        <Link href="/register" className="btn btn-quiet hide-xs" data-testid="nav-register">Регистрация</Link>
       </>
     );
   }
