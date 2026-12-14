@@ -6,6 +6,10 @@ describe("errorText", () => {
     expect(errorText({ detail: "rate_limited" })).toContain("Подождите минуту");
     expect(errorText({ detail: "invalid_credentials" })).toBe("Неверная почта или пароль.");
   });
+  it("gives a server error a short code support can look up", () => {
+    expect(errorText({ detail: "internal_error", trace_id: "4bf92f3577b34da6a3ce929d0e0e4736" })).toMatch(/Ошибка на сервере.*Код: 4bf92f35\.$/);
+    expect(errorText({ detail: "gemini_generate_unavailable" })).toContain("перегружена");
+  });
   it("passes through unknown codes", () => {
     expect(errorText({ detail: "weird_code" })).toBe("weird_code");
   });

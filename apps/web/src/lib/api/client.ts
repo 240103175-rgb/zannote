@@ -51,6 +51,10 @@ const MESSAGES: Record<string, string> = {
   account_deleted: "Этот аккаунт удалён.",
   bad_oauth_state: "Сессия входа устарела. Попробуйте ещё раз.",
   polar_unavailable: "Платёжная система временно недоступна. Попробуйте через минуту.",
+  gemini_generate_unavailable: "ИИ-модель сейчас перегружена. Попробуйте через минуту.",
+  gemini_embed_unavailable: "ИИ-модель сейчас перегружена. Попробуйте через минуту.",
+  adilet_unavailable: "Сайт adilet.zan.kz сейчас не отвечает. Попробуйте позже или вставьте текст закона вручную.",
+  internal_error: "Ошибка на сервере. Мы уже видим её в логах — попробуйте ещё раз.",
 };
 
 /** Pydantic 422: [{loc: ["body","password"], type: "string_too_short", ...}] -> human text. */
@@ -66,7 +70,9 @@ function validationText(detail: unknown[]): string {
 }
 
 export function errorText(error: unknown): string {
-  const detail = (error as { detail?: unknown } | undefined)?.detail;
+  const { detail, trace_id } = (error ?? {}) as { detail?: unknown; trace_id?: unknown };
+  // the short trace id lets support find the exact request in the logs
+  if (detail === "internal_error" && typeof trace_id === "string") return `${MESSAGES.internal_error} Код: ${trace_id.slice(0, 8)}.`;
   if (typeof detail === "string") return MESSAGES[detail] ?? detail;
   if (Array.isArray(detail) && detail.length > 0) return validationText(detail);
   return "Не удалось выполнить запрос. Проверьте соединение и повторите.";
