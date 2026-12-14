@@ -9,6 +9,7 @@ import "@fontsource-variable/caveat"; // the red pen
 import "./globals.css";
 import { THEME_BOOT_SCRIPT } from "@/lib/themeBoot";
 import { Toaster } from "@/components/Toaster";
+import { NavProgress } from "@/components/NavProgress";
 import { sharePreview } from "@/lib/seo";
 
 const TITLE = "ZanNote — проверка договоров по закону РК со ссылкой на статью";
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>
       <body>
+        <NavProgress />
         {children}
         <Toaster />
       </body>

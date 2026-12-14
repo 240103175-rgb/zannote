@@ -1,4 +1,5 @@
 import type { Usage } from "@/lib/api/client";
+import { Loading, Skeleton } from "./Skeleton";
 import styles from "./ui.module.css";
 
 /** Three progress bars: questions, contract reviews and notebooks used this month. */
@@ -23,5 +24,19 @@ export function UsageMeters({ usage }: { usage: Usage }) {
         );
       })}
     </div>
+  );
+}
+
+/** The same three meters as grey bars, while usage loads. */
+export function MetersSkeleton() {
+  return (
+    <Loading label="Загружаем лимиты…" className={styles.meters}>
+      {[0, 1, 2].map((i) => (
+        <div key={i} className={styles.meter}>
+          <Skeleton w={`${70 - i * 12}%`} h={13} />
+          <Skeleton h={8} r={999} />
+        </div>
+      ))}
+    </Loading>
   );
 }

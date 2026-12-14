@@ -5,6 +5,7 @@ import { use, useEffect, useState } from "react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { api, errorText } from "@/lib/api/client";
 import { hasSessionHint } from "@/lib/useMe";
+import { Spinner } from "@/components/Skeleton";
 
 /** Invite link: a signed-in user joins at once; a guest registers (or logs in) and comes back here. */
 export default function Join({ params }: { params: Promise<{ token: string }> }) {
@@ -33,7 +34,9 @@ export default function Join({ params }: { params: Promise<{ token: string }> })
             <p className="muted">Попросите владельца блокнота прислать новую ссылку. <Link href="/app">Мои блокноты</Link></p>
           </>
         ) : (
-          <p className="muted" role="status">Открываем общий блокнот…</p>
+          <p className="muted" role="status" style={{ display: "flex", alignItems: "center", gap: 10, fontSize: "var(--t-md)" }}>
+            <Spinner /> Открываем общий блокнот…
+          </p>
         )}
       </main>
     </>

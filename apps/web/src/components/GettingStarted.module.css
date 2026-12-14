@@ -1,0 +1,27 @@
+.box {
+  display: grid; gap: 16px; max-width: 62ch; padding: 22px 24px; border-radius: var(--r-panel);
+  background: var(--sheet); border: 1px solid var(--line);
+}
+.h { font-size: var(--t-md); margin: 0; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.steps li { display: flex; gap: 12px; align-items: flex-start; }
+.steps li p { margin: 2px 0 0; font-size: var(--t-sm); color: var(--muted); }
+.steps li[data-state="todo"] strong { color: var(--muted); font-weight: 500; }
+.steps li[data-state="done"] strong { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line); }
+.mark {
+  width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 50%;
+  font: 700 0.8rem/1 var(--sans); border: 1.5px solid var(--line); color: var(--muted); background: var(--sheet);
+}
+.steps li[data-state="active"] .mark { background: var(--desk); border-color: var(--desk); color: #fff; }
+.steps li[data-state="busy"] .mark { border-color: var(--sky); color: var(--sky-ink); }
+.steps li[data-state="done"] .mark { background: var(--ok-soft); border-color: transparent; color: var(--ok); }
+.examples { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.examples p { margin: 0; width: 100%; font-size: var(--t-sm); color: var(--muted); }
+.lead { margin: 0; color: var(--muted); font-size: var(--t-sm); line-height: 1.65; }
+.chip {
+  font: 500 var(--t-sm)/1.35 var(--sans); text-align: left; color: var(--ink); cursor: pointer;
+  background: var(--canvas); border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.chip:hover { border-color: var(--sky); background: var(--sky-soft); }
+.review { margin: 0; font-size: var(--t-sm); padding-top: 12px; border-top: 1px solid var(--line); }

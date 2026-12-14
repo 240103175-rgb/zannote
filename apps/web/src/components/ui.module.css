@@ -99,6 +99,10 @@
   animation: fade 150ms ease;
 }
 
+/* wide screens: bottom-right, clear of the question box at the bottom of the workspace */
+@media (min-width: 1081px) {
+  .toast { left: auto; right: 24px; transform: none; max-width: 420px; }
+}
 @media (max-width: 640px) {
   .menuName { display: none; }
   .menuBtn { padding: 4px; }

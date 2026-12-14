@@ -4,12 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import { api, errorText, formatDate, type Member, type ShareLink } from "@/lib/api/client";
 import { ROLE_RU } from "@/lib/text";
 import { Dialog } from "./Dialog";
+import { Loading, Skeleton } from "./Skeleton";
 import styles from "./ui.module.css";
 
 /** Owner: create/revoke invite links, remove members. Others: see who is in the notebook. */
 export function ShareDialog({ notebookId, isOwner, onClose }: { notebookId: string; isOwner: boolean; onClose: () => void }) {
   const [links, setLinks] = useState<ShareLink[]>([]);
-  const [members, setMembers] = useState<Member[]>([]);
+  const [members, setMembers] = useState<Member[] | null>(null);
   const [role, setRole] = useState<"viewer" | "editor">("viewer");
   const [copied, setCopied] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -64,8 +65,8 @@ export function ShareDialog({ notebookId, isOwner, onClose }: { notebookId: stri
               <option value="viewer">Читатель — только читает и задаёт вопросы</option>
               <option value="editor">Редактор — добавляет и удаляет документы</option>
             </select>
-            <button type="button" className={`btn ${styles.btnSmall}`} onClick={() => void create()} disabled={busy} data-testid="share-create">
-              Создать и скопировать ссылку
+            <button type="button" className={`btn ${styles.btnSmall}`} onClick={() => void create()} disabled={busy} aria-busy={busy} data-testid="share-create">
+              {busy ? "Создаём ссылку…" : "Создать и скопировать ссылку"}
             </button>
           </div>
           {links.length > 0 && (
@@ -88,10 +89,15 @@ export function ShareDialog({ notebookId, isOwner, onClose }: { notebookId: stri
         </section>
       )}
       <section style={{ display: "grid", gap: 8 }}>
-        <h3 style={{ fontFamily: "var(--sans)", fontSize: "1rem", margin: 0 }}>Участники ({members.length})</h3>
+        <h3 style={{ fontFamily: "var(--sans)", fontSize: "1rem", margin: 0 }}>Участники{members && ` (${members.length})`}</h3>
+        {!members && (
+          <Loading label="Загружаем участников…" style={{ display: "grid", gap: 10 }}>
+            <Skeleton w="60%" h={16} /><Skeleton w="45%" h={12} />
+          </Loading>
+        )}
         <table className={styles.table}>
           <tbody>
-            {members.map((m) => (
+            {(members ?? []).map((m) => (
               <tr key={m.user_id} data-testid="member">
                 <td><strong>{m.display_name}</strong>{m.is_you && " (вы)"}<br /><span className="muted">{m.email}</span></td>
                 <td>{ROLE_RU[m.role]}</td>

@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Dialog } from "@/components/Dialog";
 import { ErrorLine } from "@/components/ErrorLine";
+import { Loading, Skeleton } from "@/components/Skeleton";
 import { SiteHeader } from "@/components/SiteHeader";
-import { UsageMeters } from "@/components/UsageMeters";
+import { MetersSkeleton, UsageMeters } from "@/components/UsageMeters";
 import { UserMenu } from "@/components/UserMenu";
 import ui from "@/components/ui.module.css";
 import { PLAN_RU, api, errorText, formatDate, type Notebook, type Usage } from "@/lib/api/client";
@@ -63,7 +64,7 @@ export default function Notebooks() {
               <label htmlFor="nb-title" className="sr-only">Название блокнота</label>
               <input id="nb-title" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)}
                 placeholder="Например: Трудовые споры" data-testid="nb-title" />
-              <button className="btn" type="submit" data-testid="nb-create" disabled={busy}>
+              <button className="btn" type="submit" data-testid="nb-create" disabled={busy} aria-busy={busy}>
                 {busy ? "Создаём…" : "Создать блокнот"}
               </button>
             </form>
@@ -85,10 +86,15 @@ export default function Notebooks() {
 function RenameDialog({ nb, onClose, onDone }: { nb: Notebook; onClose: () => void; onDone: () => Promise<void> }) {
   const [title, setTitle] = useState(nb.title);
   const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   async function save(e: React.FormEvent) {
     e.preventDefault();
+    setBusy(true);
     const { error } = await api.PATCH("/v1/notebooks/{notebook_id}", { params: { path: { notebook_id: nb.id } }, body: { title } });
-    if (error) return setErr(errorText(error));
+    if (error) {
+      setBusy(false);
+      return setErr(errorText(error));
+    }
     await onDone();
     onClose();
   }
@@ -98,7 +104,9 @@ function RenameDialog({ nb, onClose, onDone }: { nb: Notebook; onClose: () => vo
         <input required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Название" data-testid="rename-input" />
         {err && <p className="error" role="alert">{err}</p>}
         <div className={ui.row}>
-          <button className="btn" type="submit" data-testid="rename-save">Сохранить</button>
+          <button className="btn" type="submit" disabled={busy} aria-busy={busy} data-testid="rename-save">
+            {busy ? "Сохраняем…" : "Сохранить"}
+          </button>
           <button className="btn btn-quiet" type="button" onClick={onClose}>Отмена</button>
         </div>
       </form>
@@ -129,8 +137,8 @@ function RemoveDialog({ nb, meId, onClose, onDone }: { nb: Notebook; meId: strin
       </p>
       {err && <p className="error" role="alert">{err}</p>}
       <div className={ui.row}>
-        <button className={`btn ${ui.btnDanger}`} type="button" onClick={() => void go()} disabled={busy} data-testid="remove-confirm">
-          {owner ? "Удалить" : "Покинуть"}
+        <button className={`btn ${ui.btnDanger}`} type="button" onClick={() => void go()} disabled={busy} aria-busy={busy} data-testid="remove-confirm">
+          {busy ? (owner ? "Удаляем…" : "Выходим…") : owner ? "Удалить" : "Покинуть"}
         </button>
         <button className="btn btn-quiet" type="button" onClick={onClose}>Отмена</button>
       </div>
@@ -150,7 +158,20 @@ function NotebookList({ items, onRename, onRemove }: {
     () => (items ?? []).filter((n) => n.title.toLowerCase().includes(filter.trim().toLowerCase())),
     [items, filter],
   );
-  if (items === null) return <p className="muted" style={{ marginTop: 24 }}>Загружаем…</p>;
+  if (items === null) {
+    return (
+      <Loading label="Загружаем блокноты…">
+        <ul className={styles.list} aria-hidden="true">
+          {[62, 48, 55].map((w) => (
+            <li key={w} className={styles.item} style={{ padding: "18px 4px", display: "grid", gap: 10 }}>
+              <Skeleton w={`${w}%`} h={20} />
+              <Skeleton w="38%" h={13} />
+            </li>
+          ))}
+        </ul>
+      </Loading>
+    );
+  }
   if (items.length === 0) return <EmptyState />;
   return (
     <>
@@ -208,8 +229,10 @@ function PlanAside({ usage }: { usage: Usage | null }) {
         <h2>Ваш тариф</h2>
         {usage && <span className={ui.badge} data-plan={usage.plan}>{PLAN_RU[usage.plan]}</span>}
       </div>
-      {usage ? <UsageMeters usage={usage} /> : <p className="muted">…</p>}
-      {usage?.plan === "free" ? (
+      {usage ? <UsageMeters usage={usage} /> : <MetersSkeleton />}
+      {!usage ? (
+        <Skeleton h={46} r={12} />
+      ) : usage.plan === "free" ? (
         <>
           <p className={ui.hint}>{atLimit ? "Лимит блокнотов исчерпан. " : ""}На Pro — 50 блокнотов, 1 000 вопросов и 50 проверок в месяц.</p>
           <Link href="/billing/checkout?plan=pro" className="btn" data-testid="upgrade">Перейти на Pro</Link>

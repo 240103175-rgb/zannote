@@ -31,7 +31,7 @@ export function PricingButton({ plan, label, quiet = false }: { plan: "pro" | "t
 
   return (
     <>
-      <button className={quiet ? "btn btn-quiet" : "btn"} onClick={reserve} disabled={busy} data-testid={`checkout-${plan}`}>
+      <button className={quiet ? "btn btn-quiet" : "btn"} onClick={reserve} disabled={busy} aria-busy={busy} data-testid={`checkout-${plan}`}>
         {busy ? "Открываем оплату…" : label ?? (plan === "pro" ? "Подключить Pro" : "Подключить для команды")}
       </button>
       {msg && <p className="error" role="alert">{msg}</p>}
