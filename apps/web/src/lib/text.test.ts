@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerToText, highlightSupport, plural, splitQuote } from "./text";
+import { answerToText, excerpt, highlightSupport, plural, splitQuote } from "./text";
 
 describe("plural", () => {
   it.each([[1, "1 источник"], [3, "3 источника"], [5, "5 источников"], [11, "11 источников"], [22, "22 источника"]])(
@@ -58,5 +58,20 @@ describe("answerToText", () => {
     });
     expect(t).toContain("Вопрос: Можно ли уволить?");
     expect(t).toContain("Нельзя. [ТК РК, Статья 54 > п. 1]");
+  });
+});
+
+describe("excerpt", () => {
+  it("keeps a complete snippet without an ellipsis", () => {
+    expect(excerpt("Отпуск предоставляется ежегодно.\n")).toBe("Отпуск предоставляется ежегодно.");
+  });
+  it("ends a cut-off snippet on a whole word", () => {
+    const cut = `${"слово ".repeat(39)}обрезан`; // 240 chars, the last word was cut by the API
+    const out = excerpt(cut);
+    expect(out.endsWith("слово…")).toBe(true);
+    expect(out).not.toContain("обрезан");
+  });
+  it("drops a dangling comma before the ellipsis", () => {
+    expect(excerpt(`${"а".repeat(200)}, ${"б".repeat(38)}`)).toBe(`${"а".repeat(200)}…`);
   });
 });

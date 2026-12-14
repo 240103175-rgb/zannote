@@ -61,3 +61,15 @@ export function answerToText(a: {
   });
   return `Вопрос: ${a.question}\n\n${lines.join("\n")}\n\n— ZanNote. Не является юридической консультацией.`;
 }
+
+/** The API cuts citation snippets at this many characters. */
+export const SNIPPET_LIMIT = 240;
+
+/** A citation snippet for display: a cut-off one ends on a whole word plus "…", a complete one stays as is. */
+export function excerpt(snippet: string, limit = SNIPPET_LIMIT): string {
+  const text = snippet.trim();
+  if (snippet.length < limit) return text;
+  const space = text.lastIndexOf(" ");
+  const body = space > limit * 0.6 ? text.slice(0, space) : text;
+  return `${body.replace(/[\s,;:—–-]+$/u, "")}…`;
+}
