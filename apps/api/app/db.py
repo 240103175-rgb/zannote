@@ -17,7 +17,9 @@ from app.core.config import get_settings
 @lru_cache
 def get_engine() -> AsyncEngine:
     s = get_settings()
-    # PgBouncer in transaction mode: disable asyncpg prepared statement cache.
+    # PgBouncer/Odyssey in transaction mode: each transaction may run on another server
+    # connection, so no prepared statement may outlive its transaction. Disable both the
+    # asyncpg cache and SQLAlchemy's own cache, and give every statement a unique name.
     return create_async_engine(
         s.database_url,
         pool_size=s.db_pool_size,
@@ -25,6 +27,7 @@ def get_engine() -> AsyncEngine:
         pool_pre_ping=True,
         connect_args={
             "statement_cache_size": 0,
+            "prepared_statement_cache_size": 0,
             "prepared_statement_name_func": lambda: f"__asyncpg_{uuid4()}__",
         },
     )
