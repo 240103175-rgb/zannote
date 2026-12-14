@@ -1,9 +1,24 @@
+.heading { font: 600 0.78rem/1 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+.count { font-size: 0.72rem; letter-spacing: 0; background: var(--chip); color: var(--ink); border-radius: 999px; padding: 3px 8px; }
 .list { list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 10px; }
 .list li { display: grid; gap: 2px; padding-left: 10px; border-left: 3px solid var(--rule); }
 .list li[data-status="ready"] { border-left-color: var(--seal); }
 .list li[data-status="failed"] { border-left-color: var(--danger); }
+.list li[data-status="queued"], .list li[data-status="processing"], .list li[data-status="failed_retryable"] {
+  border-left-color: var(--sky); border-left-style: dashed;
+}
+.list li .indeterminate { margin-top: 4px; }
 .name { font-weight: 600; overflow-wrap: anywhere; }
-.status { font-size: var(--t-sm); color: var(--graphite); }
+.status { font-size: var(--t-sm); color: var(--graphite); display: inline-flex; align-items: center; gap: 6px; }
+.status[data-tone="ok"] { color: var(--ok); }
+.status[data-tone="busy"] { color: var(--sky-ink); }
+.status[data-tone="bad"] { color: var(--danger); font-weight: 500; }
+.icon {
+  width: 16px; height: 16px; flex: none; display: inline-grid; place-items: center; border-radius: 50%;
+  font: 700 0.7rem/1 var(--sans);
+}
+.status[data-tone="ok"] .icon { background: var(--ok-soft); }
+.status[data-tone="bad"] .icon { background: var(--danger); color: #fff; }
 .form { display: grid; gap: 10px; }
 .tabs { display: flex; gap: 4px; }
 .tabs button { white-space: nowrap; }
@@ -20,3 +35,7 @@
 .confirm { font-size: 0.8rem; color: var(--danger); display: flex; gap: 8px; align-items: center; }
 .confirm button { background: none; border: 1px solid var(--rule); border-radius: 6px; padding: 2px 8px; font: 600 0.78rem var(--sans); cursor: pointer; }
 .confirm button:first-of-type { border-color: var(--danger); color: var(--danger); }
+/* queued: a hollow ring that breathes — waiting, not working yet */
+.queued { width: 12px; height: 12px; flex: none; border-radius: 50%; border: 2px solid currentColor; animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .queued { animation-duration: 3s; } }

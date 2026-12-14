@@ -2,12 +2,45 @@
 
 import { memo, useState } from "react";
 import { api, errorText, type Source } from "@/lib/api/client";
+import { plural } from "@/lib/text";
+import { Loading, Skeleton, Spinner } from "./Skeleton";
 import styles from "./SourcesPanel.module.css";
 
-const STATUS: Record<string, string> = {
-  queued: "в очереди", processing: "обрабатываем", ready: "готов",
-  failed: "ошибка", failed_retryable: "сервис недоступен, повторим",
-};
+/** Where the document is in its pipeline, said in words a lawyer uses, with an icon per state. */
+function StatusLine({ s }: { s: Source }) {
+  if (s.status === "ready") {
+    return (
+      <span className={styles.status} data-tone="ok">
+        <span className={styles.icon} aria-hidden="true">✓</span>
+        Готов · {plural(s.chunk_count, "фрагмент", "фрагмента", "фрагментов")}
+      </span>
+    );
+  }
+  if (s.status === "processing" || s.status === "queued") {
+    return (
+      <>
+        <span className={styles.status} data-tone="busy">
+          {s.status === "processing"
+            ? <><Spinner /> Читаем и делим на статьи…</>
+            : <><span className={styles.queued} aria-hidden="true" /> В очереди…</>}
+        </span>
+        <span className="indeterminate" aria-hidden="true" />
+      </>
+    );
+  }
+  if (s.status === "failed_retryable") {
+    return (
+      <span className={styles.status} data-tone="warn">
+        <Spinner /> Сервис недоступен, повторим сами
+      </span>
+    );
+  }
+  return (
+    <span className={styles.status} data-tone="bad">
+      <span className={styles.icon} aria-hidden="true">!</span> Не удалось обработать
+    </span>
+  );
+}
 
 type Mode = "adilet" | "file" | "text";
 const TAB_LABEL: Record<Mode, string> = { adilet: "adilet.zan.kz", file: "Файл", text: "Текст" };
@@ -47,7 +80,7 @@ function SourceItem({ source: s, confirming, onConfirm, onDelete }: {
   return (
     <li data-status={s.status} data-testid="source">
       <span className={styles.name}>{s.title}</span>
-      <span className={styles.status}>{STATUS[s.status]}{s.status === "ready" ? `, ${s.chunk_count} фрагм.` : ""}</span>
+      <StatusLine s={s} />
       {s.error && s.status === "failed" && <span className="error">{sourceError(s.error)}</span>}
       {onDelete && (
         confirming ? (
@@ -94,11 +127,26 @@ function SourceFields({ mode, url, setUrl, title, setTitle, text, setText, setFi
   );
 }
 
-function SourcesPanelImpl({ notebookId, sources, canEdit, onChange, onDelete }: {
-  notebookId: string; sources: Source[]; canEdit: boolean; onChange: () => Promise<unknown>;
-  onDelete?: (sourceId: string) => Promise<void>;
+function SourcesSkeleton() {
+  return (
+    <Loading label="Загружаем документы блокнота…">
+      <h2 className={styles.heading} aria-hidden="true">Документы</h2>
+      <ul className={styles.list}>
+        {[78, 64].map((w) => (
+          <li key={w} style={{ gap: 8, paddingBlock: 2 }}>
+            <Skeleton w={`${w}%`} h={16} />
+            <Skeleton w="42%" h={12} />
+          </li>
+        ))}
+      </ul>
+    </Loading>
+  );
+}
+
+/** Adding a document. Phones: once the notebook has documents the form folds away behind a button. */
+function AddSource({ notebookId, hasSources, onChange }: {
+  notebookId: string; hasSources: boolean; onChange: () => Promise<unknown>;
 }) {
-  const [confirm, setConfirm] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>("adilet");
   const [url, setUrl] = useState("");
   const [title, setTitle] = useState("");
@@ -106,7 +154,6 @@ function SourcesPanelImpl({ notebookId, sources, canEdit, onChange, onDelete }: 
   const [file, setFile] = useState<File | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // phones: once the notebook has documents the form folds away, so questions stay on screen
   const [formOpen, setFormOpen] = useState(false);
 
   async function add(e: React.FormEvent) {
@@ -121,11 +168,51 @@ function SourcesPanelImpl({ notebookId, sources, canEdit, onChange, onDelete }: 
     await onChange();
   }
 
+  const folded = hasSources && !formOpen;
+  return (
+    <>
+      {folded && (
+        <button type="button" className={`btn btn-quiet ${styles.open}`} onClick={() => setFormOpen(true)}
+          aria-expanded={false} data-testid="src-open">
+          + Добавить документ
+        </button>
+      )}
+      <form onSubmit={add} className={styles.form} data-folded={folded}>
+        <div role="tablist" aria-label="Тип документа" className={styles.tabs}>
+          {(["adilet", "file", "text"] as Mode[]).map((m) => (
+            <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
+              data-testid={`tab-${m}`}>
+              {TAB_LABEL[m]}
+            </button>
+          ))}
+        </div>
+        <SourceFields mode={mode} url={url} setUrl={setUrl} title={title} setTitle={setTitle}
+          text={text} setText={setText} setFile={setFile} />
+        <button className="btn btn-quiet" type="submit" disabled={busy} aria-busy={busy} data-testid="src-add">
+          {busy ? (mode === "file" ? "Загружаем файл…" : "Добавляем…") : "Добавить документ"}
+        </button>
+        {err && <p className="error" role="alert">{err}</p>}
+      </form>
+    </>
+  );
+}
+
+function SourcesPanelImpl({ notebookId, sources, loaded, canEdit, onChange, onDelete }: {
+  notebookId: string; sources: Source[]; loaded: boolean; canEdit: boolean; onChange: () => Promise<unknown>;
+  onDelete?: (sourceId: string) => Promise<void>;
+}) {
+  const [confirm, setConfirm] = useState<string | null>(null);
+  if (!loaded) return <SourcesSkeleton />;
   return (
     <div>
+      <h2 className={styles.heading}>
+        Документы{sources.length > 0 && <span className={styles.count}>{sources.length}</span>}
+      </h2>
       {sources.length === 0 && (
-        <p className="muted" style={{ fontSize: "0.875rem", marginTop: 0 }}>
-          Источников пока нет. Добавьте закон (ссылка на adilet.zan.kz) и договор — файл или текст.
+        <p className="muted" style={{ fontSize: "0.875rem", marginTop: 0 }} data-testid="sources-empty">
+          {canEdit
+            ? "Документов пока нет. Добавьте закон (ссылка на adilet.zan.kz) и договор — файл или текст."
+            : "Документов пока нет. Их добавит владелец или редактор блокнота."}
         </p>
       )}
       <ul className={styles.list}>
@@ -134,30 +221,7 @@ function SourcesPanelImpl({ notebookId, sources, canEdit, onChange, onDelete }: 
             onDelete={canEdit ? onDelete : undefined} />
         ))}
       </ul>
-      {canEdit && sources.length > 0 && !formOpen && (
-        <button type="button" className={`btn btn-quiet ${styles.open}`} onClick={() => setFormOpen(true)}
-          aria-expanded={false} data-testid="src-open">
-          + Добавить документ
-        </button>
-      )}
-      {canEdit && (
-        <form onSubmit={add} className={styles.form} data-folded={sources.length > 0 && !formOpen}>
-          <div role="tablist" aria-label="Тип источника" className={styles.tabs}>
-            {(["adilet", "file", "text"] as Mode[]).map((m) => (
-              <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
-                data-testid={`tab-${m}`}>
-                {TAB_LABEL[m]}
-              </button>
-            ))}
-          </div>
-          <SourceFields mode={mode} url={url} setUrl={setUrl} title={title} setTitle={setTitle}
-            text={text} setText={setText} setFile={setFile} />
-          <button className="btn btn-quiet" type="submit" disabled={busy} data-testid="src-add">
-            {busy ? "Добавляем…" : "Добавить источник"}
-          </button>
-          {err && <p className="error" role="alert">{err}</p>}
-        </form>
-      )}
+      {canEdit && <AddSource notebookId={notebookId} hasSources={sources.length > 0} onChange={onChange} />}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { plural, shortTitle, splitQuote } from "@/lib/text";
 import type { Selected } from "./SourceViewer";
 import { copyText } from "@/lib/toast";
 import { ErrorLine } from "./ErrorLine";
+import { Loading, Skeleton, SkeletonText } from "./Skeleton";
 import styles from "./ReviewPanel.module.css";
 
 const VERDICT: Record<Finding["verdict"], string> = {
@@ -30,7 +31,7 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
 }) {
   const ready = useMemo(() => sources.filter((s) => s.status === "ready"), [sources]);
   const [pick, setPick] = useState<string>("");
-  const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviews, setReviews] = useState<Review[] | null>(null);
   const [current, setCurrent] = useState<ReviewDetail | null>(null);
   const [onlyConflicts, setOnlyConflicts] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -46,7 +47,8 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
   const choose = useCallback((id: string) => { setTouched(true); setPick(id); }, []);
 
   const loadList = useCallback(async () => {
-    const { data } = await api.GET("/v1/notebooks/{notebook_id}/reviews", { params: { path, query: { limit: 20 } } });
+    const { data } = await api.GET("/v1/notebooks/{notebook_id}/reviews", { params: { path, query: { limit: 20 } } })
+      .catch(() => ({ data: undefined }));
     setReviews(data?.items ?? []);
     return data?.items ?? [];
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -59,10 +61,12 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
     if (data) setCurrent(data);
   }, [notebookId]);
 
+  const [opening, setOpening] = useState(true);
   useEffect(() => {
-    void loadList().then((items) => {
+    void loadList().then(async (items) => {
       const id = reviewId ?? items[0]?.id;
-      if (id) void open(id);
+      if (id) await open(id);
+      setOpening(false);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadList]);
@@ -94,7 +98,8 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
 
   return (
     <div className={styles.panel}>
-      {canEdit && <StartForm ready={ready} pick={pick} setPick={choose} busy={busy} onSubmit={start} />}
+      {canEdit && <StartForm ready={ready} pick={pick} setPick={choose} busy={busy} running={isRunning(current)} onSubmit={start} />}
+      {opening && <ReportSkeleton />}
       {ready.length < 2 && (
         <p className="muted">
           Нужны два документа: закон (например, Трудовой кодекс с adilet.zan.kz) и ваш договор.
@@ -113,16 +118,19 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
           <p className="muted">Проверка помогает найти риски, но не заменяет юриста. Проверяйте актуальную редакцию закона на adilet.zan.kz.</p>
         </section>
       )}
-      {reviews.length > 1 && (
-        <History reviews={reviews} currentId={current?.id}
-          onOpen={(id) => { void open(id); onReviewChange(id); }} />
-      )}
+      <History reviews={reviews ?? []} currentId={current?.id}
+        onOpen={(id) => { void open(id); onReviewChange(id); }} />
     </div>
   );
 }
 
-function StartForm({ ready, pick, setPick, busy, onSubmit }: {
-  ready: Source[]; pick: string; setPick: (v: string) => void; busy: boolean; onSubmit: (e: React.FormEvent) => void;
+function isRunning(r: ReviewDetail | null): boolean {
+  return r?.status === "queued" || r?.status === "running";
+}
+
+function StartForm({ ready, pick, setPick, busy, running, onSubmit }: {
+  ready: Source[]; pick: string; setPick: (v: string) => void; busy: boolean; running: boolean;
+  onSubmit: (e: React.FormEvent) => void;
 }) {
   return (
     <form onSubmit={onSubmit} className={styles.start}>
@@ -134,8 +142,9 @@ function StartForm({ ready, pick, setPick, busy, onSubmit }: {
           {ready.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
         </select>
       </div>
-      <button className="btn" type="submit" disabled={busy || !pick || ready.length < 2} data-testid="review-start">
-        {busy ? "Запускаем…" : "Проверить договор"}
+      <button className="btn" type="submit" disabled={busy || running || !pick || ready.length < 2} aria-busy={busy || running}
+        data-testid="review-start">
+        {startLabel(busy, running)}
       </button>
     </form>
   );
@@ -174,16 +183,49 @@ function Summary({ review, onlyConflicts, setOnlyConflicts }: {
   );
 }
 
+/**
+ * Three honest phases: waiting for a worker, splitting the contract into clauses (count not known
+ * yet, so the bar has no end), then clause by clause with a real count.
+ */
 function Progress({ review }: { review: ReviewDetail }) {
-  const pct = review.clause_total ? (100 * review.clause_done) / review.clause_total : 5;
+  const total = review.clause_total;
+  const counting = review.status === "running" && total > 0;
+  const title = review.status === "queued"
+    ? "Проверка в очереди…"
+    : counting ? `Проверяем пункты: ${review.clause_done} из ${total}` : "Разбираем договор на пункты…";
   return (
     <>
-      <h2 className={styles.headline}>Проверяем пункты: {review.clause_done} из {review.clause_total || "…"}</h2>
-      <div className={styles.progress} role="progressbar" aria-valuemin={0}
-        aria-valuemax={review.clause_total || 1} aria-valuenow={review.clause_done}>
-        <span style={{ width: `${pct}%` }} />
-      </div>
+      <h2 className={styles.headline} data-testid="review-progress">{title}</h2>
+      {counting ? (
+        <div className={styles.progress} role="progressbar" aria-label="Проверено пунктов" aria-valuemin={0}
+          aria-valuemax={total} aria-valuenow={review.clause_done}>
+          <span style={{ width: `${Math.max(3, (100 * review.clause_done) / total)}%` }} />
+        </div>
+      ) : (
+        <span className="indeterminate" role="progressbar" aria-label={title} />
+      )}
+      <p className={styles.counts}>
+        Каждый пункт сверяется с нормами из блокнота. Страницу можно закрыть — проверка продолжится, и отчёт откроется здесь, когда вы вернётесь.
+      </p>
     </>
+  );
+}
+
+function ReportSkeleton() {
+  return (
+    <Loading label="Загружаем последнюю проверку…" style={{ display: "grid", gap: 14 }}>
+      <Skeleton w="40%" h={14} />
+      <Skeleton w="75%" h={26} />
+      <Skeleton w="55%" h={14} />
+      <div style={{ display: "grid", gap: 22, marginTop: 10 }}>
+        {[0, 1].map((i) => (
+          <div key={i} style={{ display: "grid", gap: 10, paddingLeft: 14, borderLeft: "3px solid var(--line)" }}>
+            <Skeleton w={150} h={16} />
+            <SkeletonText lines={2} />
+          </div>
+        ))}
+      </div>
+    </Loading>
   );
 }
 
@@ -220,6 +262,7 @@ function FindingItem({ f, selected, onSelect }: { f: Finding; selected: Selected
 }
 
 function History({ reviews, currentId, onOpen }: { reviews: Review[]; currentId?: string; onOpen: (id: string) => void }) {
+  if (reviews.length < 2) return null;
   return (
     <nav className={styles.history} aria-label="Прошлые проверки">
       <h3>Прошлые проверки</h3>
@@ -227,13 +270,24 @@ function History({ reviews, currentId, onOpen }: { reviews: Review[]; currentId?
         {reviews.map((r) => (
           <li key={r.id}>
             <button type="button" onClick={() => onOpen(r.id)} aria-current={r.id === currentId}>
-              {r.source_title} — {r.status === "done" ? `нарушений: ${r.conflicts}` : "идёт проверка"}
+              {r.source_title} — {historyStatus(r)}
             </button>
           </li>
         ))}
       </ul>
     </nav>
   );
+}
+
+function startLabel(busy: boolean, running: boolean): string {
+  if (busy) return "Запускаем…";
+  return running ? "Идёт проверка…" : "Проверить договор";
+}
+
+function historyStatus(r: Review): string {
+  if (r.status === "done") return `нарушений: ${r.conflicts}`;
+  if (r.status === "failed") return "не удалась";
+  return "идёт проверка…";
 }
 
 function headline(conflicts: number): string {

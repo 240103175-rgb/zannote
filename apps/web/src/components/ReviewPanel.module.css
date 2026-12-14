@@ -14,8 +14,15 @@
 .counts { margin: 0; color: var(--graphite); font-size: var(--t-sm); }
 .filter { display: inline-flex; gap: 8px; align-items: center; color: var(--ink); font-size: var(--t-sm); cursor: pointer; width: fit-content; }
 .filter input { width: auto; }
-.progress { height: 4px; background: var(--rule); border-radius: 2px; overflow: hidden; }
-.progress span { display: block; height: 100%; background: var(--seal); transition: width 300ms ease-out; }
+.progress { height: 6px; background: var(--track); border-radius: 999px; overflow: hidden; }
+/* the filled part carries a moving sheen, so a long clause still looks alive between counts */
+.progress span {
+  display: block; height: 100%; border-radius: inherit; transition: width 400ms ease-out;
+  background: linear-gradient(90deg, var(--sky) 0%, color-mix(in srgb, var(--sky) 55%, #fff) 50%, var(--sky) 100%) 0 0 / 200% 100%;
+  animation: sheen 1.6s linear infinite;
+}
+@keyframes sheen { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .progress span { animation: none; background: var(--sky); } }
 
 .findings { list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; }
 .finding { display: grid; gap: 6px; padding-left: 14px; border-left: 3px solid var(--rule); max-width: 72ch; }

@@ -160,7 +160,7 @@ function CredentialsForm({ mode, flow }: { mode: Mode; flow: Flow }) {
         </div>
       )}
       {flow.err && <p className="error" role="alert" data-testid="auth-error">{flow.err}</p>}
-      <button className="btn" type="submit" disabled={flow.busy} data-testid="auth-submit">
+      <button className="btn" type="submit" disabled={flow.busy} aria-busy={flow.busy} data-testid="auth-submit">
         {submitLabel(isLogin, flow.busy)}
       </button>
       {!isLogin && (

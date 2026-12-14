@@ -123,7 +123,7 @@ export default function Checkout() {
                       onChange={(e) => setHolder(e.target.value.toUpperCase())} />
                   </div>
                   {err && <p className="error" role="alert" data-testid="pay-error">{err}</p>}
-                  <button className="btn" type="submit" disabled={busy || !me} data-testid="pay">
+                  <button className="btn" type="submit" disabled={busy || !me} aria-busy={busy} data-testid="pay">
                     {busy ? "Проводим оплату…" : `Оплатить ${formatKzt(tier.priceKzt)}`}
                   </button>
                   <p className={styles.secure}>🔒 Соединение защищено. Нажимая «Оплатить», вы соглашаетесь с <Link href="/terms">условиями</Link>.</p>

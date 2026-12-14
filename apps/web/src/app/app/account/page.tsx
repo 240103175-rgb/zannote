@@ -6,7 +6,8 @@ import { Dialog } from "@/components/Dialog";
 import { PricingButton } from "@/components/PricingButton";
 import { PrefsPanel } from "@/components/PrefsPanel";
 import { SiteHeader } from "@/components/SiteHeader";
-import { UsageMeters } from "@/components/UsageMeters";
+import { MetersSkeleton, UsageMeters } from "@/components/UsageMeters";
+import { Loading, Skeleton, SkeletonText } from "@/components/Skeleton";
 import { UserMenu } from "@/components/UserMenu";
 import ui from "@/components/ui.module.css";
 import {
@@ -42,7 +43,7 @@ export default function Account() {
       <main id="main" className={`wrap ${styles.page}`}>
         <h1>Аккаунт</h1>
         {!me ? (
-          <p className="muted">Загружаем…</p>
+          <AccountSkeleton />
         ) : (
           <div className={styles.grid}>
             <nav className={styles.side} aria-label="Разделы аккаунта">
@@ -68,6 +69,27 @@ export default function Account() {
         )}
       </main>
     </>
+  );
+}
+
+/** The page's shape — side menu and the first two cards — while the account loads. */
+function AccountSkeleton() {
+  return (
+    <Loading label="Загружаем аккаунт…" className={styles.grid}>
+      <div className={styles.side} aria-hidden="true">
+        {[60, 85, 70, 50, 65, 80].map((w) => <Skeleton key={w} w={`${w}%`} h={14} style={{ margin: "10px 0" }} />)}
+      </div>
+      <div className={styles.sections}>
+        {[0, 1].map((i) => (
+          <div key={i} className={ui.card}>
+            <Skeleton w="35%" h={22} />
+            <SkeletonText lines={2} />
+            <Skeleton h={44} r={10} />
+            <Skeleton h={44} r={10} />
+          </div>
+        ))}
+      </div>
+    </Loading>
   );
 }
 
@@ -120,7 +142,7 @@ function Profile({ me, onSaved }: { me: User; onSaved: () => Promise<void> }) {
           </select>
         </div>
         <div className={ui.row}>
-          <button className={`btn ${ui.btnSmall}`} type="submit" disabled={busy || !dirty} data-testid="profile-save">
+          <button className={`btn ${ui.btnSmall}`} type="submit" disabled={busy || !dirty} aria-busy={busy} data-testid="profile-save">
             {busy ? "Сохраняем…" : "Сохранить"}
           </button>
           {ok && <p className={ui.ok} role="status">{ok}</p>}
@@ -156,8 +178,11 @@ function Security({ me, onSaved }: { me: User; onSaved: () => Promise<void> }) {
     await onSaved();
   }
 
+  const [ending, setEnding] = useState(false);
   async function everywhere() {
+    setEnding(true);
     const { error } = await api.POST("/v1/auth/logout-all");
+    setEnding(false);
     if (error) return setErr(errorText(error));
     flash("Все остальные сеансы завершены.");
   }
@@ -188,7 +213,7 @@ function Security({ me, onSaved }: { me: User; onSaved: () => Promise<void> }) {
           </div>
         </div>
         <div className={ui.row}>
-          <button className={`btn ${ui.btnSmall}`} type="submit" disabled={busy} data-testid="pw-save">
+          <button className={`btn ${ui.btnSmall}`} type="submit" disabled={busy} aria-busy={busy} data-testid="pw-save">
             {busy ? "Сохраняем…" : pwTitle(me)}
           </button>
           {ok && <p className={ui.ok} role="status">{ok}</p>}
@@ -201,8 +226,9 @@ function Security({ me, onSaved }: { me: User; onSaved: () => Promise<void> }) {
           <h3 className={styles.h3}>Сеансы</h3>
           <p className={ui.hint}>Если вы входили с чужого компьютера — завершите все сеансы, кроме этого.</p>
         </div>
-        <button type="button" className={`btn btn-quiet ${ui.btnSmall}`} onClick={() => void everywhere()} data-testid="logout-all">
-          Выйти на всех других устройствах
+        <button type="button" className={`btn btn-quiet ${ui.btnSmall}`} onClick={() => void everywhere()}
+          disabled={ending} aria-busy={ending} data-testid="logout-all">
+          {ending ? "Завершаем сеансы…" : "Выйти на всех других устройствах"}
         </button>
       </div>
     </section>
@@ -224,7 +250,16 @@ function Billing({ sub, usage, onChange }: { sub: Subscription | null; usage: Us
     await onChange();
   }
 
-  if (!sub || !usage) return <section id="billing" className={ui.card}><h2>Тариф и оплата</h2><p className="muted">Загружаем…</p></section>;
+  if (!sub || !usage) {
+    return (
+      <section id="billing" className={ui.card}>
+        <div className={ui.cardHead}><h2>Тариф и оплата</h2><Skeleton w={64} h={22} r={999} /></div>
+        <Skeleton w="70%" h={14} />
+        <MetersSkeleton />
+        <div className={ui.row}><Skeleton w={220} h={46} r={12} /><Skeleton w={200} h={46} r={12} /></div>
+      </section>
+    );
+  }
 
   return (
     <section id="billing" className={ui.card} data-testid="billing">
@@ -282,9 +317,13 @@ function Telegram({ me, onChange }: { me: User; onChange: () => Promise<void> })
       <p className={ui.hint}>Задавайте вопросы по последнему блокноту прямо из чата с ботом @ZanNoteBot — ответ придёт со ссылками на статьи.</p>
       <div className={ui.row}>
         {me.telegram_linked ? (
-          <button type="button" className={`btn btn-quiet ${ui.btnSmall}`} onClick={() => void disconnect()} disabled={busy}>Отключить Telegram</button>
+          <button type="button" className={`btn btn-quiet ${ui.btnSmall}`} onClick={() => void disconnect()} disabled={busy} aria-busy={busy}>
+            {busy ? "Отключаем…" : "Отключить Telegram"}
+          </button>
         ) : (
-          <button type="button" className={`btn ${ui.btnSmall}`} onClick={() => void connect()} disabled={busy} data-testid="tg-connect">Подключить Telegram</button>
+          <button type="button" className={`btn ${ui.btnSmall}`} onClick={() => void connect()} disabled={busy} aria-busy={busy} data-testid="tg-connect">
+            {busy ? "Создаём ссылку…" : "Подключить Telegram"}
+          </button>
         )}
         {link && !me.telegram_linked && (
           <span className={ui.hint}>Ссылка действует 10 минут: <a href={link} target="_blank" rel="noopener noreferrer">открыть бота</a>. После нажатия «Start» обновите страницу.</span>
@@ -327,7 +366,7 @@ function Danger({ me }: { me: User }) {
             {err && <p className="error" role="alert">{err}</p>}
             <div className={ui.row}>
               <button type="submit" className={`btn ${ui.btnDanger}`} disabled={busy || email.trim().toLowerCase() !== me.email.toLowerCase()}
-                data-testid="delete-confirm">
+                aria-busy={busy} data-testid="delete-confirm">
                 {busy ? "Удаляем…" : "Удалить навсегда"}
               </button>
               <button type="button" className="btn btn-quiet" onClick={() => setOpen(false)}>Отмена</button>
@@ -381,7 +420,9 @@ function PlanActions({ sub, busy, onCancel, onResume }: { sub: Subscription; bus
         <button type="button" className="btn btn-quiet" onClick={onCancel} disabled={busy} data-testid="cancel-sub">Отменить подписку</button>
       )}
       {paid && sub.cancel_at_period_end && (
-        <button type="button" className="btn" onClick={onResume} disabled={busy} data-testid="resume-sub">Возобновить подписку</button>
+        <button type="button" className="btn" onClick={onResume} disabled={busy} aria-busy={busy} data-testid="resume-sub">
+          {busy ? "Возобновляем…" : "Возобновить подписку"}
+        </button>
       )}
       <Link href="/pricing" className={ui.linkBtn}>Сравнить тарифы</Link>
     </div>
@@ -418,7 +459,7 @@ function CancelDialog({ sub, busy, onConfirm, onClose }: { sub: Subscription; bu
         на бесплатный тариф: 3 блокнота, 50 вопросов и 3 проверки в месяц. Документы не удалятся.
       </p>
       <div className={ui.row}>
-        <button type="button" className={`btn ${ui.btnDanger}`} onClick={onConfirm} disabled={busy} data-testid="confirm-cancel">
+        <button type="button" className={`btn ${ui.btnDanger}`} onClick={onConfirm} disabled={busy} aria-busy={busy} data-testid="confirm-cancel">
           {busy ? "Отменяем…" : "Да, отменить"}
         </button>
         <button type="button" className="btn btn-quiet" onClick={onClose}>Оставить подписку</button>

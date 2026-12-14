@@ -4,3 +4,20 @@
 .refusal { margin: 0; color: var(--graphite); }
 .actions { font-size: var(--t-sm); display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; }
 .link { background: none; border: 0; padding: 0; color: var(--seal); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font: inherit; }
+.answer { scroll-margin-top: 16px; }
+.link[disabled] { cursor: progress; text-decoration: none; color: var(--muted); }
+.link { display: inline-flex; align-items: center; gap: 6px; }
+
+/* the answer being written: the question stays put, the steps tick off below it */
+.pending { gap: 12px; }
+.stages { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: var(--t-sm); }
+.stages li { display: flex; align-items: center; gap: 8px; color: var(--muted); transition: color 200ms ease; }
+.stages li[data-state="active"] { color: var(--ink); font-weight: 500; }
+.stages li[data-state="done"] { color: var(--ok); }
+.stageIcon {
+  width: 18px; height: 18px; flex: none; display: inline-grid; place-items: center; border-radius: 50%;
+  font-size: 0.75rem; font-weight: 700; color: var(--sky-ink);
+}
+.stages li[data-state="done"] .stageIcon { background: var(--ok-soft); color: var(--ok); }
+.stages li[data-state="todo"] .stageIcon { border: 1.5px solid var(--line); }
+.slow { margin: 0; font-size: var(--t-sm); color: var(--muted); }

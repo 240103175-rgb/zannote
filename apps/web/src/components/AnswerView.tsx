@@ -1,9 +1,10 @@
 "use client";
 
-import { memo, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { api, type Answer } from "@/lib/api/client";
 import { answerToText, shortTitle } from "@/lib/text";
-import { copyText } from "@/lib/toast";
+import { copyText, toast } from "@/lib/toast";
+import { Spinner, SkeletonText } from "./Skeleton";
 import type { Selected } from "./SourceViewer";
 import styles from "./AnswerView.module.css";
 
@@ -16,17 +17,20 @@ function AnswerViewImpl({ answer, selected, onSelect, readOnly = false }: {
   answer: Answer; selected?: Selected | null; onSelect?: (s: Selected) => void; readOnly?: boolean;
 }) {
   const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [publishing, setPublishing] = useState(false);
 
   async function publish() {
-    const { data } = await api.POST("/v1/answers/{answer_id}/publish", { params: { path: { answer_id: answer.id } } });
-    if (data) {
-      setShareUrl(data.url);
-      await copyText(data.url, "Публичная ссылка скопирована");
-    }
+    setPublishing(true);
+    const { data } = await api.POST("/v1/answers/{answer_id}/publish", { params: { path: { answer_id: answer.id } } })
+      .catch(() => ({ data: undefined }));
+    setPublishing(false);
+    if (!data) return toast("Не удалось создать ссылку. Попробуйте ещё раз.");
+    setShareUrl(data.url);
+    await copyText(data.url, "Публичная ссылка скопирована");
   }
 
   return (
-    <article className={styles.answer} data-testid="answer" data-status={answer.status}>
+    <article className={styles.answer} data-testid="answer" data-status={answer.status} data-answer-id={answer.id}>
       <p className={styles.question}>{answer.question}</p>
       {answer.status !== "ok" ? (
         <p className={styles.refusal}>{REFUSAL[answer.status]}</p>
@@ -52,7 +56,9 @@ function AnswerViewImpl({ answer, selected, onSelect, readOnly = false }: {
           {shareUrl ? (
             <span className="muted">Ссылка скопирована: <a href={shareUrl}>{shareUrl}</a></span>
           ) : (
-            <button type="button" className={styles.link} onClick={publish}>Поделиться ответом</button>
+            <button type="button" className={styles.link} onClick={() => void publish()} disabled={publishing} aria-busy={publishing}>
+              {publishing ? <><Spinner /> Создаём ссылку…</> : "Поделиться ответом"}
+            </button>
           )}
           <button type="button" className={styles.link} onClick={() => void copyText(answerToText(answer), "Ответ со ссылками скопирован")}
             data-testid="copy-answer">
@@ -65,3 +71,46 @@ function AnswerViewImpl({ answer, selected, onSelect, readOnly = false }: {
 }
 
 export const AnswerView = memo(AnswerViewImpl);
+
+/**
+ * What the pipeline does while the user waits: find the norms, write, check every citation.
+ * The steps advance on a timer (the API answers in one response), so they describe the work,
+ * not a server-reported percentage.
+ */
+const STAGES: [number, string][] = [
+  [0, "Ищем нужные статьи в источниках"],
+  [1800, "Составляем ответ по найденным нормам"],
+  [7000, "Проверяем, что у каждого предложения есть ссылка"],
+];
+const SLOW_MS = 20_000;
+
+export function PendingAnswer({ question }: { question: string }) {
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    const t0 = Date.now();
+    const timer = setInterval(() => setElapsed(Date.now() - t0), 400);
+    return () => clearInterval(timer);
+  }, []);
+  const stage = STAGES.filter(([at]) => elapsed >= at).length - 1;
+  return (
+    <article className={`${styles.answer} ${styles.pending} rise`} data-testid="answer-pending" aria-busy="true">
+      <p className={styles.question}>{question}</p>
+      <span className="sr-only">Ищем ответ в источниках…</span>
+      <ol className={styles.stages} aria-hidden="true">
+        {STAGES.map(([, text], i) => {
+          const state = i < stage ? "done" : i === stage ? "active" : "todo";
+          return (
+            <li key={text} data-state={state}>
+              <span className={styles.stageIcon}>{state === "done" ? "✓" : state === "active" ? <Spinner /> : null}</span>
+              {text}
+            </li>
+          );
+        })}
+      </ol>
+      <SkeletonText lines={3} />
+      {elapsed >= SLOW_MS && (
+        <p className={styles.slow}>Дольше обычного: модель сейчас загружена. Ответ придёт сам, обновлять страницу не нужно.</p>
+      )}
+    </article>
+  );
+}

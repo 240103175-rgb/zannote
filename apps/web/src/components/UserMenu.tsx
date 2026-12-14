@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { PLAN_RU, type User } from "@/lib/api/client";
 import { logout, useSession } from "@/lib/useMe";
+import { Skeleton } from "./Skeleton";
 import styles from "./ui.module.css";
 
 /** Header right side: "Войти / Регистрация" for guests, an account menu for signed-in users. */
@@ -13,6 +14,19 @@ export function UserMenu({ me: given, extra }: { me?: User | null; extra?: React
   const loading = given === undefined && session.loading;
 
   if (loading) return <>{extra}</>;
+  // signed-in pages pass `me` from useMe: null there means "still loading" (guests are sent to
+  // /login), so hold the avatar's place instead of flashing «Войти» at a signed-in user
+  if (given === null) {
+    return (
+      <>
+        {extra}
+        <span className={styles.menuBtn} aria-hidden="true" style={{ cursor: "default" }}>
+          <Skeleton w={28} h={28} r="50%" />
+          <span className={styles.menuName}><Skeleton w={72} h={12} /></span>
+        </span>
+      </>
+    );
+  }
   if (!me) {
     return (
       <>
