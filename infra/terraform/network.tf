@@ -34,6 +34,17 @@ resource "yandex_vpc_security_group" "k8s_public" {
     v4_cidr_blocks = ["0.0.0.0/0"]
   }
   ingress {
+    # A LoadBalancer Service is a NodePort underneath: the network load balancer forwards client
+    # traffic to the node's NodePort, not to 80/443. Without this rule the ingress IP times out.
+    # Required by Yandex Cloud for services published to the internet (Managed Kubernetes guide
+    # "Configuring security groups"). Only ingress-nginx is a LoadBalancer; the rest is ClusterIP.
+    description    = "NodePort range for the network load balancer (ingress-nginx)"
+    protocol       = "TCP"
+    from_port      = 30000
+    to_port        = 32767
+    v4_cidr_blocks = ["0.0.0.0/0"]
+  }
+  ingress {
     description       = "NLB health checks"
     protocol          = "TCP"
     predefined_target = "loadbalancer_healthchecks"
