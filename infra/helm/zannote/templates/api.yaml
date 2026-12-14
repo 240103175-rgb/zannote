@@ -75,9 +75,11 @@ spec:
       provider:
         prometheus:
           address: http://kube-prometheus-stack-prometheus.observability:9090
+          # Probe/metrics routes are excluded: a starting or broken pod answers /readyz with 503 by
+          # design, which is not user-facing error rate. No traffic -> 0, not an empty result.
           query: |
-            sum(rate(zn_http_request_duration_seconds_count{namespace="{{ .Release.Namespace }}",status=~"5.."}[2m]))
-            / clamp_min(sum(rate(zn_http_request_duration_seconds_count{namespace="{{ .Release.Namespace }}"}[2m])), 1e-9)
+            (sum(rate(zn_http_request_duration_seconds_count{namespace="{{ .Release.Namespace }}",route!~"/healthz|/readyz|/metrics",status=~"5.."}[2m])) or vector(0))
+            / clamp_min(sum(rate(zn_http_request_duration_seconds_count{namespace="{{ .Release.Namespace }}",route!~"/healthz|/readyz|/metrics"}[2m])) or vector(0), 1e-9)
     - name: p95-latency
       interval: 1m
       failureLimit: 1
@@ -86,5 +88,5 @@ spec:
         prometheus:
           address: http://kube-prometheus-stack-prometheus.observability:9090
           query: |
-            histogram_quantile(0.95, sum by (le) (rate(zn_http_request_duration_seconds_bucket{namespace="{{ .Release.Namespace }}",route!~"/v1/notebooks/{notebook_id}/questions"}[2m])))
+            (histogram_quantile(0.95, sum by (le) (rate(zn_http_request_duration_seconds_bucket{namespace="{{ .Release.Namespace }}",route!~"/v1/notebooks/{notebook_id}/questions|/healthz|/readyz|/metrics"}[2m]))) >= 0) or vector(0)
 {{- end }}
