@@ -7,7 +7,8 @@ import { PricingButton } from "./PricingButton";
 import styles from "@/app/landing.module.css";
 
 /** Three plans; knows the visitor's current plan, so every button does the right thing. */
-export function PricingTable() {
+export function PricingTable({ level = 3 }: { level?: 2 | 3 }) {
+  const H = `h${level}` as const;
   const { me, loading } = useSession();
   const current = me?.plan ?? null;
 
@@ -17,9 +18,9 @@ export function PricingTable() {
         const isCurrent = current === t.plan;
         return (
           <div key={t.plan} className={styles.tier} data-plan={t.plan} data-current={isCurrent || undefined}>
-            <h3>
+            <H className={styles.tierName}>
               {t.name} {isCurrent && <span className={styles.currentBadge}>ваш тариф</span>}
-            </h3>
+            </H>
             <p className={styles.price}>{t.price}</p>
             <p className="muted">{t.note}</p>
             <ul>{t.items.map((i) => <li key={i}>{i}</li>)}</ul>
