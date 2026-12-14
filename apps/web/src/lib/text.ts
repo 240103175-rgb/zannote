@@ -22,7 +22,13 @@ export function highlightSupport(chunk: string, claim: string): { text: string; 
     score: new Set((p.match(WORDS) ?? []).filter((w) => w.length > 3).map(STEM).filter((s) => claimStems.has(s))).size,
   }));
   const best = Math.max(0, ...scored.map((s) => s.score));
-  return scored.map((s) => ({ text: s.text, hit: best >= 3 && s.score === best }));
+  // the line break after a sentence stays outside the highlighter, or it paints an empty line
+  return scored.flatMap((s) => {
+    if (!(best >= 3 && s.score === best)) return [{ text: s.text, hit: false }];
+    const body = s.text.trimEnd();
+    const tail = s.text.slice(body.length);
+    return tail ? [{ text: body, hit: true }, { text: tail, hit: false }] : [{ text: body, hit: true }];
+  });
 }
 
 /** "Трудовой кодекс Республики Казахстан" -> "ТК РК" for compact citation chips. */

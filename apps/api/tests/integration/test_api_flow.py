@@ -228,7 +228,9 @@ async def test_publish_answer_public_page(client: Any) -> None:
 async def test_logout_clears_cookie(client: Any) -> None:
     r = await client.post("/v1/auth/logout")
     assert r.status_code == 204
-    assert "zn_session=" in r.headers.get("set-cookie", "")
+    cleared = r.headers.get_list("set-cookie")
+    assert any(c.startswith("zn_session=") for c in cleared)
+    assert any(c.startswith("zn_signed_in=") for c in cleared)
 
 
 async def test_google_callback_rejects_bad_state(client: Any) -> None:
@@ -267,6 +269,8 @@ async def test_google_callback_creates_user_and_session(client: Any) -> None:
         )
     assert r.status_code == 307 and r.headers["location"].endswith("/app")
     assert "zn_session=" in r.headers["set-cookie"]
+    hint = next(c for c in r.headers.get_list("set-cookie") if c.startswith("zn_signed_in="))
+    assert "HttpOnly" not in hint and hint.startswith("zn_signed_in=1")
 
 
 async def test_health_endpoints(client: Any) -> None:

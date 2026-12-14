@@ -14,6 +14,9 @@ test("on a phone a tapped citation scrolls the article into view and back", asyn
   await expect(page).toHaveURL(/\/app\/n\//);
   await page.waitForLoadState("networkidle");
   for (const [title, text] of [["Трудовой кодекс РК", LABOR_LIMITS], ["Трудовой договор № 17", CONTRACT]]) {
+    // on a phone the add-document form folds away once the notebook has a document
+    const open = page.getByTestId("src-open");
+    if (await open.isVisible()) await open.click();
     await page.getByRole("tab", { name: "Текст" }).click();
     await page.getByTestId("src-title").fill(title!);
     await page.getByTestId("src-text").fill(text!);

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { API_URL, api, errorText, safeNext, type Providers } from "@/lib/api/client";
+import { hasSessionHint } from "@/lib/useMe";
 import { safeCheckoutUrl } from "@/lib/checkout";
 import styles from "./AuthForm.module.css";
 
@@ -59,7 +60,7 @@ function useAuthFlow(mode: Mode) {
     if (e) setErr(errorText({ detail: e }));
     api.GET("/v1/auth/providers").then(({ data }) => setProviders(data ?? null)).catch(() => setProviders(null));
     // already signed in? go straight on
-    api.GET("/v1/me").then(({ data }) => { if (data) void afterAuth(q); }).catch(() => undefined);
+    if (hasSessionHint()) api.GET("/v1/me").then(({ data }) => { if (data) void afterAuth(q); }).catch(() => undefined);
   }, []);
 
   const kept = new URLSearchParams(query ?? undefined);

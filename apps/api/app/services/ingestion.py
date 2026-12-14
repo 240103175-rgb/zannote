@@ -91,7 +91,12 @@ async def ingest_source(session: AsyncSession, llm: LLM, source_id: uuid.UUID) -
             span.set_attribute("chunks", len(drafts))
         except (RetryableError, CircuitOpenError, TimeoutError, httpx.TransportError) as exc:
             source.status, source.error = SourceStatus.failed_retryable, type(exc).__name__
-        except (UnsafeUrlError, ValueError, httpx.HTTPError) as exc:
+        except httpx.HTTPStatusError as exc:
+            source.status = SourceStatus.failed
+            source.error = f"fetch_http_{exc.response.status_code}"
+        except httpx.HTTPError:
+            source.status, source.error = SourceStatus.failed, "fetch_failed"
+        except (UnsafeUrlError, ValueError) as exc:
             source.status, source.error = SourceStatus.failed, str(exc)[:200]
         await session.commit()
         log.info(

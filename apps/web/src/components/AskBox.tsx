@@ -48,7 +48,7 @@ export const AskBox = memo(function AskBox({ notebookId, disabled, onAnswer, cla
         <textarea ref={box} id="q" rows={2} minLength={3} maxLength={2000} required value={q}
           onChange={(e) => setQ(e.target.value)} disabled={disabled}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
-          placeholder="Например: можно ли уволить сотрудника на больничном?  (нажмите / чтобы начать)" data-testid="question" />
+          placeholder="Например: можно ли уволить на больничном?" title="Клавиша / — быстро перейти к вопросу" data-testid="question" />
         <button className="btn" type="submit" disabled={asking || disabled} data-testid="ask">
           {asking ? "Ищем в источниках…" : "Спросить"}
         </button>

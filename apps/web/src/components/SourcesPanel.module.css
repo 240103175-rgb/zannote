@@ -6,6 +6,13 @@
 .status { font-size: var(--t-sm); color: var(--graphite); }
 .form { display: grid; gap: 10px; }
 .tabs { display: flex; gap: 4px; }
+.tabs button { white-space: nowrap; }
+.hint { font-size: var(--t-sm); color: var(--muted); }
+.open { display: none; width: 100%; }
+@media (max-width: 1080px) {
+  .open { display: inline-flex; }
+  .form[data-folded="true"] { display: none; }
+}
 .tabs button { font: 500 var(--t-sm) var(--sans); background: none; border: 1px solid var(--rule); border-radius: 4px; padding: 6px 8px; cursor: pointer; color: var(--graphite); }
 .tabs button[aria-selected="true"] { border-color: var(--ink); color: var(--ink); background: var(--sheet); }
 .del { justify-self: start; background: none; border: 0; padding: 0; font: 500 0.78rem var(--sans); color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }

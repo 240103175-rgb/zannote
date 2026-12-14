@@ -22,6 +22,14 @@ describe("highlightSupport", () => {
     expect(segs.filter((s) => s.hit).map((s) => s.text)).toEqual(["1. Не допускается расторжение договора в период нетрудоспособности."]);
     expect(segs.map((s) => s.text).join("")).toBe(chunk);
   });
+  it("keeps the trailing line break outside the highlight", () => {
+    const chunk = "1. Работник вправе расторгнуть трудовой договор, предупредив работодателя за месяц.\n\nДалее.";
+    const segs = highlightSupport(chunk, "работник вправе расторгнуть трудовой договор");
+    expect(segs.filter((s) => s.hit).map((s) => s.text)).toEqual([
+      "1. Работник вправе расторгнуть трудовой договор, предупредив работодателя за месяц.",
+    ]);
+    expect(segs.map((s) => s.text).join("")).toBe(chunk);
+  });
   it("marks nothing when overlap is weak", () => {
     expect(highlightSupport("Совсем другой текст.", "налог на имущество").some((s) => s.hit)).toBe(false);
   });

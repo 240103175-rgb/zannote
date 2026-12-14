@@ -9,7 +9,7 @@ import { UsageMeters } from "@/components/UsageMeters";
 import { UserMenu } from "@/components/UserMenu";
 import ui from "@/components/ui.module.css";
 import { PLAN_RU, api, errorText, formatDate, type Notebook, type Usage } from "@/lib/api/client";
-import { useMe } from "@/lib/useMe";
+import { hasSessionHint, useMe } from "@/lib/useMe";
 import { ROLE_RU, plural } from "@/lib/text";
 import styles from "./app.module.css";
 
@@ -24,6 +24,7 @@ export default function Notebooks() {
   const [removing, setRemoving] = useState<Notebook | null>(null);
 
   const load = useCallback(async () => {
+    if (!hasSessionHint()) return; // useMe is already sending the guest to /login
     const [nb, us] = await Promise.all([api.GET("/v1/notebooks"), api.GET("/v1/billing/usage")]);
     setItems(nb.data?.items ?? []);
     setUsage(us.data ?? null);
