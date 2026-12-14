@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
 import type { Answer } from "@/lib/api/client";
+import { excerpt } from "@/lib/text";
 
 const API = process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -27,7 +28,7 @@ export default async function PublicAnswer({ params }: { params: Promise<{ slug:
   if (!a) notFound();
   return (
     <>
-      <SiteHeader right={<Link href="/login?utm_source=public_answer" className="btn">Задать свой вопрос</Link>} />
+      <SiteHeader right={<Link href="/register?utm_source=public_answer" className="btn">Задать свой вопрос</Link>} />
       <main className="wrap" style={{ maxWidth: 760, paddingTop: 48, paddingBottom: 64 }}>
         <h1>{a.question}</h1>
         {a.sentences.map((s, i) => (
@@ -36,7 +37,7 @@ export default async function PublicAnswer({ params }: { params: Promise<{ slug:
             {s.citations.map((c) => (
               <blockquote key={c.chunk_id} style={{ margin: 0, borderLeft: "3px solid var(--seal)", paddingLeft: 16 }}>
                 <p className="muted" style={{ margin: 0, fontSize: "var(--t-sm)" }}>{c.source_title}, {c.path.replaceAll(" > ", ", ")}</p>
-                <p className="law" style={{ margin: "4px 0 0" }}>{c.snippet}…</p>
+                <p className="law" style={{ margin: "4px 0 0" }}>{excerpt(c.snippet)}</p>
               </blockquote>
             ))}
           </section>

@@ -14,7 +14,6 @@ type Mode = "login" | "register";
 export function AuthForm({ mode }: { mode: Mode }) {
   const flow = useAuthFlow(mode);
   const isLogin = mode === "login";
-  const intent = flow.query?.get("intent");
 
   return (
     <>
@@ -27,7 +26,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
           </div>
           <h1 className={styles.title}>{isLogin ? "С возвращением" : "Создайте аккаунт"}</h1>
           <p className={styles.sub}>{isLogin ? SUB_LOGIN : SUB_REGISTER}</p>
-          {intent && <p className={styles.note}>Сразу после этого откроем оплату тарифа {intent === "team" ? "«Команда»" : "Pro"}.</p>}
+          <ContextNotes query={flow.query} isLogin={isLogin} />
           <CredentialsForm mode={mode} flow={flow} />
           <AltProviders providers={flow.providers} busy={flow.busy} onDevLogin={flow.devLogin} />
           <p className={styles.switch}>
@@ -41,7 +40,26 @@ export function AuthForm({ mode }: { mode: Mode }) {
   );
 }
 
+/** Why the user is here: an invite to a shared notebook, or a paid plan waiting after sign-up. */
+function ContextNotes({ query, isLogin }: { query: URLSearchParams | null; isLogin: boolean }) {
+  const intent = query?.get("intent");
+  const invited = query?.get("next")?.startsWith("/join/") ?? false;
+  return (
+    <>
+      {invited && (
+        <p className={styles.note} data-testid="invite-note">
+          Вас пригласили в общий блокнот. {isLogin ? "Войдите" : "Зарегистрируйтесь"} — и он сразу откроется.
+        </p>
+      )}
+      {intent && <p className={styles.note}>Сразу после этого откроем оплату тарифа {intent === "team" ? "«Команда»" : "Pro"}.</p>}
+    </>
+  );
+}
+
 const SUB_LOGIN = "Войдите, чтобы открыть свои блокноты и проверки договоров.";
+// no self-service reset yet: support verifies the address and resets the password by hand
+const FORGOT_MAILTO = "mailto:support@zannote.kz?subject=" + encodeURIComponent("Восстановление пароля ZanNote")
+  + "&body=" + encodeURIComponent("Здравствуйте! Не могу войти в ZanNote. Почта аккаунта: ");
 const SUB_REGISTER = "Бесплатно: 3 проверки договоров и 50 вопросов в месяц. Карта не нужна.";
 
 type Flow = ReturnType<typeof useAuthFlow>;
@@ -128,6 +146,11 @@ function CredentialsForm({ mode, flow }: { mode: Mode; flow: Flow }) {
           onChange={(e) => set("email")(e.target.value)} placeholder="you@company.kz" data-testid="auth-email" />
       </div>
       <PasswordField isLogin={isLogin} value={fields.password} onChange={set("password")} show={showPw} toggle={() => setShowPw((v) => !v)} />
+      {isLogin && (
+        <p className={styles.forgot}>
+          <a href={FORGOT_MAILTO}>Забыли пароль?</a>
+        </p>
+      )}
       {!isLogin && (
         <div>
           <label htmlFor="password2">Повторите пароль</label>
