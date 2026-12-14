@@ -1,6 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
 import doc from "./doc.module.css";
+
+// Next adds noindex to every 404 itself
+export const metadata: Metadata = { title: "Страница не найдена — ZanNote" };
 
 export default function NotFound() {
   return (
