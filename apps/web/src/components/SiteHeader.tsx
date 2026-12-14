@@ -6,6 +6,8 @@ import styles from "./SiteHeader.module.css";
 export function SiteHeader({ right, tone = "light" }: { right?: React.ReactNode; tone?: "light" | "dark" }) {
   return (
     <header className={styles.header} data-tone={tone}>
+      {/* WCAG 2.4.1: the first Tab lands here; every page's <main> has id="main" */}
+      <a href="#main" className="skip-link">Перейти к содержанию</a>
       <div className={`wrap ${styles.row}`}>
         <Link href="/" className={styles.mark} aria-label="ZanNote, на главную">
           <svg viewBox="0 0 28 22" width="28" height="22" aria-hidden="true" className={styles.logo}>

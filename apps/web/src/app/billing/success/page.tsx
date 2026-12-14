@@ -22,7 +22,7 @@ export default function Success() {
   return (
     <>
       <SiteHeader />
-      <main className={`wrap ${styles.page}`} style={{ maxWidth: 620 }}>
+      <main id="main" className={`wrap ${styles.page}`} style={{ maxWidth: 620 }}>
         <div className={styles.summary} style={{ textAlign: "center", justifyItems: "center", padding: 40 }}>
           <div style={{ fontSize: 48 }} aria-hidden="true">{active ? "✅" : "⏳"}</div>
           <h1 data-testid="success-title">{active ? `Тариф ${PLAN_RU[sub.plan]} подключён` : "Подтверждаем оплату…"}</h1>

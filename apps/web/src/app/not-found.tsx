@@ -6,7 +6,7 @@ export default function NotFound() {
   return (
     <>
       <SiteHeader />
-      <main className={`wrap ${doc.notFound}`}>
+      <main id="main" className={`wrap ${doc.notFound}`}>
         <p className={doc.code}>404</p>
         <h1>Такой страницы нет</h1>
         <p className="muted">Возможно, ссылка устарела или в адресе опечатка.</p>

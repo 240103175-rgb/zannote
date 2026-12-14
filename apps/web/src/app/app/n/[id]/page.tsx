@@ -95,7 +95,7 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
   return (
     <>
       <SiteHeader right={<UserMenu extra={<Link href="/app" className="hide-sm">Все блокноты</Link>} />} />
-      <main className={styles.grid}>
+      <main id="main" className={styles.grid}>
         <aside className={styles.sources} aria-label="Источники">
           <Link href="/app" className={styles.crumb}>← Все блокноты</Link>
           <NotebookHeader nb={nb} setNb={setNb} canEdit={canEdit} editing={editingTitle} setEditing={setEditingTitle}
@@ -195,7 +195,7 @@ function MissingNotebook() {
   return (
     <>
       <SiteHeader right={<UserMenu extra={<Link href="/app">Все блокноты</Link>} />} />
-      <main className="wrap" style={{ paddingTop: 64, maxWidth: 560 }}>
+      <main id="main" className="wrap" style={{ paddingTop: 64, maxWidth: 560 }}>
         <h1>Блокнот не найден</h1>
         <p className="muted">Его удалили, или у вас нет доступа. Попросите владельца прислать приглашение.</p>
         <Link href="/app" className="btn">К моим блокнотам</Link>

@@ -30,7 +30,7 @@ export default function Landing() {
           />
         }
       />
-      <main>
+      <main id="main">
         {/* the desk: dark lamp-green, a pool of warm light, your contract under the lamp */}
         <div className={styles.desk}>
           <Snowfall rgb="246, 241, 228" count={46} />

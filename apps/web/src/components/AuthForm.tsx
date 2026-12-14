@@ -18,7 +18,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
   return (
     <>
       <SiteHeader />
-      <main className={styles.page}>
+      <main id="main" className={styles.page}>
         <div className={styles.card}>
           <div role="tablist" aria-label="Вход или регистрация" className={styles.tabs}>
             <Link role="tab" aria-selected={isLogin} href={`/login${flow.qs}`} data-testid="tab-login">Вход</Link>

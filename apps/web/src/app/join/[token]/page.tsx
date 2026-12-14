@@ -25,7 +25,7 @@ export default function Join({ params }: { params: Promise<{ token: string }> })
   return (
     <>
       <SiteHeader />
-      <main className="wrap" style={{ paddingTop: 56, maxWidth: 560 }}>
+      <main id="main" className="wrap" style={{ paddingTop: 56, maxWidth: 560 }}>
         {err ? (
           <>
             <h1 style={{ fontSize: "var(--t-lg)" }}>Не получилось открыть блокнот</h1>

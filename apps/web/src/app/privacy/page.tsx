@@ -10,7 +10,7 @@ export default function Privacy() {
   return (
     <>
       <SiteHeader right={<UserMenu />} />
-      <main className={`wrap ${doc.doc}`}>
+      <main id="main" className={`wrap ${doc.doc}`}>
         <h1>Политика конфиденциальности</h1>
         <p className={doc.updated}>Редакция от 13 декабря 2026 года</p>
         <h2>Какие данные мы храним</h2>

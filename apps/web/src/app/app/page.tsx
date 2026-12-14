@@ -47,7 +47,7 @@ export default function Notebooks() {
   return (
     <>
       <SiteHeader right={<UserMenu me={me} />} />
-      <main className="wrap">
+      <main id="main" className="wrap">
         <div className={styles.listHead}>
           <div>
             <h1>Блокноты</h1>
