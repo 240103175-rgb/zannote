@@ -50,6 +50,7 @@ api:
     steps: [10, 30, 60]
     maxErrorRate: 0.02     # abort + roll back if 5xx ratio > 2 % during analysis
     maxP95Seconds: 1.5
+    maxUnavailable: 0      # keep every old pod until its replacement is ready
 
 worker:
   replicas: 1
