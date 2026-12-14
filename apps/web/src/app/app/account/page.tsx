@@ -39,7 +39,7 @@ export default function Account() {
   return (
     <>
       <SiteHeader right={<UserMenu me={me} extra={<Link href="/app" className="hide-sm">Мои блокноты</Link>} />} />
-      <main className={`wrap ${styles.page}`}>
+      <main id="main" className={`wrap ${styles.page}`}>
         <h1>Аккаунт</h1>
         {!me ? (
           <p className="muted">Загружаем…</p>

@@ -29,7 +29,7 @@ export default async function PublicAnswer({ params }: { params: Promise<{ slug:
   return (
     <>
       <SiteHeader right={<Link href="/register?utm_source=public_answer" className="btn">Задать свой вопрос</Link>} />
-      <main className="wrap" style={{ maxWidth: 760, paddingTop: 48, paddingBottom: 64 }}>
+      <main id="main" className="wrap" style={{ maxWidth: 760, paddingTop: 48, paddingBottom: 64 }}>
         <h1>{a.question}</h1>
         {a.sentences.map((s, i) => (
           <section key={i} style={{ marginBottom: 28 }}>

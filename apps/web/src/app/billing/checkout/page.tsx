@@ -62,7 +62,7 @@ export default function Checkout() {
   return (
     <>
       <SiteHeader right={<UserMenu me={me} />} />
-      <main className={`wrap ${styles.page}`}>
+      <main id="main" className={`wrap ${styles.page}`}>
         <Link href="/pricing" className={styles.back}>← Все тарифы</Link>
         <div className={styles.grid}>
           <section className={styles.summary} aria-labelledby="order-h">

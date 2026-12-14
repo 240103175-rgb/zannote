@@ -10,7 +10,7 @@ export default function Terms() {
   return (
     <>
       <SiteHeader right={<UserMenu />} />
-      <main className={`wrap ${doc.doc}`}>
+      <main id="main" className={`wrap ${doc.doc}`}>
         <h1>Условия использования</h1>
         <p className={doc.updated}>Редакция от 13 декабря 2026 года</p>
         <h2>1. Что такое ZanNote</h2>

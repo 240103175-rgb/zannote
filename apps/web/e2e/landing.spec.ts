@@ -10,3 +10,15 @@ test("landing shows the contract-review demo and pricing with checkout intent", 
   await expect(page.getByTestId("checkout-pro")).toBeVisible();
   await page.screenshot({ path: info.outputPath("landing.png"), fullPage: true });
 });
+
+test("the first Tab offers a skip link to the page content", async ({ page }) => {
+  await page.goto("/pricing");
+  await page.waitForLoadState("networkidle");
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Перейти к содержанию" });
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeInViewport();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#main$/);
+  await expect(page.locator("main#main")).toBeInViewport();
+});

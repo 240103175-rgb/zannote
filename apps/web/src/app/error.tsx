@@ -14,7 +14,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
   return (
     <>
       <SiteHeader />
-      <main className={`wrap ${doc.notFound}`}>
+      <main id="main" className={`wrap ${doc.notFound}`}>
         <p className={doc.code} aria-hidden="true">Упс</p>
         <h1>Что-то пошло не так</h1>
         <p className="muted">

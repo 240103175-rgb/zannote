@@ -24,7 +24,7 @@ export default function Pricing() {
   return (
     <>
       <SiteHeader right={<UserMenu />} />
-      <main>
+      <main id="main">
         <section className={`wrap ${styles.pricing}`} aria-labelledby="pricing-h" style={{ paddingTop: 56 }}>
           <h1 id="pricing-h">Тарифы</h1>
           <p className="muted" style={{ maxWidth: "60ch" }}>
