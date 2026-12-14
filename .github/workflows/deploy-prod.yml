@@ -52,6 +52,26 @@ jobs:
           # fails at once with NotFound, so wait for the object to exist first.
           for i in $(seq 1 60); do kubectl -n zannote-prod get rollout/zannote-prod-api >/dev/null 2>&1 && break; sleep 5; done
           kubectl -n zannote-prod wait --for=jsonpath='{.status.phase}'=Healthy rollout/zannote-prod-api --timeout=15m
+      - name: Public endpoint status (informational)
+        # Runs on success and failure: is the domain delegated, are the TLS certificates issued,
+        # and does the site answer at the ingress IP even before DNS works? Never fails the job.
+        if: always() && steps.yc.outcome == 'success'
+        env: { YC_TOKEN: "${{ steps.yc.outputs.iam-token }}" }
+        run: |
+          echo "NS zannote.kz: $(dig +short NS zannote.kz @1.1.1.1 | tr '\n' ' ')"
+          for h in zannote.kz app.zannote.kz api.zannote.kz; do echo "A $h: $(dig +short A $h @1.1.1.1 | tr '\n' ' ')"; done
+          # Let's Encrypt HTTP-01 only passes once the names resolve to the ingress.
+          kubectl -n zannote-prod get certificate 2>/dev/null || true
+          kubectl -n zannote-prod get challenge -o jsonpath='{range .items[*]}{.spec.dnsName}: {.status.state} {.status.reason}{"\n"}{end}' 2>/dev/null || true
+          IP=$(kubectl -n zannote-prod get ingress -o jsonpath='{.items[0].status.loadBalancer.ingress[0].ip}' 2>/dev/null || true)
+          echo "ingress IP: ${IP:-unknown}"
+          [ -n "$IP" ] || exit 0
+          for u in zannote.kz/ zannote.kz/pricing api.zannote.kz/healthz api.zannote.kz/readyz; do
+            curl -sk -o /dev/null -m 15 -w "https://$u -> %{http_code}\n" --resolve "${u%%/*}:443:$IP" "https://$u" || echo "https://$u -> no answer"
+          done
+          for h in zannote.kz api.zannote.kz; do
+            echo "cert $h: $(openssl s_client -connect "$IP:443" -servername "$h" </dev/null 2>/dev/null | openssl x509 -noout -issuer -enddate 2>/dev/null | tr '\n' ' ')"
+          done
       - name: Diagnostics (on failure)
         if: failure() && steps.yc.outcome == 'success'
         env: { YC_TOKEN: "${{ steps.yc.outputs.iam-token }}" }
