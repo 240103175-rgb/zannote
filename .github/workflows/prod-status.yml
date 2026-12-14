@@ -1,0 +1,24 @@
+# On-demand "is prod reachable?" without building or deploying: DNS delegation, TLS certificates
+# and ACME challenges, ingress-nginx pods/Service/events, and HTTP answers at the ingress IP.
+# Read-only (the CI identity can only view the cluster and patch the zannote Argo CD apps).
+name: prod-status
+on:
+  workflow_dispatch: {}
+permissions: { contents: read, id-token: write }
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    environment: production  # the workload identity federation trusts this environment only
+    env:
+      YC_CI_SA_ID: "${{ vars.YC_CI_SA_ID || 'b2boh1cob3qvhigngogo' }}"
+      YC_CLUSTER_ID: "${{ vars.YC_CLUSTER_ID || 'b87v30it557gnkhm6bpk' }}"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - id: yc
+        uses: ./.github/actions/yc-oidc
+        with: { service-account-id: "${{ env.YC_CI_SA_ID }}" }
+      - name: Status
+        env: { YC_TOKEN: "${{ steps.yc.outputs.iam-token }}" }
+        run: |
+          scripts/ci/k8s-credentials.sh
+          scripts/ci/prod-status.sh
