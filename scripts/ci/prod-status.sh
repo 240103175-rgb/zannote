@@ -24,6 +24,35 @@ kubectl -n ingress-nginx get svc ingress-nginx-controller \
 kubectl -n ingress-nginx get events --sort-by=.lastTimestamp 2>&1 | tail -10 || true
 kubectl -n ingress-nginx logs deploy/ingress-nginx-controller --tail=15 2>&1 | cut -c1-300 || true
 
+section "Inside the cluster: NodePorts on the controller's node, and its public address"
+# A throwaway curl pod pinned to the node that runs ingress-nginx. If the NodePorts answer here but
+# not from the internet, the cloud security group / load balancer is the problem, not Kubernetes.
+CNODE=$(kubectl -n ingress-nginx get pod -l app.kubernetes.io/component=controller -o jsonpath='{.items[0].spec.nodeName}' 2>/dev/null || true)
+CHOST=$(kubectl -n ingress-nginx get pod -l app.kubernetes.io/component=controller -o jsonpath='{.items[0].status.hostIP}' 2>/dev/null || true)
+echo "controller node: ${CNODE:-?} (${CHOST:-?})"
+PROBE_OUT=""
+if [ -n "$CNODE" ] && [ -n "$CHOST" ]; then
+  kubectl -n ingress-nginx delete pod zn-probe --ignore-not-found --wait=true >/dev/null 2>&1 || true
+  PROBE="for u in http://$CHOST:32028/ https://$CHOST:31380/ http://$CHOST:31527/healthz http://${IP_HINT:-5.35.104.80}/; do echo \"\$u -> \$(curl -sk -o /dev/null -m 5 -w '%{http_code}' \$u)\"; done; echo \"node external ip: \$(curl -s -m 3 -H Metadata-Flavor:Google http://169.254.169.254/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip)\""
+  export PROBE
+  overrides=$(jq -nc --arg n "$CNODE" '{spec:{nodeName:$n,restartPolicy:"Never",securityContext:{runAsNonRoot:true,runAsUser:100,seccompProfile:{type:"RuntimeDefault"}},containers:[{name:"zn-probe",image:"curlimages/curl:8.11.1",command:["sh","-c",env.PROBE],securityContext:{allowPrivilegeEscalation:false,capabilities:{drop:["ALL"]}},resources:{requests:{cpu:"10m",memory:"16Mi"},limits:{memory:"64Mi"}}}]}}')
+  if kubectl -n ingress-nginx run zn-probe --image=curlimages/curl:8.11.1 --restart=Never --overrides="$overrides" >/dev/null 2>&1; then
+    kubectl -n ingress-nginx wait pod/zn-probe --for=jsonpath='{.status.phase}'=Succeeded --timeout=90s >/dev/null 2>&1 || true
+    PROBE_OUT=$(kubectl -n ingress-nginx logs zn-probe 2>&1)
+    echo "$PROBE_OUT"
+    kubectl -n ingress-nginx delete pod zn-probe --ignore-not-found --wait=false >/dev/null 2>&1 || true
+  else
+    echo "cannot start a probe pod: $(kubectl -n ingress-nginx auth can-i create pods 2>&1)"
+  fi
+fi
+NODE_EXT=$(sed -n 's/^node external ip: *//p' <<<"$PROBE_OUT" | tr -d '[:space:]')
+if [ -n "$NODE_EXT" ]; then
+  section "From the internet straight to the node's public IP ($NODE_EXT), bypassing the load balancer"
+  for u in "http://$NODE_EXT:32028/" "https://$NODE_EXT:31380/" "http://$NODE_EXT:31527/healthz" "http://$NODE_EXT/"; do
+    echo "$u -> $(curl -sk -o /dev/null -m 10 -w '%{http_code}' "$u" 2>/dev/null)"
+  done
+fi
+
 section "Requests straight to the ingress IP (bypassing DNS)"
 IP=$(kubectl -n "$NS" get ingress -o jsonpath='{.items[0].status.loadBalancer.ingress[0].ip}' 2>/dev/null || true)
 echo "ingress IP: ${IP:-unknown}"
