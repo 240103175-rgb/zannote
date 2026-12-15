@@ -33,6 +33,7 @@ HYBRID_SQL = text(
         SELECT id, 1 - (embedding <=> CAST(:qvec AS vector)) AS sim,
                row_number() OVER (ORDER BY embedding <=> CAST(:qvec AS vector)) AS r
         FROM chunk WHERE notebook_id = :nb AND source_id <> ALL(CAST(:excl AS uuid[]))
+          AND CAST(:usevec AS boolean) AND embedding IS NOT NULL
         ORDER BY embedding <=> CAST(:qvec AS vector) LIMIT :k
     ), fts AS (
         SELECT id, NULL::float AS sim,
@@ -108,7 +109,7 @@ async def hybrid_search(
     session: AsyncSession,
     notebook_id: uuid.UUID,
     query: str,
-    query_vec: list[float],
+    query_vec: list[float] | None,
     *,
     candidates: int,
     top_k: int,
@@ -119,7 +120,9 @@ async def hybrid_search(
         res = await session.execute(
             HYBRID_SQL,
             {
-                "qvec": str(query_vec),
+                # No query vector (embedding quota out, #238): full-text search alone.
+                "qvec": str(query_vec) if query_vec is not None else None,
+                "usevec": query_vec is not None,
                 "nb": notebook_id,
                 "k": candidates,
                 "tsq": build_tsquery(query),

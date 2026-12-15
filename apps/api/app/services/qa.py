@@ -63,7 +63,13 @@ async def ask(
     session.add(q)
     await session.flush()
 
-    qvec = (await llm.embed([text]))[0]
+    qvec: list[float] | None
+    try:
+        qvec = (await llm.embed([text]))[0]
+    except (RetryableError, CircuitOpenError, TimeoutError) as exc:
+        # Embedding quota/outage must not take Q&A down: answer from full-text search (#238).
+        log.warning("query_embed_unavailable", question_id=str(q.id), error=type(exc).__name__)
+        qvec = None
     chunks = await hybrid_search(
         session,
         notebook_id,

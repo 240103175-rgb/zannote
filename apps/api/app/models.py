@@ -189,7 +189,9 @@ class Chunk(Base):
     tsv: Mapped[Any] = mapped_column(
         TSVECTOR, Computed("to_tsvector('simple', path || ' ' || text)", persisted=True)
     )
-    embedding: Mapped[list[float]] = mapped_column(Vector(EMBED_DIM))
+    # NULL while the embedding quota is out: full-text search still finds the chunk and the
+    # worker's backfill cron adds the vector later (#238).
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBED_DIM), nullable=True)
 
 
 class Question(Base):
