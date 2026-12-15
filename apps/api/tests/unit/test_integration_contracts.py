@@ -132,6 +132,7 @@ async def test_gemini_4xx_surfaces_google_reason_not_fetch_error() -> None:
     with pytest.raises(LLMRejectedError) as ei:
         await GeminiLLM(settings()).embed(["x"])
     assert ei.value.code == "llm_http_403:API_KEY_SERVICE_BLOCKED"
+    assert ei.value.detail == "Method doesn't allow unregistered callers"
 
 
 @respx.mock

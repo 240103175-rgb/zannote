@@ -94,7 +94,7 @@ async def ingest_source(session: AsyncSession, llm: LLM, source_id: uuid.UUID) -
         except LLMRejectedError as exc:
             # Our model provider refused us (key/region/API config) — not the user's document.
             source.status, source.error = SourceStatus.failed, exc.code
-            log.error("llm_rejected", source_id=str(source.id), code=exc.code)
+            log.error("llm_rejected", source_id=str(source.id), code=exc.code, detail=exc.detail)
         except httpx.HTTPStatusError as exc:
             source.status = SourceStatus.failed
             source.error = f"fetch_http_{exc.response.status_code}"

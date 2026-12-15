@@ -34,11 +34,21 @@ class LLMRejectedError(httpx.HTTPStatusError):
             f"gemini {response.status_code}", request=response.request, response=response
         )
         self.reason = _google_reason(response)
+        self.detail = _google_message(response)
 
     @property
     def code(self) -> str:
         base = f"llm_http_{self.response.status_code}"
         return f"{base}:{self.reason}" if self.reason else base
+
+
+def _google_message(response: httpx.Response) -> str:
+    """Google's own `error.message` (service text, never our prompt), truncated for logs."""
+    try:
+        msg = response.json().get("error", {}).get("message", "")
+    except (ValueError, AttributeError):
+        return ""
+    return msg[:200] if isinstance(msg, str) else ""
 
 
 def _google_reason(response: httpx.Response) -> str:
