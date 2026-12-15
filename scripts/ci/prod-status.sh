@@ -33,6 +33,8 @@ for d in worker api; do
   echo "--- $d (errors, last 200 lines)"
   kubectl -n "$NS" logs -l app=$d --tail=200 --max-log-requests=10 2>&1 | grep -iE "error|exception|traceback|failed|circuit|refused|denied|403|429|5[0-9][0-9]" | tail -15 | cut -c1-300 || true
 done
+echo "--- worker: law library progress"
+kubectl -n "$NS" logs -l app=worker --tail=2000 --max-log-requests=10 2>&1 | grep -E "library|source_ingested" | tail -15 | cut -c1-300 || true
 
 section "Inside the cluster: NodePorts on the controller's node, and its public address"
 # A throwaway curl pod pinned to the node that runs ingress-nginx. If the NodePorts answer here but
