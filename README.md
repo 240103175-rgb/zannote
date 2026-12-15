@@ -14,7 +14,8 @@ adilet.zan.kz — ZanNote is for *your* documents; see `docs/product/competitive
 
 **Try it in the browser:** the button starts the full stack in a GitHub Codespace (test mode:
 dev login, fake LLM and payments, no keys needed). First start takes ~5 minutes; the site opens
-on port 3000.
+on port 3000. For live Gemini answers, add a Codespaces secret `ZN_GEMINI_API_KEY`
+(GitHub → Settings → Codespaces → Secrets, grant this repository) before starting.
 
 | | |
 |---|---|
