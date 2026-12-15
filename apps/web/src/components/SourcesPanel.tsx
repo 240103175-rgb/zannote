@@ -43,6 +43,15 @@ function StatusLine({ s }: { s: Source }) {
 }
 
 type Mode = "adilet" | "file" | "text";
+
+/** The codes people ask about most: one tap fills the link instead of hunting for it on adilet. */
+export const POPULAR_LAWS: { label: string; url: string }[] = [
+  { label: "Трудовой кодекс", url: "https://adilet.zan.kz/rus/docs/K1500000414" },
+  { label: "ГК, общая часть", url: "https://adilet.zan.kz/rus/docs/K940001000_" },
+  { label: "ГК, особенная часть", url: "https://adilet.zan.kz/rus/docs/K990000409_" },
+  { label: "КоАП", url: "https://adilet.zan.kz/rus/docs/K1400000235" },
+  { label: "О защите прав потребителей", url: "https://adilet.zan.kz/rus/docs/Z100000274_" },
+];
 const TAB_LABEL: Record<Mode, string> = { adilet: "adilet.zan.kz", file: "Файл", text: "Текст" };
 
 /** Source errors are stable codes from the API; say what happened and what to do. */
@@ -106,8 +115,18 @@ function SourceFields({ mode, url, setUrl, title, setTitle, text, setText, setFi
   return (
     <>
       {mode === "adilet" && (
-        <input type="url" required value={url} onChange={(e) => setUrl(e.target.value)}
-          placeholder="https://adilet.zan.kz/rus/docs/K1500000414" aria-label="Ссылка на документ" />
+        <>
+          <input type="url" required value={url} onChange={(e) => setUrl(e.target.value)}
+            placeholder="https://adilet.zan.kz/rus/docs/K1500000414" aria-label="Ссылка на документ" data-testid="src-url" />
+          <div className={styles.presets} role="group" aria-label="Популярные законы">
+            {POPULAR_LAWS.map((l) => (
+              <button key={l.url} type="button" aria-pressed={url === l.url} onClick={() => setUrl(l.url)}
+                data-testid="law-preset">
+                {l.label}
+              </button>
+            ))}
+          </div>
+        </>
       )}
       {mode === "file" && (
         <>
