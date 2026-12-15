@@ -17,6 +17,11 @@ test("empty notebook guides, the asked question shows progress, a failed one com
   await expect(page.getByTestId("question")).toBeDisabled();
   await expect(page.getByTestId("question")).toHaveAttribute("placeholder", /добавьте документ/);
 
+  // popular codes fill the adilet link in one tap
+  await page.getByTestId("law-preset").filter({ hasText: "Трудовой кодекс" }).click();
+  await expect(page.getByTestId("src-url")).toHaveValue("https://adilet.zan.kz/rus/docs/K1500000414");
+  await expect(page.getByTestId("law-preset").filter({ hasText: "Трудовой кодекс" })).toHaveAttribute("aria-pressed", "true");
+
   await page.getByRole("tab", { name: "Текст" }).click();
   await page.getByTestId("src-title").fill("Трудовой кодекс РК");
   await page.getByTestId("src-text").fill(LABOR_CODE);
