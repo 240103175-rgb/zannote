@@ -1,0 +1,6 @@
+{
+  "db_cpu": "—%",
+  "db_connections": "6",
+  "api_replicas": "1",
+  "cost_estimate": "see docs/infra/finops.md"
+}
