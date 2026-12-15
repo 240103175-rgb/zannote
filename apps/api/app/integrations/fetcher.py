@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
+import ssl
 from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
@@ -17,6 +20,22 @@ ADILET_HOSTS = {"adilet.zan.kz", "www.adilet.zan.kz"}
 MAX_BYTES = 15 * 1024 * 1024
 _CANDIDATE_SELECTORS = ("div.container_gamma", "div#text", "div.text", "article", "main")
 _breaker = CircuitBreaker("adilet", failure_threshold=3, reset_after_s=60)
+
+
+# adilet.zan.kz serves its leaf certificate without the intermediate (browsers fetch it via AIA;
+# httpx does not), so every fetch failed with "unable to get local issuer certificate". We ship
+# that public intermediate (GoGetSSL G2 ... CA-1, issued by DigiCert Global Root G2, valid to
+# 2032-06-22, sha256 8A:AD:F0:68:...:3F:3E:72) and trust it on top of the normal CA bundle.
+_EXTRA_CA = Path(__file__).parent / "certs" / "gogetssl-g2-tls-rsa4096-2022-ca1.pem"
+
+
+@cache
+def tls_context() -> ssl.SSLContext:
+    import certifi
+
+    ctx = ssl.create_default_context(cafile=certifi.where())
+    ctx.load_verify_locations(cafile=str(_EXTRA_CA))
+    return ctx
 
 
 class UnsafeUrlError(ValueError):
@@ -68,7 +87,9 @@ def html_to_text(html: str) -> tuple[str, str]:
 async def fetch_document(url: str, client: httpx.AsyncClient | None = None) -> Fetched:
     await assert_public_url(url)
     own = client is None
-    c = client or httpx.AsyncClient(follow_redirects=True, headers={"User-Agent": "ZanNoteBot/0.1"})
+    c = client or httpx.AsyncClient(
+        follow_redirects=True, headers={"User-Agent": "ZanNoteBot/0.1"}, verify=tls_context()
+    )
 
     async def _get() -> httpx.Response:
         r = await c.get(url)
