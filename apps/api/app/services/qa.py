@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.resilience import CircuitOpenError, RetryableError
-from app.integrations.gemini import LLM
+from app.integrations.gemini import LLM, LLMRejectedError
 from app.models import Answer, AnswerStatus, Channel, Chunk, Citation, Question, Source
 from app.schemas import AnswerOut, CitationOut, SentenceOut
 from app.services import quota
@@ -82,6 +82,10 @@ async def ask(
                 status = AnswerStatus.ok
                 payload = _sentences_payload(v.sentences, {str(c.chunk_id): c for c in chunks})
         except (RetryableError, CircuitOpenError, TimeoutError):
+            status = AnswerStatus.llm_unavailable
+        except LLMRejectedError as exc:
+            # Provider refused us (key/region/model config): not the user's fault, never a 500.
+            log.error("llm_rejected", question_id=str(q.id), code=exc.code, detail=exc.detail)
             status = AnswerStatus.llm_unavailable
 
     latency_ms = int((time.perf_counter() - started) * 1000)

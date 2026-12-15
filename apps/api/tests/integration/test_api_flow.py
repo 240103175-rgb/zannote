@@ -346,3 +346,27 @@ async def test_rename_delete_notebook_and_usage(client: Any) -> None:
     ]
     assert (await client.delete(f"/v1/notebooks/{nb}", headers=h)).status_code == 204
     assert (await client.get(f"/v1/notebooks/{nb}", headers=h)).status_code == 404
+
+
+async def test_provider_refusal_is_llm_unavailable_not_500(client: Any, monkeypatch: Any) -> None:
+    """Regression #218: a Gemini 4xx on generation crashed POST /questions with a 500."""
+    import httpx
+
+    from app.integrations.gemini import FakeLLM, LLMRejectedError
+
+    async def refuse(*_: Any, **__: Any) -> Any:
+        req = httpx.Request("POST", "https://relay.example/v1beta/models/m:generateContent")
+        raise LLMRejectedError(
+            httpx.Response(400, json={"error": {"status": "INVALID_ARGUMENT"}}, request=req)
+        )
+
+    monkeypatch.setattr(FakeLLM, "answer", refuse)
+    h = await login(client)
+    nb = await notebook_with_code(client, h)
+    r = await client.post(
+        f"/v1/notebooks/{nb}/questions",
+        json={"text": "Можно ли расторгнуть договор в период нетрудоспособности работника?"},
+        headers=h,
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["status"] == "llm_unavailable"

@@ -28,7 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
 from app.core.resilience import CircuitOpenError, RetryableError
-from app.integrations.gemini import LLM, Judgement
+from app.integrations.gemini import LLM, Judgement, LLMRejectedError
 from app.models import (
     Chunk,
     ClauseFinding,
@@ -241,10 +241,20 @@ async def run_review(
             await _judge_all(session, llm, settings, review, to_judge)
             review.clause_done = len(clauses)
             review.status = ReviewStatus.done
-        except (ValueError, RetryableError, CircuitOpenError, TimeoutError) as exc:
+        except (
+            ValueError,
+            RetryableError,
+            CircuitOpenError,
+            TimeoutError,
+            LLMRejectedError,
+        ) as exc:
             await session.rollback()
             await session.refresh(review)
             reason = str(exc)[:200] if isinstance(exc, ValueError) else "llm_unavailable"
+            if isinstance(exc, LLMRejectedError):
+                log.error(
+                    "llm_rejected", review_id=str(review.id), code=exc.code, detail=exc.detail
+                )
             review.status, review.error = ReviewStatus.failed, reason
             await quota.refund_review(session, review.user_id, _period(review))
         review.finished_at = datetime.now(UTC)

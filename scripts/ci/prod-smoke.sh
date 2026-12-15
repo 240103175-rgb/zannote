@@ -32,7 +32,7 @@ echo "source status: $st after ~$((i*3)) s"
 ANS=$(j -X POST "$API/v1/notebooks/$NB/questions" -d '{"text":"Можно ли уволить работника, пока он на больничном?"}')
 echo "answer: status=$(jq -r .status <<<"$ANS") latency_ms=$(jq -r .latency_ms <<<"$ANS") sentences=$(jq '.sentences|length' <<<"$ANS") cited_sentences=$(jq '[.sentences[]|select(.citations|length>0)]|length' <<<"$ANS")"
 echo "cited articles: $(jq -r '[.sentences[].citations[]? | .path] | unique | join(", ")' <<<"$ANS")"
-[ "$(jq -r .status <<<"$ANS")" = ok ] || exit 1
+[ "$(jq -r .status <<<"$ANS")" = ok ] || { echo "answer body: $(head -c 400 <<<"$ANS")"; exit 1; }
 [ "$(jq '[.sentences[]|select(.citations|length==0)]|length' <<<"$ANS")" = 0 ] || { echo "uncited sentence"; exit 1; }
 AID=$(jq -r .id <<<"$ANS")
 SLUG=$(j -X POST "$API/v1/answers/$AID/publish" | jq -r '.public_slug // .slug // empty')
