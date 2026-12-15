@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from typing import Any, ClassVar
 
-from arq import func
+from arq import cron, func
 from arq.connections import RedisSettings
 from arq.constants import (
     default_queue_name,
@@ -20,7 +20,7 @@ from app.core.telemetry import configure_logging, configure_tracing
 from app.db import get_sessionmaker
 from app.integrations.gemini import get_llm
 from app.models import SourceStatus
-from app.services.ingestion import ingest_source
+from app.services.ingestion import backfill_embeddings, ingest_source
 from app.services.library import seed_library, seed_slugs
 from app.services.review import run_review
 
@@ -41,6 +41,12 @@ async def review(ctx: dict[str, Any], review_id: str) -> str:
     async with get_sessionmaker()() as session:
         status = await run_review(session, get_llm(settings), settings, uuid.UUID(review_id))
     return status.value
+
+
+async def backfill(ctx: dict[Any, Any], *_: Any, **__: Any) -> int:
+    """Cron: add vectors to chunks stored while the embedding quota was out (#238)."""
+    async with get_sessionmaker()() as session:
+        return await backfill_embeddings(session, get_llm(get_settings()))
 
 
 async def library(ctx: dict[Any, Any], *_: Any, **__: Any) -> dict[str, str]:
@@ -78,6 +84,10 @@ class WorkerSettings:
         ingest,
         review,
         func(library, timeout=4 * 3600, max_tries=1, keep_result=0),
+    ]
+    # Every 2 minutes, one 100-text batch: half the free per-minute embedding quota at most.
+    cron_jobs: ClassVar[list[Any]] = [
+        cron(backfill, minute=set(range(0, 60, 2)), timeout=300, keep_result=0)
     ]
     on_startup = startup
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)

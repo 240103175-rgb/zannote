@@ -92,7 +92,7 @@ class PatientLLM:
     """
 
     def __init__(
-        self, inner: LLM, *, wait_s: float = 30.0, tries: int = 30, pace_s: float = 0.0
+        self, inner: LLM, *, wait_s: float = 30.0, tries: int = 4, pace_s: float = 0.0
     ) -> None:
         self.inner, self.wait_s, self.tries, self.pace_s = inner, wait_s, tries, pace_s
 
