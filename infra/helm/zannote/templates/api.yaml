@@ -23,8 +23,12 @@ spec:
         {{- end }}
   {{- else }}
   strategy:
+    {{- with .Values.api.strategy }}
+    {{- toYaml . | nindent 4 }}
+    {{- else }}
     type: RollingUpdate
     rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+    {{- end }}
   {{- end }}
   template:
     metadata:
