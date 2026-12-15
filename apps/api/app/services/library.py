@@ -101,6 +101,7 @@ class PatientLLM:
             except (RetryableError, CircuitOpenError, TimeoutError, httpx.TransportError):
                 if attempt == self.tries:
                     raise
+                log.warning("library_embed_waiting", attempt=attempt, wait_s=self.wait_s)
                 await asyncio.sleep(self.wait_s)
         raise RuntimeError("unreachable")
 
@@ -150,6 +151,7 @@ async def seed_library(session: AsyncSession, llm: LLM) -> dict[str, str]:
             session.add(src)
             await session.commit()
         if src.status != SourceStatus.ready:
+            log.info("library_law_seeding", slug=law.slug)
             status = await ingest_source(session, PatientLLM(llm), src.id)
             await session.refresh(src)
             log.info("library_law_seeded", slug=law.slug, status=status.value, error=src.error)
