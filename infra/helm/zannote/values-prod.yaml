@@ -7,6 +7,8 @@ config:
   # Google refuses Gemini to Yandex Cloud egress ("User location is not supported"); call it via
   # the allow-listed relay in infra/gemini-proxy (no key stored there; ours passes through).
   ZN_GEMINI_BASE_URL: https://zannote-gemin.g4256wsyt2.workers.dev/v1beta
+  # accounts allowed into /app/admin (#265): account ids, comma-separated
+  ZN_ADMINS: af94353f-2480-40a9-b313-c8921d1ada94
 # Grant sizing (infra/terraform/profiles/grant.tfvars: one 2 vCPU / 4 GB apps node). Two replicas of
 # api and web plus the canary surge did not fit next to Argo CD / ESO / cert-manager. Raise together
 # with apps_nodes before a load-test tier (docs/infra/finops.md).
