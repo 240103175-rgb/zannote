@@ -23,8 +23,9 @@ TXT
 )
 SRC=$(jq -n --arg t "$LAW" '{title:"ТК РК (выдержка)", text:$t}' | j -X POST "$API/v1/notebooks/$NB/sources/text" -d @- | jq -r .id); echo "source $SRC"
 for i in $(seq 1 60); do
-  st=$(j "$API/v1/notebooks/$NB/sources" | jq -r --arg id "$SRC" '.items[] | select(.id==$id) | .status')
-  [ "$st" = ready ] && break; [ "$st" = failed ] && { echo "ingestion failed"; exit 1; }; sleep 3
+  row=$(j "$API/v1/notebooks/$NB/sources" | jq -c --arg id "$SRC" '.items[] | select(.id==$id) | {status, error}')
+  st=$(jq -r .status <<<"$row")
+  [ "$st" = ready ] && break; [ "$st" = failed ] && { echo "ingestion failed: $row"; exit 1; }; sleep 3
 done
 echo "source status: $st after ~$((i*3)) s"
 [ "$st" = ready ] || exit 1
