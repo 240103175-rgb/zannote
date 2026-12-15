@@ -1,0 +1,88 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { SiteFooter } from "@/components/SiteFooter";
+import { SiteHeader } from "@/components/SiteHeader";
+import { UserMenu } from "@/components/UserMenu";
+import { buildToc, type LawArticle } from "@/lib/law";
+import { formatDate } from "@/lib/api/client";
+import { AddLawToNotebook, ArticleTools, FindInLaw, ScrollToArticle } from "../LawTools";
+import styles from "../library.module.css";
+
+const API = process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+
+type LawText = { slug: string; title: string; summary: string; url: string; loaded_at: string | null; articles: LawArticle[] };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ article?: string; from?: string }> };
+
+async function load(slug: string): Promise<LawText | null> {
+  const r = await fetch(`${API}/v1/library/${encodeURIComponent(slug)}/text`, { next: { revalidate: 3600 } });
+  return r.ok ? ((await r.json()) as LawText) : null;
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const law = await load((await params).slug);
+  return law ? { title: `${law.title} — по статьям | ZanNote`, description: law.summary } : {};
+}
+
+/** Back to where the reader came from (search results), or to the library. Same-site only. */
+function backHref(from: string | undefined): string {
+  return from && from.startsWith("/library") && !from.startsWith("//") ? from : "/library";
+}
+
+/** A law read article by article from ZanNote's own database (#270). */
+export default async function LawPage({ params, searchParams }: Props) {
+  const { slug } = await params;
+  const { article, from } = await searchParams;
+  const law = await load(slug);
+  if (!law) notFound();
+  const toc = buildToc(law.articles);
+  const back = backHref(from);
+  return (
+    <>
+      <SiteHeader right={<UserMenu />} />
+      <main id="main" className={`wrap ${styles.page}`}>
+        <nav className={styles.crumbs} aria-label="Навигация">
+          <Link href="/library">Библиотека</Link><span>›</span><span>{law.title}</span>
+        </nav>
+        <Link href={back} className={styles.back} data-testid="law-back">← {back === "/library" ? "Все законы" : "К результатам поиска"}</Link>
+        <header className={styles.lawHead}>
+          <h1 data-testid="law-title">{law.title}</h1>
+          {law.summary && <p className={styles.lede}>{law.summary}</p>}
+          <p className={styles.meta}>
+            {law.articles.length.toLocaleString("ru-RU")} фрагментов · загружен в ZanNote {formatDate(law.loaded_at)}
+            {law.url && <> · <a href={law.url} target="_blank" rel="noreferrer">оригинал на adilet.zan.kz</a></>}
+          </p>
+          <p className={styles.meta}>
+            Текст хранится в ZanNote и может отставать от последней редакции. Для суда и сделок сверяйте с оригиналом.
+          </p>
+          <div className={styles.actions}><AddLawToNotebook slug={law.slug} title={law.title} /></div>
+        </header>
+        <div className={styles.reader}>
+          <nav className={styles.toc} aria-label="Оглавление">
+            {toc.map((ch, i) => (
+              <details key={`${ch.label}-${i}`} open={toc.length <= 12}>
+                <summary>{ch.label || "Статьи"}</summary>
+                <ol>{ch.articles.map((a) => <li key={a.ord}><a href={`#c-${a.ord}`}>{a.label}</a></li>)}</ol>
+              </details>
+            ))}
+          </nav>
+          <div className={styles.text}>
+            <FindInLaw />
+            {law.articles.map((a) => (
+              <article key={a.ord} id={`c-${a.ord}`} className={styles.article} data-article data-testid="law-article">
+                <div className={styles.articlePath}>
+                  <span>{a.path}</span>
+                  <ArticleTools ord={a.ord} path={a.path} title={law.title} url={`${SITE}/library/${law.slug}?article=${a.ord}`} />
+                </div>
+                <p className={styles.articleText} data-text>{a.text.trim()}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+        <ScrollToArticle ord={article} />
+      </main>
+      <SiteFooter />
+    </>
+  );
+}

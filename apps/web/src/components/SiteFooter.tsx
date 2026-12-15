@@ -7,6 +7,7 @@ export function SiteFooter() {
       <div>
         <nav className={styles.footerNav} aria-label="Нижнее меню">
           <Link href="/#how">Как работает</Link>
+          <Link href="/library">Библиотека законов</Link>
           <Link href="/pricing">Тарифы</Link>
           <Link href="/terms">Условия использования</Link>
           <Link href="/privacy">Конфиденциальность</Link>

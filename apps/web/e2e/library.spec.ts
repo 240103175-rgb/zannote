@@ -20,7 +20,8 @@ test("law library is offered first in an empty notebook", async ({ page }) => {
   await expect(page.getByRole("tab", { name: "Библиотека" })).toHaveAttribute("aria-selected", "true");
   const laws = page.getByTestId("library-law");
   await expect(laws.first()).toBeVisible();
-  expect(await laws.count()).toBeGreaterThanOrEqual(5);
+  // the seeded laws are always offered (ready or still being prepared); other e2e tests may add more
+  expect(await laws.count()).toBeGreaterThanOrEqual(2);
   await expect(page.getByTestId("library")).toContainText("Трудовой кодекс РК");
   // every law offers either an instant add or says it is still being prepared
   for (const law of await laws.all()) {

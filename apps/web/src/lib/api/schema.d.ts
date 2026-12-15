@@ -575,6 +575,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/library/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Library
+         * @description Search the built-in laws by article number or words; public, no AI involved (#270).
+         */
+        get: operations["searchLibrary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/{slug}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Library Law
+         * @description The full text of a built-in law, article by article, from our own DB (#270).
+         */
+        get: operations["getLibraryLaw"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/notebooks/{notebook_id}/sources/library": {
         parameters: {
             query?: never;
@@ -1143,10 +1183,47 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** LawArticleOut */
+        LawArticleOut: {
+            /** Ord */
+            ord: number;
+            /** Path */
+            path: string;
+            /** Text */
+            text: string;
+        };
+        /** LawTextOut */
+        LawTextOut: {
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Summary */
+            summary: string;
+            /** Url */
+            url: string;
+            /** Loaded At */
+            loaded_at: string | null;
+            /** Articles */
+            articles: components["schemas"]["LawArticleOut"][];
+        };
         /** LibraryAddIn */
         LibraryAddIn: {
             /** Slug */
             slug: string;
+        };
+        /** LibraryHitOut */
+        LibraryHitOut: {
+            /** Slug */
+            slug: string;
+            /** Law Title */
+            law_title: string;
+            /** Ord */
+            ord: number;
+            /** Path */
+            path: string;
+            /** Snippet */
+            snippet: string;
         };
         /** LibraryLawOut */
         LibraryLawOut: {
@@ -1167,6 +1244,11 @@ export interface components {
         LibraryList: {
             /** Items */
             items: components["schemas"]["LibraryLawOut"][];
+        };
+        /** LibrarySearchOut */
+        LibrarySearchOut: {
+            /** Items */
+            items: components["schemas"]["LibraryHitOut"][];
         };
         /** LoginIn */
         LoginIn: {
@@ -2897,6 +2979,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LibraryList"];
+                };
+            };
+        };
+    };
+    searchLibrary: {
+        parameters: {
+            query: {
+                q: string;
+                slug?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibrarySearchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getLibraryLaw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LawTextOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

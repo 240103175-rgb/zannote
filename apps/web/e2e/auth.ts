@@ -15,3 +15,28 @@ export async function registerNew(page: Page, prefix: string, next = ""): Promis
   if (!next) await expect(page).toHaveURL(/\/app$/);
   return email;
 }
+
+// listed in ZN_ADMINS for the e2e stack (.github/workflows/ci.yml)
+export const ADMIN = "e2e-admin@zannote.kz";
+
+export async function signInAdmin(page: Page): Promise<void> {
+  await page.goto("/register");
+  await page.waitForLoadState("networkidle");
+  await page.getByTestId("auth-name").fill("Админ");
+  await page.getByTestId("auth-email").fill(ADMIN);
+  await page.getByTestId("auth-password").fill(PASSWORD);
+  await page.getByTestId("auth-password2").fill(PASSWORD);
+  await page.getByTestId("auth-submit").click();
+  // a rerun against the same database: the account exists, sign in instead
+  const done = await Promise.race([
+    page.waitForURL(/\/app$/).then(() => true),
+    page.getByTestId("auth-error").waitFor().then(() => false),
+  ]);
+  if (done) return;
+  await page.goto("/login");
+  await page.getByTestId("auth-email").fill(ADMIN);
+  await page.getByTestId("auth-password").fill(PASSWORD);
+  await page.getByTestId("auth-submit").click();
+  await expect(page).toHaveURL(/\/app$/);
+}
+

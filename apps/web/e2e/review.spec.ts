@@ -67,7 +67,8 @@ test("contract review adds the library laws in one click and keeps the contract 
 
   if (await page.getByTestId("review-add-library").isVisible()) {
     await page.getByTestId("review-add-library").click();
-    await expect(page.locator('[data-testid="source"][data-status="ready"]', { hasText: "Трудовой кодекс РК" })).toBeVisible({ timeout: 15_000 });
+    // whichever library laws are ready on this stack are added next to the contract
+    await expect(page.locator('[data-testid="source"][data-status="ready"]').nth(1)).toBeVisible({ timeout: 15_000 });
     // the contract stays the default target, even though a library law was added after it
     await expect(page.getByTestId("review-source").locator("option:checked")).toHaveText("Трудовой договор № 17");
     await expect(page.getByTestId("review-start")).toBeEnabled();

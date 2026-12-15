@@ -112,6 +112,8 @@ async def test_admin_adds_hides_and_renames_a_library_law(client: Any) -> None:
     )
     assert added.status_code == 201, added.text
     assert added.json()["status"] == "ready" and added.json()["kind"] == "text"
+    # the copy is marked as a library law, so contract review never takes it for the contract
+    assert added.json()["uri"] == f"library:{law['slug']}"
 
     edited = await client.patch(
         f"/v1/admin/library/{law['slug']}",

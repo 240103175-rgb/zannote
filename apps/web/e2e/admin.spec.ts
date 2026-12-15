@@ -1,29 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { PASSWORD, registerNew } from "./auth";
-
-// listed in ZN_ADMINS for the e2e stack (.github/workflows/ci.yml)
-const ADMIN = "e2e-admin@zannote.kz";
-
-async function signInAdmin(page: Page): Promise<void> {
-  await page.goto("/register");
-  await page.waitForLoadState("networkidle");
-  await page.getByTestId("auth-name").fill("Админ");
-  await page.getByTestId("auth-email").fill(ADMIN);
-  await page.getByTestId("auth-password").fill(PASSWORD);
-  await page.getByTestId("auth-password2").fill(PASSWORD);
-  await page.getByTestId("auth-submit").click();
-  // a rerun against the same database: the account exists, sign in instead
-  const done = await Promise.race([
-    page.waitForURL(/\/app$/).then(() => true),
-    page.getByTestId("auth-error").waitFor().then(() => false),
-  ]);
-  if (done) return;
-  await page.goto("/login");
-  await page.getByTestId("auth-email").fill(ADMIN);
-  await page.getByTestId("auth-password").fill(PASSWORD);
-  await page.getByTestId("auth-submit").click();
-  await expect(page).toHaveURL(/\/app$/);
-}
+import { expect, test } from "@playwright/test";
+import { registerNew, signInAdmin } from "./auth";
 
 test("a regular user sees no admin area, only their account id", async ({ page }) => {
   await registerNew(page, "e2e-noadmin");

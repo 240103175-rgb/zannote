@@ -1201,6 +1201,71 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LibraryList'
+  /v1/library/search:
+    get:
+      tags:
+      - library
+      summary: Search Library
+      description: Search the built-in laws by article number or words; public, no AI involved (#270).
+      operationId: searchLibrary
+      parameters:
+      - name: q
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+          title: Q
+      - name: slug
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 60
+          - type: 'null'
+          title: Slug
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibrarySearchOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/library/{slug}/text:
+    get:
+      tags:
+      - library
+      summary: Get Library Law
+      description: The full text of a built-in law, article by article, from our own DB (#270).
+      operationId: getLibraryLaw
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Slug
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LawTextOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/notebooks/{notebook_id}/sources/library:
     post:
       tags:
@@ -2255,6 +2320,57 @@ components:
       required:
       - values
       title: LandingIn
+    LawArticleOut:
+      properties:
+        ord:
+          type: integer
+          title: Ord
+        path:
+          type: string
+          title: Path
+        text:
+          type: string
+          title: Text
+      type: object
+      required:
+      - ord
+      - path
+      - text
+      title: LawArticleOut
+    LawTextOut:
+      properties:
+        slug:
+          type: string
+          title: Slug
+        title:
+          type: string
+          title: Title
+        summary:
+          type: string
+          title: Summary
+        url:
+          type: string
+          title: Url
+        loaded_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Loaded At
+        articles:
+          items:
+            $ref: '#/components/schemas/LawArticleOut'
+          type: array
+          title: Articles
+      type: object
+      required:
+      - slug
+      - title
+      - summary
+      - url
+      - loaded_at
+      - articles
+      title: LawTextOut
     LibraryAddIn:
       properties:
         slug:
@@ -2264,6 +2380,31 @@ components:
       required:
       - slug
       title: LibraryAddIn
+    LibraryHitOut:
+      properties:
+        slug:
+          type: string
+          title: Slug
+        law_title:
+          type: string
+          title: Law Title
+        ord:
+          type: integer
+          title: Ord
+        path:
+          type: string
+          title: Path
+        snippet:
+          type: string
+          title: Snippet
+      type: object
+      required:
+      - slug
+      - law_title
+      - ord
+      - path
+      - snippet
+      title: LibraryHitOut
     LibraryLawOut:
       properties:
         slug:
@@ -2304,6 +2445,17 @@ components:
       required:
       - items
       title: LibraryList
+    LibrarySearchOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/LibraryHitOut'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: LibrarySearchOut
     LoginIn:
       properties:
         email:
