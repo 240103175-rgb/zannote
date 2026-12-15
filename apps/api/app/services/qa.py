@@ -84,7 +84,9 @@ async def ask(
     session.add(ans)
     await session.flush()
     session.add_all(
-        Citation(answer_id=ans.id, sentence_idx=i, chunk_id=uuid.UUID(cid), score=scores.get(cid, 0.0))
+        Citation(
+            answer_id=ans.id, sentence_idx=i, chunk_id=uuid.UUID(cid), score=scores.get(cid, 0.0)
+        )
         for i, s in enumerate(payload)
         for cid in s["chunk_ids"]
     )
