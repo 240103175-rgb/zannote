@@ -13,7 +13,10 @@ for h in "$DOMAIN" "app.$DOMAIN" "api.$DOMAIN"; do echo "A $h: $(dig +short A "$
 
 section "TLS certificates and ACME challenges ($NS)"
 kubectl -n "$NS" get certificate 2>&1 || true
-kubectl -n "$NS" get challenge -o jsonpath='{range .items[*]}{.spec.dnsName}: {.status.state} {.status.reason}{"\n"}{end}' 2>&1 | cut -c1-300 || true
+# keep the head (which host, which state) and the tail (the actual cause, after "dial tcp ...")
+kubectl -n "$NS" get challenge -o jsonpath='{range .items[*]}{.spec.dnsName}: {.status.state} {.status.reason}{"\n"}{end}' 2>&1 \
+  | awk 'length($0) > 320 { print substr($0, 1, 90) " ... " substr($0, length($0) - 220); next } { print }' || true
+kubectl -n "$NS" get certificaterequest,order 2>&1 | head -10 || true
 
 section "ingress-nginx"
 kubectl get nodes -L pool -o wide 2>&1 | cut -c1-200 || true
