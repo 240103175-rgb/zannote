@@ -66,4 +66,10 @@ jobs:
           echo "===INFRA_BEGIN==="; cat "results/${TIER}-infra.json" 2>/dev/null || true; echo "===INFRA_END==="
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
-        with: { name: "load-${{ inputs.tier }}", path: load-testing/results, if-no-files-found: ignore }
+        with:
+          name: "load-${{ inputs.tier }}"
+          # only this run's files (older committed results carry ':' in their names, which uploads reject)
+          path: |
+            load-testing/results/${{ inputs.tier }}-*.json
+            !load-testing/results/*:*
+          if-no-files-found: ignore
