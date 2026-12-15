@@ -3,6 +3,7 @@
 import { memo, useState } from "react";
 import { api, errorText, type Source } from "@/lib/api/client";
 import { sourceError } from "@/lib/sourceError";
+import { LawLibrary } from "./LawLibrary";
 import { plural } from "@/lib/text";
 import { Loading, Skeleton, Spinner } from "./Skeleton";
 import styles from "./SourcesPanel.module.css";
@@ -43,7 +44,7 @@ function StatusLine({ s }: { s: Source }) {
   );
 }
 
-type Mode = "adilet" | "file" | "text";
+type Mode = "library" | "adilet" | "file" | "text";
 
 /** The codes people ask about most: one tap fills the link instead of hunting for it on adilet. */
 export const POPULAR_LAWS: { label: string; url: string }[] = [
@@ -53,7 +54,7 @@ export const POPULAR_LAWS: { label: string; url: string }[] = [
   { label: "КоАП", url: "https://adilet.zan.kz/rus/docs/K1400000235" },
   { label: "О защите прав потребителей", url: "https://adilet.zan.kz/rus/docs/Z100000274_" },
 ];
-const TAB_LABEL: Record<Mode, string> = { adilet: "adilet.zan.kz", file: "Файл", text: "Текст" };
+const TAB_LABEL: Record<Mode, string> = { library: "Библиотека", adilet: "Ссылка", file: "Файл", text: "Текст" };
 
 
 async function submitSource(
@@ -155,10 +156,11 @@ function SourcesSkeleton() {
 }
 
 /** Adding a document. Phones: once the notebook has documents the form folds away behind a button. */
-function AddSource({ notebookId, hasSources, onChange }: {
-  notebookId: string; hasSources: boolean; onChange: () => Promise<unknown>;
+function AddSource({ notebookId, sources, onChange }: {
+  notebookId: string; sources: Source[]; onChange: () => Promise<unknown>;
 }) {
-  const [mode, setMode] = useState<Mode>("adilet");
+  const hasSources = sources.length > 0;
+  const [mode, setMode] = useState<Mode>("library");
   const [url, setUrl] = useState("");
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
@@ -190,18 +192,25 @@ function AddSource({ notebookId, hasSources, onChange }: {
       )}
       <form onSubmit={add} className={styles.form} data-folded={folded}>
         <div role="tablist" aria-label="Тип документа" className={styles.tabs}>
-          {(["adilet", "file", "text"] as Mode[]).map((m) => (
+          {(["library", "adilet", "file", "text"] as Mode[]).map((m) => (
             <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
               data-testid={`tab-${m}`}>
               {TAB_LABEL[m]}
             </button>
           ))}
         </div>
-        <SourceFields mode={mode} url={url} setUrl={setUrl} title={title} setTitle={setTitle}
-          text={text} setText={setText} setFile={setFile} />
-        <button className="btn btn-quiet" type="submit" disabled={busy} aria-busy={busy} data-testid="src-add">
-          {busy ? (mode === "file" ? "Загружаем файл…" : "Добавляем…") : "Добавить документ"}
-        </button>
+        {mode === "library" ? (
+          <LawLibrary notebookId={notebookId} sources={sources}
+            onAdded={async () => { setFormOpen(false); await onChange(); }} />
+        ) : (
+          <>
+            <SourceFields mode={mode} url={url} setUrl={setUrl} title={title} setTitle={setTitle}
+              text={text} setText={setText} setFile={setFile} />
+            <button className="btn btn-quiet" type="submit" disabled={busy} aria-busy={busy} data-testid="src-add">
+              {busy ? (mode === "file" ? "Загружаем файл…" : "Добавляем…") : "Добавить документ"}
+            </button>
+          </>
+        )}
         {err && <p className="error" role="alert">{err}</p>}
       </form>
     </>
@@ -222,7 +231,7 @@ function SourcesPanelImpl({ notebookId, sources, loaded, canEdit, onChange, onDe
       {sources.length === 0 && (
         <p className="muted" style={{ fontSize: "0.875rem", marginTop: 0 }} data-testid="sources-empty">
           {canEdit
-            ? "Документов пока нет. Добавьте закон (ссылка на adilet.zan.kz) и договор — файл или текст."
+            ? "Документов пока нет. Выберите закон из библиотеки ниже — он добавится мгновенно. Договор можно загрузить файлом или текстом."
             : "Документов пока нет. Их добавит владелец или редактор блокнота."}
         </p>
       )}
@@ -232,7 +241,7 @@ function SourcesPanelImpl({ notebookId, sources, loaded, canEdit, onChange, onDe
             onDelete={canEdit ? onDelete : undefined} />
         ))}
       </ul>
-      {canEdit && <AddSource notebookId={notebookId} hasSources={sources.length > 0} onChange={onChange} />}
+      {canEdit && <AddSource notebookId={notebookId} sources={sources} onChange={onChange} />}
     </div>
   );
 }

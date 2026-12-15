@@ -81,7 +81,8 @@ async def ask(
             if not v.refused:
                 status = AnswerStatus.ok
                 payload = _sentences_payload(v.sentences, {str(c.chunk_id): c for c in chunks})
-        except (RetryableError, CircuitOpenError, TimeoutError):
+        except (RetryableError, CircuitOpenError, TimeoutError) as exc:
+            log.warning("llm_unavailable", question_id=str(q.id), error=type(exc).__name__)
             status = AnswerStatus.llm_unavailable
         except LLMRejectedError as exc:
             # Provider refused us (key/region/model config): not the user's fault, never a 500.

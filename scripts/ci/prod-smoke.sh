@@ -40,3 +40,16 @@ if [ -n "$SLUG" ]; then
   echo "public page $WEB/a/$SLUG -> $(curl -sS -o /dev/null -m 30 -w '%{http_code}' "$WEB/a/$SLUG")"
 fi
 echo "journey total: $(( $(date +%s%3N) - t0 )) ms"
+
+# Built-in law library: which codes are indexed, and a real question against the full Labour Code.
+echo "library: $(curl -sS -m 30 "$API/v1/library" | jq -r '[.items[] | "\(.slug)=\(if .ready then "ready(\(.chunk_count))" else "preparing" end)"] | join(" ")')"
+if [ "$(curl -sS -m 30 "$API/v1/library" | jq -r '.items[] | select(.slug=="labor-code") | .ready')" = true ]; then
+  NB2=$(j -X POST "$API/v1/notebooks" -d '{"title":"CI smoke library"}' | jq -r .id)
+  t1=$(date +%s%3N)
+  j -X POST "$API/v1/notebooks/$NB2/sources/library" -d '{"slug":"labor-code"}' -o /dev/null -w "library add: HTTP %{http_code}"
+  echo " in $(( $(date +%s%3N) - t1 )) ms"
+  for q in "Можно ли уволить работника, пока он на больничном?" "Сколько дней длится ежегодный оплачиваемый отпуск?" "За сколько дней работник должен предупредить об увольнении по собственному желанию?"; do
+    A=$(jq -n --arg t "$q" '{text:$t}' | j -X POST "$API/v1/notebooks/$NB2/questions" -d @-)
+    echo "Q: $q -> status=$(jq -r .status <<<"$A") latency_ms=$(jq -r .latency_ms <<<"$A") cited=$(jq -r '[.sentences[].citations[]? | .path] | unique | join("; ")' <<<"$A")"
+  done
+fi
