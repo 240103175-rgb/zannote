@@ -73,15 +73,64 @@ class Retrieved:
     ranks: dict[str, int] = field(default_factory=dict)
 
 
-def build_tsquery(query: str) -> str:
-    """OR-query of prefix-matched stems; keeps article numbers exact."""
+def query_terms(query: str) -> list[str]:
+    """Prefix-matched stems of the meaningful words; article numbers stay exact."""
     terms: list[str] = []
     for tok in _WORD.findall(query.lower()):
         if tok.isdigit():
             terms.append(tok)
         elif len(tok) > 2 and tok not in _STOP:
             terms.append(f"{tok[:6]}:*")
-    return " | ".join(dict.fromkeys(terms))
+    return list(dict.fromkeys(terms))
+
+
+def build_tsquery(query: str) -> str:
+    """OR-query of prefix-matched stems; keeps article numbers exact."""
+    return " | ".join(query_terms(query))
+
+
+# A term found in more than this share of the notebook's chunks (e.g. «работник» in the Labour
+# Code) says nothing about which article answers: ts_rank_cd has no IDF, so such terms drown the
+# rare decisive one («испытательный»). They are dropped from the full-text query (#250).
+MAX_DF_RATIO = 0.2
+MIN_DF_CUTOFF = 5
+
+
+def select_terms(terms: list[str], df: dict[str, int], total: int) -> list[str]:
+    """Keep the terms that discriminate between chunks (pure; unit-tested)."""
+    cutoff = max(MAX_DF_RATIO * total, MIN_DF_CUTOFF)
+    keep = [t for t in terms if t.isdigit() or df.get(t, 0) <= cutoff]
+    if any(not t.isdigit() for t in keep):
+        return keep
+    rarest = sorted((t for t in terms if not t.isdigit()), key=lambda t: df.get(t, 0))[:2]
+    return [t for t in terms if t.isdigit() or t in rarest]
+
+
+DF_SQL = text(
+    """
+    SELECT t AS term, (
+        SELECT count(*) FROM chunk
+        WHERE notebook_id = :nb AND source_id <> ALL(CAST(:excl AS uuid[]))
+          AND tsv @@ to_tsquery('simple', t)
+    ) AS df
+    FROM unnest(CAST(:terms AS text[])) AS t
+    """
+)
+TOTAL_SQL = text(
+    "SELECT count(*) FROM chunk WHERE notebook_id = :nb AND source_id <> ALL(CAST(:excl AS uuid[]))"
+)
+
+
+async def discriminating_tsquery(
+    session: AsyncSession, notebook_id: uuid.UUID, query: str, excl: list[uuid.UUID]
+) -> str:
+    terms = query_terms(query)
+    if len(terms) <= 2:
+        return " | ".join(terms)
+    params = {"nb": notebook_id, "excl": excl}
+    total = int(await session.scalar(TOTAL_SQL, params) or 0)
+    df = {r.term: int(r.df) for r in await session.execute(DF_SQL, {**params, "terms": terms})}
+    return " | ".join(select_terms(terms, df, total))
 
 
 def rrf_fuse(rows: list[tuple[str, uuid.UUID, int, float | None]], top_k: int) -> list[Retrieved]:
@@ -116,6 +165,8 @@ async def hybrid_search(
     exclude_sources: list[uuid.UUID] | None = None,
 ) -> list[Retrieved]:
     with tracer.start_as_current_span("retrieval.hybrid") as span:
+        excl = list(exclude_sources or [])
+        tsq = await discriminating_tsquery(session, notebook_id, query, excl)
         await session.execute(text("SET LOCAL hnsw.ef_search = 100"))
         res = await session.execute(
             HYBRID_SQL,
@@ -125,8 +176,8 @@ async def hybrid_search(
                 "usevec": query_vec is not None,
                 "nb": notebook_id,
                 "k": candidates,
-                "tsq": build_tsquery(query),
-                "excl": list(exclude_sources or []),
+                "tsq": tsq,
+                "excl": excl,
             },
         )
         rows = [(r.list, r.id, int(r.r), r.sim) for r in res]
