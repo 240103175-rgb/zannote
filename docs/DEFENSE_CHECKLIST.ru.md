@@ -14,9 +14,9 @@ Playwright E2E 10 (desktop + mobile), evals PASS, `make lint contract` чист�
 | 1 | **≥ 15 интервью по Mom Test** с реальными ICP (HR/бухгалтеры/юристы ТОО). Друзья и одногруппники не считаются | 1.3 | все, ≥ 3 на человека | `docs/product/cusdev-log.md` → `cusdev-synthesis.md` |
 | 2 | **≥ 20 внешних пользователей** (или 5 пилотных команд) + скриншот воронки UTM → регистрация → проверка → D7 | 1.5 | Product | `presentation/product-info.md`, слайд 2 |
 | 3 | **3 цикла итераций < 24 ч**: отзыв → issue `iteration` → PR → запись в CHANGELOG с временем | 1.5 | все | `CHANGELOG.md` (шаблон внизу файла) |
-| 4 | **Кластер в kz1 поднят**, `zannote.kz`, `api.`, `dev.`, `obs.` открываются по HTTPS | 3.1–3.4 | SRE | README |
-| 5 | **SSL Labs A/A+** скриншот | 3.2 | SRE | `docs/infra/tls-proof.png` |
-| 6 | **Нагрузка 7 уровней на dev.zannote.kz** (`make load TIER=… TARGET=https://dev.zannote.kz`, затем `snapshot_infra.sh` + `report.py`) + графики Grafana до/после | 2.6 | SRE | `docs/load-testing/REPORT.md` |
+| 4 | ✅ 15.12 **Кластер в kz1 поднят**, `zannote.kz`, `api.`, `dev.`, `obs.` открываются по HTTPS (Let's Encrypt, все 5 сертификатов Ready) | 3.1–3.4 | SRE | README |
+| 5 | ✅ 15.12 **SSL Labs A+** для zannote.kz и api.zannote.kz; осталось сохранить скриншот | 3.2 | SRE | `docs/infra/tls-proof.md` (+ `.png`) |
+| 6 | 🟡 15.12: smoke, 1K, 5K прогнаны на dev (реальные цифры в REPORT.md); 10K+ упирается в один узел гранта. **Нагрузка 7 уровней на dev.zannote.kz** (`make load TIER=… TARGET=https://dev.zannote.kz`, затем `snapshot_infra.sh` + `report.py`) + графики Grafana до/после | 2.6 | SRE | `docs/load-testing/REPORT.md` |
 | 7 | **Запуск с телефона**: голос/текст в dev-бот → issue `phone-triggered` → PR → dev deploy; скриншоты чата + `orchestrator.cli show <run>` | 2.4 | AI | `presentation/dev-info.md` |
 | 8 | **Game day**: 2 сценария из `docs/infra/GAME_DAY.md`, время алерта на телефон, ответ AI on-call | 3.6 | SRE + AI | `postmortem-01.md`, `GAME_DAY.md` |
 
