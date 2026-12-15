@@ -7,6 +7,13 @@ from typing import Any, ClassVar
 
 from arq import func
 from arq.connections import RedisSettings
+from arq.constants import (
+    default_queue_name,
+    in_progress_key_prefix,
+    job_key_prefix,
+    result_key_prefix,
+    retry_key_prefix,
+)
 
 from app.core.config import get_settings
 from app.core.telemetry import configure_logging, configure_tracing
@@ -48,14 +55,22 @@ async def library(ctx: dict[Any, Any], *_: Any, **__: Any) -> dict[str, str]:
         )
 
 
+SEED_JOB = "library-seed"
+SEED_KEY_PREFIXES = (job_key_prefix, in_progress_key_prefix, retry_key_prefix, result_key_prefix)
+
+
 async def startup(ctx: dict[str, Any]) -> None:
     s = get_settings()
     configure_logging(s.log_level)
     configure_tracing(s)
-    # Each worker start re-checks the library; the job id dedupes a queued/running seed across
-    # replicas (keep_result=0 frees the id once it finishes, so the next start runs again),
-    # and a run where every law is ready is only a few SELECTs.
-    await ctx["redis"].enqueue_job("library", _job_id="library-seed")
+    # Each worker start re-checks the library (a run where every law is ready is only a few
+    # SELECTs). A seed killed by a restart leaves its job and in-progress keys for the job's
+    # whole timeout, which would block the new seed for hours: clear them first (#236). The
+    # worker runs as a single replica, so no live seed is cut off by this.
+    redis = ctx["redis"]
+    await redis.delete(*(f"{p}{SEED_JOB}" for p in SEED_KEY_PREFIXES))
+    await redis.zrem(default_queue_name, SEED_JOB)
+    await redis.enqueue_job("library", _job_id=SEED_JOB)
 
 
 class WorkerSettings:

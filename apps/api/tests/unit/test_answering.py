@@ -82,3 +82,11 @@ def test_all_russian_case_forms_of_statya_are_checked() -> None:
     for form in ("статья 99", "статьи 99", "статье 99", "статью 99", "статьей 99", "ст. 99"):
         v = validate_citations([{"text": f"См. {form}.", "sources": [1]}], CHUNKS, 0.0)
         assert v.refused, form
+
+
+def test_tsquery_drops_question_words() -> None:
+    """#236: 'сколько'/'можно'/'длится' match hundreds of articles and crowd out the answer."""
+    q = build_tsquery("Сколько дней длится ежегодный оплачиваемый отпуск?")
+    assert q == "дней:* | ежегод:* | оплачи:* | отпуск:*"
+    assert build_tsquery("Можно ли уволить работника?") == "уволит:* | работн:*"
+    assert build_tsquery("Еңбек демалысы қанша күн?") == "еңбек:* | демалы:* | күн:*"

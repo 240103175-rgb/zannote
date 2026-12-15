@@ -57,8 +57,8 @@ class Settings(BaseSettings):
     telegram_bot_token: SecretStr = SecretStr("")
     telegram_webhook_secret: SecretStr = SecretStr("tg-dev-secret")
 
-    retrieval_top_k: int = 8
-    retrieval_candidates: int = 40
+    retrieval_top_k: int = 12
+    retrieval_candidates: int = 60
     min_similarity: float = 0.30
     max_dropped_sentence_ratio: float = 0.3
 
