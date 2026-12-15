@@ -42,6 +42,7 @@ from app.schemas import CitationOut, FindingOut, ReviewDetailOut, ReviewOut, Sen
 from app.services import quota
 from app.services.answering import validate_citations
 from app.services.clauses import Clause, split_contract
+from app.services.ingestion import embed_or_defer
 from app.services.retrieval import Retrieved, hybrid_search, is_sufficient
 
 log = structlog.get_logger()
@@ -54,15 +55,18 @@ REVIEW_SECONDS = Histogram(
     buckets=(1, 2, 5, 10, 20, 40, 80, 160),
 )
 EMBED_BATCH = 100
-PROGRESS_EVERY = 3
 
 SYSTEM_REVIEW = """Ты — юрист по законодательству Республики Казахстан. Проверь ОДИН пункт
 договора на соответствие нормам из пронумерованных источников ниже.
 verdict:
 - "conflict" — пункт противоречит норме или ухудшает положение стороны (например, работника)
-  по сравнению с тем, что гарантирует закон;
-- "compliant" — пункт соответствует найденным нормам;
-- "not_covered" — среди источников нет нормы, которая регулирует этот пункт.
+  по сравнению с тем, что гарантирует закон: срок, размер, продолжительность или порог в пункте
+  хуже, чем установлено нормой;
+- "compliant" — ТОЛЬКО если в источниках есть норма, которая прямо регулирует тот же предмет,
+  что и пункт (например, длительность испытательного срока, рабочее время, длительность отпуска),
+  и пункт ей не противоречит. Общая норма о правах сторон или о договоре в целом не годится;
+- "not_covered" — среди источников нет нормы, которая прямо регулирует предмет пункта. Если
+  сомневаешься между "compliant" и "not_covered", выбирай "not_covered".
 explanation: 1–3 коротких предложения; каждое ссылается на номер(а) источников в поле sources.
 Указывай статью и пункт, только если они есть в источнике. Никогда не придумывай номера статей.
 quote: дословная цитата из пункта договора, которая нарушает норму; пустая строка, если verdict
@@ -140,6 +144,7 @@ async def _judge(
     llm: LLM, sem: asyncio.Semaphore, clause: Clause, chunks: list[Retrieved]
 ) -> tuple[Clause, list[Retrieved], Judgement | None]:
     async with sem:
+        t0 = time.perf_counter()
         try:
             j = await llm.review_clause(
                 SYSTEM_REVIEW,
@@ -147,8 +152,21 @@ async def _judge(
                 clause.text,
                 [(c.path, c.text) for c in chunks],
             )
-        except (RetryableError, CircuitOpenError, TimeoutError):
+        except (RetryableError, CircuitOpenError, TimeoutError) as exc:
+            log.warning(
+                "review_clause_unchecked",
+                ord=clause.ord,
+                ms=int((time.perf_counter() - t0) * 1000),
+                error=type(exc).__name__,
+            )
             return clause, chunks, None
+    log.info(
+        "review_clause_judged",
+        ord=clause.ord,
+        ms=int((time.perf_counter() - t0) * 1000),
+        verdict=j.verdict,
+        chunks=len(chunks),
+    )
     return clause, chunks, j
 
 
@@ -177,9 +195,8 @@ async def _retrieve(
     clauses: list[Clause],
 ) -> list[tuple[Clause, list[Retrieved]]]:
     """Embed + retrieve per clause; clauses with no relevant norm are settled immediately."""
-    vectors: list[list[float]] = []
-    for i in range(0, len(clauses), EMBED_BATCH):
-        vectors += await llm.embed([c.text for c in clauses[i : i + EMBED_BATCH]])
+    # Quota out → no vectors, full-text retrieval only: the review must not wait on it (#246).
+    vectors = await embed_or_defer(llm, [c.text for c in clauses])
     to_judge: list[tuple[Clause, list[Retrieved]]] = []
     for clause, vec in zip(clauses, vectors, strict=True):
         chunks = await hybrid_search(
@@ -206,12 +223,15 @@ async def _judge_all(
     settings: Settings,
     review: ContractReview,
     to_judge: list[tuple[Clause, list[Retrieved]]],
-) -> None:
+) -> int:
+    """Judge clauses concurrently; returns how many stayed unchecked (model unavailable)."""
+    unchecked = 0
     sem = asyncio.Semaphore(settings.review_concurrency)
     tasks = [asyncio.create_task(_judge(llm, sem, c, ch)) for c, ch in to_judge]
-    for n, fut in enumerate(asyncio.as_completed(tasks), start=1):
+    for fut in asyncio.as_completed(tasks):
         clause, chunks, j = await fut
         if j is None:
+            unchecked += 1
             _add(session, review, clause, Verdict.unchecked, [], None)
         else:
             review.model = j.model
@@ -221,9 +241,10 @@ async def _judge_all(
                 j, clause.text, chunks, settings.max_dropped_sentence_ratio
             )
             _add(session, review, clause, verdict, payload, quote)
-        if n % PROGRESS_EVERY == 0:
-            review.clause_done += PROGRESS_EVERY
-            await session.commit()
+        # every finding is stored as it lands: the user sees progress, a crash loses nothing
+        review.clause_done += 1
+        await session.commit()
+    return unchecked
 
 
 async def run_review(
@@ -238,7 +259,11 @@ async def run_review(
             clauses = await _prepare(session, review, settings)
             span.set_attribute("review.clauses", len(clauses))
             to_judge = await _retrieve(session, llm, settings, review, clauses)
-            await _judge_all(session, llm, settings, review, to_judge)
+            unchecked = await _judge_all(session, llm, settings, review, to_judge)
+            if to_judge and unchecked == len(to_judge):
+                # the model checked nothing: a report of only "не проверен" is not a review,
+                # so fail it and give the quota unit back (#246)
+                raise RetryableError("all_clauses_unchecked")
             review.clause_done = len(clauses)
             review.status = ReviewStatus.done
         except (

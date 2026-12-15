@@ -85,9 +85,10 @@ class WorkerSettings:
         review,
         func(library, timeout=4 * 3600, max_tries=1, keep_result=0),
     ]
-    # Every 2 minutes, one 100-text batch: half the free per-minute embedding quota at most.
+    # Every 10 minutes, one 100-text batch. When the quota is out each attempt is a 429 that opens
+    # the worker's embedding circuit for user work too, so it must stay rare (#246).
     cron_jobs: ClassVar[list[Any]] = [
-        cron(backfill, minute=set(range(0, 60, 2)), timeout=300, keep_result=0)
+        cron(backfill, minute=set(range(0, 60, 10)), timeout=300, keep_result=0)
     ]
     on_startup = startup
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)
