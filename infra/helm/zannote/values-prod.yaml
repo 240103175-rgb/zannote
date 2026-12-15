@@ -4,6 +4,9 @@ config:
   ZN_PUBLIC_WEB_URL: https://zannote.kz
   ZN_PUBLIC_API_URL: https://api.zannote.kz
   ZN_COOKIE_DOMAIN: zannote.kz  # web (zannote.kz) reads the "signed in" hint set by api.zannote.kz
+  # Google refuses Gemini to Yandex Cloud egress ("User location is not supported"); call it via
+  # the allow-listed relay in infra/gemini-proxy (no key stored there; ours passes through).
+  ZN_GEMINI_BASE_URL: https://zannote-gemin.g4256wsyt2.workers.dev/v1beta
 # Grant sizing (infra/terraform/profiles/grant.tfvars: one 2 vCPU / 4 GB apps node). Two replicas of
 # api and web plus the canary surge did not fit next to Argo CD / ESO / cert-manager. Raise together
 # with apps_nodes before a load-test tier (docs/infra/finops.md).
