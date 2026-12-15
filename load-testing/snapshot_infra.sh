@@ -7,7 +7,7 @@ cat > "results/${TIER}-infra.json" <<JSON
 {
   "db_cpu": "$(q 'max_over_time(yc_mdb_cpu_usage_percent[15m])')%",
   "db_connections": "$(q 'max_over_time(sum(pg_stat_activity_count)[15m:30s])')",
-  "api_replicas": "$(q 'max_over_time(kube_horizontalpodautoscaler_status_current_replicas{horizontalpodautoscaler="zannote-api",namespace="zannote-dev"}[15m])')",
+  "api_replicas": "$(q 'max_over_time(kube_horizontalpodautoscaler_status_current_replicas{horizontalpodautoscaler="zannote-dev-api",namespace="zannote-dev"}[15m])')",
   "cost_estimate": "${COST:-see docs/infra/finops.md}"
 }
 JSON

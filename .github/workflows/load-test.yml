@@ -1,0 +1,69 @@
+# One load-test tier against dev.zannote.kz from a GitHub-hosted runner (one machine, one IP):
+# hybrid k6 test = protocol VUs (API/DB/queue) + real headless Chromium VUs (Core Web Vitals).
+# The k6 summary is printed between markers in the log and uploaded as an artifact; report.py
+# turns it into the docs/load-testing/REPORT.md table. Tiers above 10k need the distributed
+# k6-operator run on the loadgen pool (load-testing/run.sh), not this workflow.
+name: load-test
+on:
+  workflow_dispatch:
+    inputs:
+      tier: { description: "smoke | 1k | 5k | 10k", required: true, default: smoke }
+      base_url: { description: target, required: true, default: "https://dev.zannote.kz" }
+      resolve_ip: { description: "pin the host to this IP (before DNS); empty = use DNS", required: false, default: "5.35.104.80" }
+      insecure_tls: { description: "1 = accept the temporary ingress certificate (before Let's Encrypt)", required: false, default: "1" }
+permissions: { contents: read, id-token: write }
+concurrency: { group: load-test, cancel-in-progress: false }
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: dev   # OIDC identity for the read-only infra snapshot (Prometheus via port-forward)
+    env:
+      YC_CI_SA_ID: "${{ vars.YC_CI_SA_ID || 'b2boh1cob3qvhigngogo' }}"
+      YC_CLUSTER_ID: "${{ vars.YC_CLUSTER_ID || 'b87v30it557gnkhm6bpk' }}"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: grafana/setup-k6-action@c47136d33d365efbeb9ae7266908b5dcf98cdece # v1.3.0
+      - name: Runner
+        run: |
+          nproc; free -h | head -2; k6 version
+          ulimit -n 65535 || true
+      - name: Run tier ${{ inputs.tier }}
+        working-directory: load-testing
+        env:
+          TIER: ${{ inputs.tier }}
+          BASE_URL: ${{ inputs.base_url }}
+          RESOLVE_IP: ${{ inputs.resolve_ip }}
+          INSECURE_TLS: ${{ inputs.insecure_tls }}
+          CI_SUMMARY: "1"
+          K6_BROWSER_HEADLESS: "true"
+        run: |
+          host=$(sed -E 's#^https?://([^/]+).*#\1#' <<<"$BASE_URL")
+          args="no-sandbox"
+          [ -n "$RESOLVE_IP" ] && args="$args,host-resolver-rules=MAP $host $RESOLVE_IP"
+          [ "$INSECURE_TLS" = 1 ] && args="$args,ignore-certificate-errors"
+          export K6_BROWSER_ARGS="$args"
+          mkdir -p results
+          # thresholds may fail at high tiers: that is a finding, not a broken run
+          k6 run --quiet -e TIER="$TIER" -e BASE_URL="$BASE_URL" hybrid.js || echo "k6 exit $? (thresholds crossed)"
+      - id: yc
+        if: always()
+        continue-on-error: true
+        uses: ./.github/actions/yc-oidc
+        with: { service-account-id: "${{ env.YC_CI_SA_ID }}" }
+      - name: Infra snapshot (Prometheus) and cluster state after the run
+        if: always() && steps.yc.outcome == 'success'
+        continue-on-error: true
+        working-directory: load-testing
+        env: { YC_TOKEN: "${{ steps.yc.outputs.iam-token }}", TIER: "${{ inputs.tier }}" }
+        run: |
+          ../scripts/ci/k8s-credentials.sh
+          kubectl -n zannote-dev get hpa,pods -o wide || true
+          kubectl -n zannote-dev top pods 2>/dev/null || true
+          (kubectl -n observability port-forward svc/kube-prometheus-stack-prometheus 9090:9090 >/dev/null 2>&1 &)
+          sleep 5
+          ./snapshot_infra.sh "$TIER" || true
+          echo "===INFRA_BEGIN==="; cat "results/${TIER}-infra.json" 2>/dev/null || true; echo "===INFRA_END==="
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with: { name: "load-${{ inputs.tier }}", path: load-testing/results, if-no-files-found: ignore }
