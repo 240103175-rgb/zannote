@@ -1,0 +1,30 @@
+# SSL Labs scan (public API) of the production hosts: grade per endpoint, protocols, HSTS.
+# Evidence for the TLS requirement; the human-readable report is at
+# https://www.ssllabs.com/ssltest/analyze.html?d=<host>
+name: tls-grade
+on:
+  workflow_dispatch:
+    inputs: { hosts: { description: space-separated hosts, required: true, default: "zannote.kz api.zannote.kz" } }
+permissions: { contents: read }
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: SSL Labs
+        env: { HOSTS: "${{ inputs.hosts }}" }
+        run: |
+          API=https://api.ssllabs.com/api/v3/analyze
+          for h in $HOSTS; do
+            curl -sS "$API?host=$h&startNew=on&all=done" >/dev/null
+            for i in $(seq 1 60); do
+              r=$(curl -sS "$API?host=$h&all=done")
+              s=$(jq -r .status <<<"$r")
+              [ "$s" = READY ] || [ "$s" = ERROR ] && break
+              sleep 20
+            done
+            echo "== $h: $(jq -r '.status + " " + (.statusMessage // "")' <<<"$r")"
+            jq -r '.endpoints[]? | "endpoint \(.ipAddress): grade \(.grade) (ignoring trust: \(.gradeTrustIgnored)), warnings=\(.hasWarnings)"' <<<"$r"
+            jq -r '.endpoints[0].details | "protocols: \([.protocols[]? | .name + " " + .version] | join(", "))\nHSTS: \(.hstsPolicy.status // "-") max-age=\(.hstsPolicy.maxAge // "-")\nforward secrecy: \(.forwardSecrecy)  cert chain issues: \(.certChains[0].issues // "-")"' <<<"$r" 2>/dev/null || true
+            echo "report: https://www.ssllabs.com/ssltest/analyze.html?d=$h"
+          done
