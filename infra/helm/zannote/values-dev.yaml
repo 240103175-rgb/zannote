@@ -15,7 +15,7 @@ config:
   ZN_TELEGRAM_MODE: fake
   ZN_DEV_LOGIN_ENABLED: "true"   # needed by E2E + load tests; never in prod (API refuses to boot)
 externalSecret:
-  lockboxSecretId: LOCKBOX_DEV_SECRET_ID  # set by deploy-dev (terraform output lockbox_dev_secret_id)
+  lockboxSecretId: ap2ghiua7234152kuhi0  # terraform output lockbox_dev_secret_id (id, not a secret)
 api:
   replicas: 1
   hpa: { min: 1, max: 4, cpu: 70 }
