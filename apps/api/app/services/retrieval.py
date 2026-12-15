@@ -15,6 +15,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 RRF_K = 60
 tracer = trace.get_tracer(__name__)
 _WORD = re.compile(r"\w+", re.UNICODE)
+# Question words carry no legal meaning but appear in hundreds of articles; as OR terms they
+# crowd the article that answers out of the full-text top-k (#236). Matched on the whole word.
+_STOP_WORDS = """
+    как какой какая какое какие каким каких каков сколько когда где куда откуда почему
+    зачем что чем чего кто кого кому ли можно нужно надо
+    это эта этот эти тот там тут для при над под про без через или либо если чтобы также
+    есть был была было были будет быть мне меня мой моя моё мои его её их нас вас наш ваш
+    длится длиться бывает делать сделать получить имеет имею могу может
+    қалай қандай қанша қашан қайда неге кім не бола ма ме ба бе па пе және немесе үшін
+"""
+_STOP = frozenset(_STOP_WORDS.split())
 
 HYBRID_SQL = text(
     """
@@ -67,7 +78,7 @@ def build_tsquery(query: str) -> str:
     for tok in _WORD.findall(query.lower()):
         if tok.isdigit():
             terms.append(tok)
-        elif len(tok) > 2:
+        elif len(tok) > 2 and tok not in _STOP:
             terms.append(f"{tok[:6]}:*")
     return " | ".join(dict.fromkeys(terms))
 
