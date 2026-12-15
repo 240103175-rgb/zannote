@@ -104,3 +104,43 @@ async def test_telegram_send_live_contract_and_truncation() -> None:
     )
     body = json.loads(route.calls[0].request.content)
     assert body["chat_id"] == 42 and len(body["text"]) == 4096
+
+
+@respx.mock
+async def test_gemini_4xx_surfaces_google_reason_not_fetch_error() -> None:
+    """Regression #208: a 403 from Gemini was reported as fetch_http_403 (the user's link)."""
+    from app.integrations.gemini import LLMRejectedError
+
+    respx.post(f"{BASE}/models/gemini-embedding-001:batchEmbedContents").mock(
+        return_value=httpx.Response(
+            403,
+            json={
+                "error": {
+                    "code": 403,
+                    "message": "Method doesn't allow unregistered callers",
+                    "status": "PERMISSION_DENIED",
+                    "details": [
+                        {
+                            "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+                            "reason": "API_KEY_SERVICE_BLOCKED",
+                        }
+                    ],
+                }
+            },
+        )
+    )
+    with pytest.raises(LLMRejectedError) as ei:
+        await GeminiLLM(settings()).embed(["x"])
+    assert ei.value.code == "llm_http_403:API_KEY_SERVICE_BLOCKED"
+
+
+@respx.mock
+async def test_gemini_4xx_without_json_body_still_has_code() -> None:
+    from app.integrations.gemini import LLMRejectedError
+
+    respx.post(f"{BASE}/models/gemini-embedding-001:batchEmbedContents").mock(
+        return_value=httpx.Response(400, text="<html>nope</html>")
+    )
+    with pytest.raises(LLMRejectedError) as ei:
+        await GeminiLLM(settings()).embed(["x"])
+    assert ei.value.code == "llm_http_400"

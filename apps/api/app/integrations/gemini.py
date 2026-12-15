@@ -19,6 +19,44 @@ from app.core.config import Settings
 from app.core.resilience import CircuitBreaker, RetryableError, RetryPolicy, resilient
 
 BASE = "https://generativelanguage.googleapis.com/v1beta"
+REASON_RE = re.compile(r"^[A-Z][A-Z0-9_]{2,63}$")
+
+
+class LLMRejectedError(httpx.HTTPStatusError):
+    """Gemini refused the request (4xx): bad/blocked key, API disabled, region, quota config.
+
+    `reason` is Google's machine code (e.g. API_KEY_INVALID, SERVICE_DISABLED) — never
+    the prompt or document text — so it is safe to store on a source and to log.
+    """
+
+    def __init__(self, response: httpx.Response) -> None:
+        super().__init__(
+            f"gemini {response.status_code}", request=response.request, response=response
+        )
+        self.reason = _google_reason(response)
+
+    @property
+    def code(self) -> str:
+        base = f"llm_http_{self.response.status_code}"
+        return f"{base}:{self.reason}" if self.reason else base
+
+
+def _google_reason(response: httpx.Response) -> str:
+    """Pull `error.details[].reason` (or `error.status`) from a Google API error body."""
+    try:
+        err = response.json().get("error", {})
+    except ValueError:
+        return ""
+    if not isinstance(err, dict):
+        return ""
+    candidates = [d.get("reason") for d in err.get("details") or [] if isinstance(d, dict)]
+    candidates.append(err.get("status"))
+    for c in candidates:
+        if isinstance(c, str) and REASON_RE.match(c):
+            return c
+    return ""
+
+
 TOKEN_RE = re.compile(r"\w+", re.UNICODE)
 
 ANSWER_SCHEMA: dict[str, Any] = {
@@ -139,7 +177,8 @@ class GeminiLLM:
         r = await self.client.post(path, json=body)
         if r.status_code == 429 or r.status_code >= 500:
             raise RetryableError(f"gemini {r.status_code}")
-        r.raise_for_status()
+        if r.status_code >= 400:
+            raise LLMRejectedError(r)
         data: dict[str, Any] = r.json()
         return data
 
