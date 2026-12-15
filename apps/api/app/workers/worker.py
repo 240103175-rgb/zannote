@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from typing import Any, ClassVar
 
+from arq import func
 from arq.connections import RedisSettings
 
 from app.core.config import get_settings
@@ -13,6 +14,7 @@ from app.db import get_sessionmaker
 from app.integrations.gemini import get_llm
 from app.models import SourceStatus
 from app.services.ingestion import ingest_source
+from app.services.library import seed_library
 from app.services.review import run_review
 
 
@@ -34,14 +36,24 @@ async def review(ctx: dict[str, Any], review_id: str) -> str:
     return status.value
 
 
-async def startup(_: dict[str, Any]) -> None:
+async def library(ctx: dict[Any, Any], *_: Any, **__: Any) -> dict[str, str]:
+    """Fetch + embed the built-in law library once; later runs only fill gaps (idempotent)."""
+    settings = get_settings()
+    async with get_sessionmaker()() as session:
+        return await seed_library(session, get_llm(settings))
+
+
+async def startup(ctx: dict[str, Any]) -> None:
     s = get_settings()
     configure_logging(s.log_level)
     configure_tracing(s)
+    # Each worker start re-checks the library; the job id dedupes across replicas, and a run
+    # where every law is ready is only a few SELECTs.
+    await ctx["redis"].enqueue_job("library", _job_id="library-seed")
 
 
 class WorkerSettings:
-    functions: ClassVar[list[Any]] = [ingest, review]
+    functions: ClassVar[list[Any]] = [ingest, review, func(library, timeout=4 * 3600, max_tries=1)]
     on_startup = startup
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)
     max_jobs = 8

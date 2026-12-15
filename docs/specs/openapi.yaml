@@ -977,6 +977,61 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/library:
+    get:
+      tags:
+      - library
+      summary: List Library
+      description: Public catalogue of built-in laws; `ready` laws are added to a notebook instantly.
+      operationId: listLibrary
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryList'
+  /v1/notebooks/{notebook_id}/sources/library:
+    post:
+      tags:
+      - library
+      summary: Add Library Source
+      operationId: addLibrarySource
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LibraryAddIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/notebooks/{notebook_id}/questions:
     post:
       tags:
@@ -1823,6 +1878,55 @@ components:
           title: Detail
       type: object
       title: HTTPValidationError
+    LibraryAddIn:
+      properties:
+        slug:
+          type: string
+          title: Slug
+      type: object
+      required:
+      - slug
+      title: LibraryAddIn
+    LibraryLawOut:
+      properties:
+        slug:
+          type: string
+          title: Slug
+        title:
+          type: string
+          title: Title
+        summary:
+          type: string
+          title: Summary
+        url:
+          type: string
+          title: Url
+        ready:
+          type: boolean
+          title: Ready
+        chunk_count:
+          type: integer
+          title: Chunk Count
+      type: object
+      required:
+      - slug
+      - title
+      - summary
+      - url
+      - ready
+      - chunk_count
+      title: LibraryLawOut
+    LibraryList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/LibraryLawOut'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: LibraryList
     LoginIn:
       properties:
         email:

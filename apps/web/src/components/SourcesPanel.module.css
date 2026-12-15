@@ -20,7 +20,7 @@
 .status[data-tone="ok"] .icon { background: var(--ok-soft); }
 .status[data-tone="bad"] .icon { background: var(--danger); color: #fff; }
 .form { display: grid; gap: 10px; }
-.tabs { display: flex; gap: 4px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; }
 .tabs button { white-space: nowrap; }
 .hint { font-size: var(--t-sm); color: var(--muted); }
 .presets { display: flex; flex-wrap: wrap; gap: 6px; }

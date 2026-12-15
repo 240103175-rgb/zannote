@@ -5,6 +5,13 @@ shipped it. Iteration-cycle entries record **feedback time → ship time** (targ
 
 ## [Unreleased]
 ### Added
+- **Библиотека законов** (#222): Трудовой кодекс, ГК (общая и особенная части), КоАП, закон
+  «О защите прав потребителей», Кодекс о браке и семье уже разбиты на статьи и проиндексированы.
+  В блокнот добавляются одной кнопкой за доли секунды — без поиска ссылки и без ожидания adilet.
+### Fixed
+- Live answers on prod (#208, #213, #215, #218, #220): Gemini key rotated, calls routed through a
+  relay (Google blocks Yandex Cloud egress), answer model moved off the retired gemini-2.5-flash;
+  a provider refusal now shows «сервис недоступен» instead of a 500.
 - **Оформление**: ⚙ in the header and an «Оформление» section in the account — light / dark / auto
   theme (applied before first paint, no white flash), snow and garland on/off in the New Year
   season. Remembered in this browser only.
