@@ -117,7 +117,7 @@ export async function browserFlow() {
 
 export function handleSummary(data) {
   // RESULT_PREFIX=local- keeps laptop/CI baselines out of the cluster tier table (report.py globs <tier>-*).
-  const out = `results/${__ENV.RESULT_PREFIX || ""}${__ENV.TIER || "1k"}-${new Date().toISOString().slice(0, 16)}.json`;
+  const out = `results/${__ENV.RESULT_PREFIX || ""}${__ENV.TIER || "1k"}-${new Date().toISOString().slice(0, 16).replace(":", "")}.json`;
   const json = JSON.stringify(data);
   // CI_SUMMARY=1 also prints the summary between markers, so it can be read back from the job log.
   const ci = __ENV.CI_SUMMARY === "1" ? `\n===K6_SUMMARY_BEGIN===\n${json}\n===K6_SUMMARY_END===\n` : "";
