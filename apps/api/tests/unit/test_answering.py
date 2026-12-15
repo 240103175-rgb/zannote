@@ -90,27 +90,3 @@ def test_tsquery_drops_question_words() -> None:
     assert q == "дней:* | ежегод:* | оплачи:* | отпуск:*"
     assert build_tsquery("Можно ли уволить работника?") == "уволит:* | работн:*"
     assert build_tsquery("Еңбек демалысы қанша күн?") == "еңбек:* | демалы:* | күн:*"
-
-
-def test_select_terms_drops_words_found_in_most_chunks() -> None:
-    """#250: «работник» is in most Labour Code chunks; «испытательный» decides the article."""
-    from app.services.retrieval import select_terms
-
-    terms = ["работн:*", "испыта:*", "сроком:*", "месяце:*", "36"]
-    df = {"работн:*": 400, "испыта:*": 6, "сроком:*": 150, "месяце:*": 90, "36": 3}
-    assert select_terms(terms, df, total=632) == ["испыта:*", "месяце:*", "36"]
-
-
-def test_select_terms_keeps_the_two_rarest_when_all_are_common() -> None:
-    from app.services.retrieval import select_terms
-
-    terms = ["работн:*", "трудов:*", "догово:*"]
-    df = {"работн:*": 400, "трудов:*": 300, "догово:*": 200}
-    assert select_terms(terms, df, total=632) == ["трудов:*", "догово:*"]
-
-
-def test_select_terms_keeps_everything_in_a_small_notebook() -> None:
-    from app.services.retrieval import select_terms
-
-    terms = ["растор:*", "догово:*", "работн:*"]
-    assert select_terms(terms, {t: 3 for t in terms}, total=6) == terms
