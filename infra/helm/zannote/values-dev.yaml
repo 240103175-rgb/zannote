@@ -16,14 +16,25 @@ config:
   ZN_DEV_LOGIN_ENABLED: "true"   # needed by E2E + load tests; never in prod (API refuses to boot)
 externalSecret:
   lockboxSecretId: ap2ghiua7234152kuhi0  # terraform output lockbox_dev_secret_id (id, not a secret)
+# Small requests: dev shares the one apps node with prod (grant profile) and runs fake LLM/payments.
+# Limits stay as in values.yaml, so load tests still find the real per-pod ceiling.
 api:
   replicas: 1
+  resources:
+    requests: { cpu: 50m, memory: 160Mi }
+    limits: { cpu: "1", memory: 768Mi }
   hpa: { min: 1, max: 4, cpu: 70 }
   canary: { enabled: false }
 worker:
+  resources:
+    requests: { cpu: 50m, memory: 160Mi }
+    limits: { cpu: "1", memory: 1Gi }
   hpa: { min: 1, max: 2, cpu: 70 }
 web:
   replicas: 1
+  resources:
+    requests: { cpu: 50m, memory: 96Mi }
+    limits: { cpu: 500m, memory: 384Mi }
   hpa: { min: 1, max: 3, cpu: 70 }
 # Load tests run from one machine (one IP): prod's 20 rps per IP would turn them into a 429 test.
 ingress:
