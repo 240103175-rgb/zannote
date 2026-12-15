@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.resilience import CircuitOpenError, RetryableError
 from app.integrations.gemini import LLM, Generation, Judgement
-from app.models import AppUser, Notebook, Source, SourceKind, SourceStatus
+from app.models import AppUser, LibraryLaw, Notebook, Source, SourceKind, SourceStatus
 from app.services.ingestion import ingest_source
 
 log = structlog.get_logger()
@@ -36,6 +36,9 @@ class Law:
     title: str
     summary: str
     url: str
+    sha: str | None = None  # admin-added laws: the library source's content hash (#265)
+    hidden: bool = False
+    custom: bool = False
 
 
 CATALOG: tuple[Law, ...] = (
@@ -81,7 +84,37 @@ BY_SLUG = {law.slug: law for law in CATALOG}
 
 def law_sha(law: Law) -> str:
     # Same key as a source added by URL, so the library and a pasted link dedupe in a notebook.
-    return hashlib.sha256(law.url.encode()).hexdigest()
+    return law.sha or hashlib.sha256(law.url.encode()).hexdigest()
+
+
+async def catalog(session: AsyncSession) -> list[Law]:
+    """The built-in catalog with the admin's edits applied, then laws the admin added (#265)."""
+    rows = {r.slug: r for r in await session.scalars(select(LibraryLaw))}
+    out = []
+    for law in CATALOG:
+        r = rows.pop(law.slug, None)
+        if r is not None:
+            law = Law(
+                law.slug, r.title or law.title, r.summary or law.summary, law.url, hidden=r.hidden
+            )
+        out.append(law)
+    for r in sorted(rows.values(), key=lambda r: r.created_at):
+        out.append(
+            Law(
+                r.slug,
+                r.title or r.slug,
+                r.summary or "",
+                r.url or "",
+                sha=r.content_sha256,
+                hidden=r.hidden,
+                custom=True,
+            )
+        )
+    return out
+
+
+async def find_law(session: AsyncSession, slug: str) -> Law | None:
+    return next((law for law in await catalog(session) if law.slug == slug), None)
 
 
 class PatientLLM:
@@ -186,19 +219,73 @@ class LibraryEntry:
     law: Law
     ready: bool
     chunk_count: int
+    status: str = "missing"  # the library source's status; "missing" = not ingested
 
 
-async def list_library(session: AsyncSession, seeded: set[str] | None = None) -> list[LibraryEntry]:
-    """Laws that are ready, plus those being seeded. A law that is neither is not offered."""
+async def list_library(
+    session: AsyncSession, seeded: set[str] | None = None, *, include_hidden: bool = False
+) -> list[LibraryEntry]:
+    """Laws that are ready, plus those being seeded or added by the admin. A built-in law that
+    is neither ready nor seeded is not offered; hidden laws only with `include_hidden`."""
     existing = await _library_sources(session)
     out = []
-    for law in CATALOG:
+    for law in await catalog(session):
+        if law.hidden and not include_hidden:
+            continue
         src = existing.get(law_sha(law))
         ready = src is not None and src.status == SourceStatus.ready
-        if not ready and seeded is not None and law.slug not in seeded:
+        offered = ready or law.custom or seeded is None or law.slug in seeded
+        if not offered and not include_hidden:
             continue
-        out.append(LibraryEntry(law, ready, src.chunk_count if src and ready else 0))
+        status = src.status.value if src else "missing"
+        out.append(LibraryEntry(law, ready, src.chunk_count if src and ready else 0, status))
     return out
+
+
+async def add_custom_law(
+    session: AsyncSession, *, title: str, summary: str, url: str | None, text: str | None
+) -> tuple[Law, Source]:
+    """Admin: put a new law into the library notebook; the caller enqueues its ingestion."""
+    await _ensure_owner(session)
+    if url:
+        sha, kind = hashlib.sha256(url.encode()).hexdigest(), SourceKind.adilet
+    else:
+        sha, kind = hashlib.sha256((text or "").encode()).hexdigest(), SourceKind.text
+    slug = f"custom-{sha[:10]}"
+    src = Source(
+        notebook_id=LIBRARY_NOTEBOOK_ID,
+        kind=kind,
+        uri=url,
+        title=title,
+        raw_text=None if url else text,
+        content_sha256=sha,
+    )
+    session.add(src)
+    session.add(LibraryLaw(slug=slug, title=title, summary=summary, url=url, content_sha256=sha))
+    await session.commit()
+    return Law(slug, title, summary, url or "", sha=sha, custom=True), src
+
+
+async def edit_law(
+    session: AsyncSession,
+    slug: str,
+    *,
+    title: str | None = None,
+    summary: str | None = None,
+    hidden: bool | None = None,
+) -> None:
+    """Admin: rename, re-describe, hide or show a law (built-in or added)."""
+    row = await session.get(LibraryLaw, slug)
+    if row is None:
+        row = LibraryLaw(slug=slug)
+        session.add(row)
+    if title is not None:
+        row.title = title.strip() or None
+    if summary is not None:
+        row.summary = summary.strip() or None
+    if hidden is not None:
+        row.hidden = hidden
+    await session.commit()
 
 
 class LibraryNotReadyError(LookupError):
@@ -208,14 +295,16 @@ class LibraryNotReadyError(LookupError):
 async def add_to_notebook(session: AsyncSession, notebook_id: uuid.UUID, slug: str) -> Source:
     """Copy a ready library law (text, chunks, vectors) into a notebook. Raises IntegrityError
     if the notebook already has it, LibraryNotReadyError if it is not ingested yet."""
-    law = BY_SLUG[slug]
+    law = await find_law(session, slug)
+    if law is None:
+        raise LibraryNotReadyError(slug)
     lib = (await _library_sources(session)).get(law_sha(law))
     if lib is None or lib.status != SourceStatus.ready:
         raise LibraryNotReadyError(slug)
     src = Source(
         notebook_id=notebook_id,
-        kind=SourceKind.adilet,
-        uri=law.url,
+        kind=lib.kind,
+        uri=lib.uri,
         title=law.title,
         status=SourceStatus.ready,
         content_sha256=lib.content_sha256,

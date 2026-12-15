@@ -54,7 +54,9 @@ export const api = createClient<paths>({
 
 const MESSAGES: Record<string, string> = {
   not_authenticated: "Войдите, чтобы продолжить.",
-  notebook_quota_exceeded: "На бесплатном тарифе до 3 блокнотов. Перейдите на Pro, чтобы создать больше.",
+  notebook_quota_exceeded: "Лимит блокнотов на вашем тарифе исчерпан. Перейдите на тариф выше, чтобы создать больше.",
+  admin_only: "Этот раздел только для администратора.",
+  law_already_in_library: "Этот закон уже есть в библиотеке.",
   question_quota_exceeded: "Вопросы на этот месяц закончились. Перейдите на Pro или дождитесь 1-го числа.",
   source_already_in_notebook: "Этот документ уже есть в блокноте.",
   not_an_adilet_url: "Ссылка должна вести на adilet.zan.kz.",

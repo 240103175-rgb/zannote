@@ -4,6 +4,216 @@ info:
   summary: Source-grounded AI research notebooks for Kazakhstan law
   version: 1.0.0
 paths:
+  /v1/site/content:
+    get:
+      tags:
+      - admin
+      summary: Site Content
+      operationId: getSiteContent
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteContentOut'
+  /v1/admin/stats:
+    get:
+      tags:
+      - admin
+      summary: Admin Stats
+      operationId: adminStats
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminStatsOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/admin/site/landing:
+    put:
+      tags:
+      - admin
+      summary: Admin Set Landing
+      operationId: adminSetLanding
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LandingIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SiteContentOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/admin/plans:
+    put:
+      tags:
+      - admin
+      summary: Admin Set Plans
+      operationId: adminSetPlans
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlansIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/admin/library:
+    get:
+      tags:
+      - admin
+      summary: Admin List Library
+      operationId: adminListLibrary
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminLawList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - admin
+      summary: Admin Add Law
+      operationId: adminAddLibraryLaw
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminLawIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminLawList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/admin/library/{slug}:
+    patch:
+      tags:
+      - admin
+      summary: Admin Edit Law
+      operationId: adminEditLibraryLaw
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Slug
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminLawPatch'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminLawList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/auth/providers:
     get:
       tags:
@@ -1340,7 +1550,7 @@ paths:
       tags:
       - billing
       summary: Plans
-      description: 'Public price list: what each plan costs and what it includes.'
+      description: 'Public price list: what each plan costs and what it includes (admin-editable, #265).'
       operationId: listPlans
       responses:
         '200':
@@ -1600,6 +1810,157 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
 components:
   schemas:
+    AdminLawIn:
+      properties:
+        title:
+          type: string
+          maxLength: 300
+          minLength: 2
+          title: Title
+        summary:
+          type: string
+          maxLength: 500
+          title: Summary
+          default: ''
+        url:
+          anyOf:
+          - type: string
+            maxLength: 2083
+            minLength: 1
+            format: uri
+          - type: 'null'
+          title: Url
+        text:
+          anyOf:
+          - type: string
+            maxLength: 2000000
+            minLength: 20
+          - type: 'null'
+          title: Text
+      type: object
+      required:
+      - title
+      title: AdminLawIn
+    AdminLawList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AdminLawOut'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: AdminLawList
+    AdminLawOut:
+      properties:
+        slug:
+          type: string
+          title: Slug
+        title:
+          type: string
+          title: Title
+        summary:
+          type: string
+          title: Summary
+        url:
+          type: string
+          title: Url
+        custom:
+          type: boolean
+          title: Custom
+        hidden:
+          type: boolean
+          title: Hidden
+        status:
+          type: string
+          title: Status
+        chunk_count:
+          type: integer
+          title: Chunk Count
+      type: object
+      required:
+      - slug
+      - title
+      - summary
+      - url
+      - custom
+      - hidden
+      - status
+      - chunk_count
+      title: AdminLawOut
+    AdminLawPatch:
+      properties:
+        title:
+          anyOf:
+          - type: string
+            maxLength: 300
+          - type: 'null'
+          title: Title
+        summary:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Summary
+        hidden:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Hidden
+      type: object
+      title: AdminLawPatch
+    AdminStatsOut:
+      properties:
+        users:
+          type: integer
+          title: Users
+        users_7d:
+          type: integer
+          title: Users 7D
+        notebooks:
+          type: integer
+          title: Notebooks
+        sources:
+          type: integer
+          title: Sources
+        questions:
+          type: integer
+          title: Questions
+        questions_7d:
+          type: integer
+          title: Questions 7D
+        answers:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Answers
+        reviews:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Reviews
+        reviews_7d:
+          type: integer
+          title: Reviews 7D
+        paid_subscriptions:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Paid Subscriptions
+      type: object
+      required:
+      - users
+      - users_7d
+      - notebooks
+      - sources
+      - questions
+      - questions_7d
+      - answers
+      - reviews
+      - reviews_7d
+      - paid_subscriptions
+      title: AdminStatsOut
     AnswerList:
       properties:
         items:
@@ -1883,6 +2244,17 @@ components:
           title: Detail
       type: object
       title: HTTPValidationError
+    LandingIn:
+      properties:
+        values:
+          additionalProperties:
+            type: string
+          type: object
+          title: Values
+      type: object
+      required:
+      - values
+      title: LandingIn
     LibraryAddIn:
       properties:
         slug:
@@ -2093,6 +2465,38 @@ components:
       - pro
       - team
       title: Plan
+    PlanIn:
+      properties:
+        plan:
+          $ref: '#/components/schemas/Plan'
+        price_kzt:
+          type: integer
+          maximum: 10000000.0
+          minimum: 0.0
+          title: Price Kzt
+        questions:
+          type: integer
+          maximum: 1000000.0
+          minimum: 0.0
+          title: Questions
+        notebooks:
+          type: integer
+          maximum: 100000.0
+          minimum: 1.0
+          title: Notebooks
+        reviews:
+          type: integer
+          maximum: 1000000.0
+          minimum: 0.0
+          title: Reviews
+      type: object
+      required:
+      - plan
+      - price_kzt
+      - questions
+      - notebooks
+      - reviews
+      title: PlanIn
     PlanList:
       properties:
         items:
@@ -2128,6 +2532,17 @@ components:
       - notebooks
       - reviews
       title: PlanOut
+    PlansIn:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/PlanIn'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: PlansIn
     ProfileIn:
       properties:
         display_name:
@@ -2441,6 +2856,18 @@ components:
       - role
       - url
       title: ShareLinkOut
+    SiteContentOut:
+      properties:
+        landing:
+          additionalProperties:
+            type: string
+          type: object
+          title: Landing
+      type: object
+      required:
+      - landing
+      title: SiteContentOut
+      description: Admin-edited landing texts; a missing key means "use the default text".
     SourceKind:
       type: string
       enum:
@@ -2657,6 +3084,10 @@ components:
         telegram_linked:
           type: boolean
           title: Telegram Linked
+          default: false
+        is_admin:
+          type: boolean
+          title: Is Admin
           default: false
         created_at:
           anyOf:

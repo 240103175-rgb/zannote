@@ -32,6 +32,7 @@ class UserOut(_Out):
     has_password: bool = False
     has_google: bool = False
     telegram_linked: bool = False
+    is_admin: bool = False
     created_at: datetime | None = None
 
 

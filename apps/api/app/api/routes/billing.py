@@ -37,33 +37,24 @@ ACTIVE = {"active", "trialing"}
 @router.get("/billing/usage", response_model=UsageOut, operation_id="getUsage")
 async def usage(user: UserDep, session: SessionDep) -> UsageOut:
     plan = await quota.plan_of(session, user.id)
+    limits = (await quota.plan_table(session))[plan]
     return UsageOut(
         plan=plan,
         period=quota.period_now(),
         questions_used=await quota.questions_used(session, user.id),
-        questions_limit=quota.LIMITS[plan]["questions"],
+        questions_limit=limits["questions"],
         notebooks_used=await quota.owned_notebooks(session, user.id),
-        notebooks_limit=quota.LIMITS[plan]["notebooks"],
+        notebooks_limit=limits["notebooks"],
         reviews_used=await quota.reviews_used(session, user.id),
-        reviews_limit=quota.LIMITS[plan]["reviews"],
+        reviews_limit=limits["reviews"],
     )
 
 
 @router.get("/billing/plans", response_model=PlanList, operation_id="listPlans")
-async def plans() -> PlanList:
-    """Public price list: what each plan costs and what it includes."""
-    return PlanList(
-        items=[
-            PlanOut(
-                plan=p,
-                price_kzt=quota.PRICES_KZT[p],
-                questions=quota.LIMITS[p]["questions"],
-                notebooks=quota.LIMITS[p]["notebooks"],
-                reviews=quota.LIMITS[p]["reviews"],
-            )
-            for p in Plan
-        ]
-    )
+async def plans(session: SessionDep) -> PlanList:
+    """Public price list: what each plan costs and what it includes (admin-editable, #265)."""
+    table = await quota.plan_table(session)
+    return PlanList(items=[PlanOut(plan=p, **table[p]) for p in Plan])
 
 
 async def _subscription_out(
@@ -125,7 +116,7 @@ async def confirm_fake_checkout(
         Payment(
             user_id=user.id,
             plan=plan,
-            amount_kzt=quota.PRICES_KZT[plan],
+            amount_kzt=(await quota.plan_table(session))[plan]["price_kzt"],
             status="paid",
             provider="fake",
             card_last4=body.card_last4,

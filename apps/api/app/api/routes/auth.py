@@ -9,7 +9,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select, update
 
 from app.api.deps import SessionDep, SettingsDep, UserDep
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.core.ratelimit import enforce
 from app.core.security import hash_password, issue_session, verify_password
 from app.integrations import google_oauth
@@ -25,6 +25,7 @@ from app.schemas import (
     SessionOut,
     UserOut,
 )
+from app.services.admin import is_admin
 from app.services.quota import plan_of
 
 router = APIRouter(prefix="/v1", tags=["auth"])
@@ -73,6 +74,7 @@ async def _user_out(session: SessionDep, user: AppUser) -> UserOut:
     out.has_password = user.password_hash is not None
     out.has_google = user.google_sub is not None
     out.telegram_linked = user.telegram_chat_id is not None
+    out.is_admin = is_admin(get_settings(), user)
     return out
 
 
