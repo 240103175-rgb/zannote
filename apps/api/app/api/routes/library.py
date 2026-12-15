@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import SessionDep, UserDep, require_role
+from app.core.config import get_settings
 from app.models import Role
 from app.schemas import SourceOut
 from app.services import library
@@ -34,7 +35,7 @@ class LibraryAddIn(BaseModel):
 @router.get("/v1/library", response_model=LibraryList, operation_id="listLibrary")
 async def list_library(session: SessionDep) -> LibraryList:
     """Public catalogue of built-in laws; `ready` laws are added to a notebook instantly."""
-    entries = await library.list_library(session)
+    entries = await library.list_library(session, library.seed_slugs(get_settings().library_seed))
     return LibraryList(
         items=[
             LibraryLawOut(

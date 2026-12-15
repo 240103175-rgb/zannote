@@ -14,7 +14,7 @@ from app.db import get_sessionmaker
 from app.integrations.gemini import get_llm
 from app.models import SourceStatus
 from app.services.ingestion import ingest_source
-from app.services.library import seed_library
+from app.services.library import seed_library, seed_slugs
 from app.services.review import run_review
 
 
@@ -40,7 +40,12 @@ async def library(ctx: dict[Any, Any], *_: Any, **__: Any) -> dict[str, str]:
     """Fetch + embed the built-in law library once; later runs only fill gaps (idempotent)."""
     settings = get_settings()
     async with get_sessionmaker()() as session:
-        return await seed_library(session, get_llm(settings))
+        return await seed_library(
+            session,
+            get_llm(settings),
+            seed_slugs(settings.library_seed),
+            pace_s=settings.library_pace_s,
+        )
 
 
 async def startup(ctx: dict[str, Any]) -> None:
