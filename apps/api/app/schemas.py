@@ -289,6 +289,8 @@ class FindingOut(BaseModel):
     char_end: int
     verdict: Verdict
     quote: str | None = None
+    # a compliant rewrite of the clause (conflict findings only); null when there is none
+    suggestion: str | None = None
     explanation: list[SentenceOut]
 
 

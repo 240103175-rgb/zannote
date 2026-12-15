@@ -70,7 +70,13 @@ verdict:
 explanation: 1–3 коротких предложения; каждое ссылается на номер(а) источников в поле sources.
 Указывай статью и пункт, только если они есть в источнике. Никогда не придумывай номера статей.
 quote: дословная цитата из пункта договора, которая нарушает норму; пустая строка, если verdict
-не "conflict". Пиши на языке пункта (русский или казахский). Это не юридическая консультация."""
+не "conflict".
+suggestion: если verdict "conflict" — новая редакция ВСЕГО пункта, которая соответствует норме:
+сохрани смысл и остальные условия пункта, измени только то, что нарушает норму (срок, размер,
+условие). Без ссылок на источники и без пояснений — только текст пункта, готовый для договора.
+Если verdict не "conflict" — пустая строка.
+Пиши на языке пункта (русский или казахский). Это не юридическая консультация."""
+SUGGESTION_MAX = 2000
 
 
 def build_review_prompt(clause: Clause, chunks: list[Retrieved]) -> str:
@@ -108,6 +114,14 @@ def validate_judgement(
     if quote and _norm(quote) not in _norm(clause_text):
         quote = ""  # the model paraphrased instead of quoting — don't show a fake quote
     return verdict, payload if not v.refused else [], quote or None
+
+
+def clean_suggestion(verdict: Verdict, suggestion: str, clause_text: str) -> str | None:
+    """A rewrite is shown only for a validated conflict, and only if it changes the clause."""
+    text = suggestion.strip()
+    if verdict != Verdict.conflict or not text or _norm(text) == _norm(clause_text):
+        return None
+    return text[:SUGGESTION_MAX]
 
 
 async def start_review(
@@ -240,7 +254,8 @@ async def _judge_all(
             verdict, payload, quote = validate_judgement(
                 j, clause.text, chunks, settings.max_dropped_sentence_ratio
             )
-            _add(session, review, clause, verdict, payload, quote)
+            suggestion = clean_suggestion(verdict, j.suggestion, clause.text)
+            _add(session, review, clause, verdict, payload, quote, suggestion)
         # every finding is stored as it lands: the user sees progress, a crash loses nothing
         review.clause_done += 1
         await session.commit()
@@ -304,6 +319,7 @@ def _add(
     verdict: Verdict,
     explanation: list[dict[str, Any]],
     quote: str | None,
+    suggestion: str | None = None,
 ) -> None:
     FINDINGS.labels(verdict.value).inc()
     session.add(
@@ -317,6 +333,7 @@ def _add(
             verdict=verdict,
             explanation=explanation,
             quote=quote,
+            suggestion=suggestion,
         )
     )
 
@@ -429,6 +446,7 @@ async def render_review(session: AsyncSession, review: ContractReview) -> Review
                 char_end=f.char_end,
                 verdict=f.verdict,
                 quote=f.quote,
+                suggestion=f.suggestion,
                 explanation=[
                     SentenceOut(
                         text=s["text"],

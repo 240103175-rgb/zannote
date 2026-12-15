@@ -94,8 +94,9 @@ REVIEW_SCHEMA: dict[str, Any] = {
         "verdict": {"type": "STRING", "enum": ["conflict", "compliant", "not_covered"]},
         "explanation": ANSWER_SCHEMA["properties"]["sentences"],
         "quote": {"type": "STRING"},
+        "suggestion": {"type": "STRING"},
     },
-    "required": ["verdict", "explanation", "quote"],
+    "required": ["verdict", "explanation", "quote", "suggestion"],
 }
 
 
@@ -107,6 +108,7 @@ class Judgement:
     prompt_tokens: int
     completion_tokens: int
     model: str
+    suggestion: str = ""  # a compliant rewrite of the clause; only meaningful for "conflict"
 
 
 @dataclass(frozen=True)
@@ -167,10 +169,10 @@ class FakeLLM:
         self, system: str, prompt: str, clause: str, sources: list[tuple[str, str]]
     ) -> Judgement:
         """Deterministic numeric-limit checker (hours, days, months) — see fake_judge."""
-        from app.integrations.fake_judge import judge
+        from app.integrations.fake_judge import judge_with_rewrite
 
-        verdict, explanation, quote = judge(clause, sources)
-        return Judgement(verdict, explanation, quote, len(prompt) // 4, 40, "fake-limits")
+        verdict, explanation, quote, rewrite = judge_with_rewrite(clause, sources)
+        return Judgement(verdict, explanation, quote, len(prompt) // 4, 40, "fake-limits", rewrite)
 
 
 class GeminiLLM:
@@ -282,6 +284,7 @@ class GeminiLLM:
             int(usage.get("promptTokenCount", 0)),
             int(usage.get("candidatesTokenCount", 0)),
             self.s.gemini_model,
+            str(out.get("suggestion", "")),
         )
 
 

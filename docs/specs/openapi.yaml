@@ -1853,6 +1853,11 @@ components:
           - type: string
           - type: 'null'
           title: Quote
+        suggestion:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Suggestion
         explanation:
           items:
             $ref: '#/components/schemas/SentenceOut'

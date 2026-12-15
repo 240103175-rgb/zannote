@@ -307,6 +307,7 @@ class ClauseFinding(Base):
     # [{"text": ..., "chunk_ids": [...]}] — same validated shape as Answer.sentences
     explanation: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
     quote: Mapped[str | None] = mapped_column(Text)
+    suggestion: Mapped[str | None] = mapped_column(Text)
 
 
 class WebhookEvent(Base):

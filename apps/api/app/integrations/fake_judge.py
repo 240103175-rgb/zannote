@@ -201,9 +201,17 @@ def _violates(kind: str, lim: Amount, a: Amount) -> bool:
 
 
 def judge(clause: str, sources: list[tuple[str, str]]) -> tuple[str, list[dict[str, Any]], str]:
+    verdict, explanation, quote, _ = judge_with_rewrite(clause, sources)
+    return verdict, explanation, quote
+
+
+def judge_with_rewrite(
+    clause: str, sources: list[tuple[str, str]]
+) -> tuple[str, list[dict[str, Any]], str, str]:
+    """Like `judge`, plus a compliant rewrite: the violating amount replaced by the legal limit."""
     clause_amounts = amounts(clause)
     if not sources or not clause_amounts:
-        return "not_covered", [], ""
+        return "not_covered", [], "", ""
     satisfied: tuple[int, str, str, Amount, Amount] | None = None
     for idx, (path, text) in enumerate(sources[:3], start=1):
         for kind, lim, marker in limits(text):
@@ -213,11 +221,12 @@ def judge(clause: str, sources: list[tuple[str, str]]) -> tuple[str, list[dict[s
                         f"В пункте указано «{a.phrase}», а норма{_article(path)} устанавливает: "
                         f"«{marker} {lim.phrase}»."
                     )
-                    return "conflict", [{"text": explanation, "sources": [idx]}], a.phrase
+                    rewrite = clause.replace(a.phrase, lim.phrase, 1)
+                    return "conflict", [{"text": explanation, "sources": [idx]}], a.phrase, rewrite
                 if satisfied is None and _comparable(lim, a):
                     satisfied = (idx, path, marker, lim, a)
     if satisfied is None:
-        return "not_covered", [], ""
+        return "not_covered", [], "", ""
     idx, path, marker, lim, a = satisfied
     note = f"«{a.phrase}» укладывается в норму{_article(path)}: «{marker} {lim.phrase}»."
-    return "compliant", [{"text": note, "sources": [idx]}], ""
+    return "compliant", [{"text": note, "sources": [idx]}], "", ""

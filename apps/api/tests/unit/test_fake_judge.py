@@ -56,3 +56,12 @@ def test_different_period_is_not_compared() -> None:
 def test_never_approves_text_it_cannot_check() -> None:
     assert judge("Работник принимается на должность менеджера.", [ART36]) == ("not_covered", [], "")
     assert judge("Отпуск 48 часов в неделю", []) == ("not_covered", [], "")
+
+
+def test_conflict_comes_with_a_rewrite_that_meets_the_limit() -> None:
+    from app.integrations.fake_judge import judge_with_rewrite
+
+    clause = "3.1. Рабочая неделя составляет 48 часов в неделю."
+    *_, rewrite = judge_with_rewrite(clause, [ART68])
+    assert rewrite == "3.1. Рабочая неделя составляет 40 часов в неделю."
+    assert judge_with_rewrite("Испытательный срок — 2 месяца.", [ART36])[3] == ""

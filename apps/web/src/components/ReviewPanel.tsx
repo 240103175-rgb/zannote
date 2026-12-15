@@ -326,7 +326,26 @@ function FindingItem({ f, selected, onSelect }: { f: Finding; selected: Selected
           ))}
         </p>
       )}
+      {f.suggestion && <Suggestion text={f.suggestion} clause={f.path.split(" > ").at(-1) ?? ""} />}
     </li>
+  );
+}
+
+/** A compliant rewrite of a conflicting clause, ready to paste into the contract (#263). */
+function Suggestion({ text, clause }: { text: string; clause: string }) {
+  return (
+    <div className={styles.suggestion} data-testid="review-suggestion">
+      <div className={styles.suggestionHead}>
+        <span className={styles.suggestionLabel}>Как переписать</span>
+        <button type="button" className="btn btn-quiet" data-print="hide" data-testid="review-suggestion-copy"
+          aria-label={`Скопировать новую редакцию: ${clause}`}
+          onClick={() => void copyText(text, "Новая редакция скопирована")}>
+          Скопировать
+        </button>
+      </div>
+      <p className={styles.suggestionText}>{text}</p>
+      <p className={styles.suggestionNote}>Черновик ИИ по найденной норме. Проверьте перед подписанием.</p>
+    </div>
   );
 }
 
@@ -390,7 +409,8 @@ function ReportActions({ review }: { review: ReviewDetail }) {
 function reviewToText(r: ReviewDetail): string {
   const items = r.findings.map((f) => {
     const why = f.explanation.map((s) => s.text + (s.citations.length ? ` [${s.citations.map((c) => `${c.source_title}, ${c.path}`).join("; ")}]` : "")).join(" ");
-    return `${f.path}: ${VERDICT[f.verdict]}\n  «${f.clause_text.trim()}»${why ? `\n  ${why}` : ""}`;
+    const fix = f.suggestion ? `\n  Как переписать: «${f.suggestion}»` : "";
+    return `${f.path}: ${VERDICT[f.verdict]}\n  «${f.clause_text.trim()}»${why ? `\n  ${why}` : ""}${fix}`;
   });
   return [`Проверка: ${r.source_title}`, headline(r.conflicts), "", ...items, "", "ZanNote — не является юридической консультацией."].join("\n");
 }
