@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     # Gemini key has a small embedding quota shared with user uploads and questions, so only
     # laws listed here are seeded; big codes can be added once the key has a paid quota.
     library_seed: str = "labor-code,consumer-protection"
+    # comma-separated account ids (or emails) allowed into /app/admin; empty = no admins (#265)
+    admins: str = ""
     # Pause before each 100-text embedding batch of the seed, so users keep part of the quota.
     library_pace_s: float = 75.0
     gemini_embed_model: str = "gemini-embedding-001"

@@ -6,13 +6,15 @@ import { UserMenu } from "@/components/UserMenu";
 import { Snowfall } from "@/components/Snowfall";
 import { ContractSheet, LawCards } from "@/components/landing/ContractSheet";
 import { comingYear, seasonFor } from "@/lib/season";
+import { loadLanding } from "@/lib/siteContent";
 import styles from "./landing.module.css";
 
 
-// re-render hourly so seasonal content switches on/off by the calendar without a deploy
-export const revalidate = 3600;
+// re-render every minute: the admin's texts (#265) and the seasonal content show up without a deploy
+export const revalidate = 60;
 
-export default function Landing() {
+export default async function Landing() {
+  const t = await loadLanding();
   const now = new Date();
   const festive = seasonFor(now) === "newyear";
   return (
@@ -34,6 +36,11 @@ export default function Landing() {
         {/* the desk: dark lamp-green, a pool of warm light, your contract under the lamp */}
         <div className={styles.desk}>
           <Snowfall rgb="246, 241, 228" count={46} />
+          {t.announcement && (
+            <p className={`wrap ${styles.festive}`} data-testid="announcement" role="status">
+              <span>{t.announcement}</span>
+            </p>
+          )}
           {festive && (
             <p className={`wrap ${styles.festive}`} data-testid="festive">
               <span className={styles.greeting}>С наступающим {comingYear(now)}! Жаңа жылыңыз құтты болсын!</span>
@@ -46,15 +53,12 @@ export default function Landing() {
           <section className={`wrap ${styles.hero}`} aria-labelledby="hero-h">
             <div className={styles.pitch}>
               <h1 id="hero-h" className={styles.headline}>
-                Проверьте договор по закону РК. <em>Как дотошный юрист — только за минуту.</em>
+                {t.hero_title} <em>{t.hero_accent}</em>
               </h1>
-              <p className={styles.lede}>
-                ZanNote читает ваш договор пункт за пунктом рядом с кодексом с adilet.zan.kz: обводит то,
-                что нарушает закон, и пишет на полях, какая статья это запрещает.
-              </p>
+              <p className={styles.lede}>{t.hero_lede}</p>
               <div className={styles.ctaRow}>
-                <Link href="/register?utm_content=hero" className={`btn ${styles.cta}`}>Проверить свой договор</Link>
-                <span className={styles.ctaNote}>Бесплатно, 3 проверки в месяц.<br />Карта не нужна.</span>
+                <Link href="/register?utm_content=hero" className={`btn ${styles.cta}`}>{t.cta_label}</Link>
+                <span className={styles.ctaNote}>{t.cta_note}</span>
               </div>
             </div>
             <ContractSheet />
@@ -70,26 +74,17 @@ export default function Landing() {
 
         <div className={styles.below}>
         <section id="how" className={`wrap ${styles.how}`} aria-labelledby="how-h">
-          <h2 id="how-h">Как это работает</h2>
+          <h2 id="how-h">{t.how_title}</h2>
           <ol className={styles.steps}>
-            <li>
-              <h3>Положите на стол закон и договор</h3>
-              <p>Ссылка на кодекс с adilet.zan.kz, ваш договор в PDF или DOCX. Всё лежит в одном блокноте.</p>
-            </li>
-            <li>
-              <h3>Нажмите «Проверить договор»</h3>
-              <p>ZanNote разберёт договор на пункты и для каждого найдёт нормы в добавленных законах.</p>
-            </li>
-            <li>
-              <h3>Прочитайте пометки</h3>
-              <p>Что нарушает закон, что в порядке, где нормы нет. У каждого вывода — пункт статьи, один клик.</p>
-            </li>
+            <li><h3>{t.step1_title}</h3><p>{t.step1_text}</p></li>
+            <li><h3>{t.step2_title}</h3><p>{t.step2_text}</p></li>
+            <li><h3>{t.step3_title}</h3><p>{t.step3_text}</p></li>
           </ol>
         </section>
 
         <section className={`wrap ${styles.trust}`} aria-labelledby="trust-h">
           <h2 id="trust-h" className={styles.quote}>
-            «Если нормы нет — так и напишем. Мы не выдумываем статьи.»
+            {t.trust_quote}
           </h2>
           <ul className={styles.rules}>
             <li><strong>Нет подтверждённой нормы</strong>Пункт помечается «нормы в блокноте нет», а не «соответствует».</li>
@@ -99,18 +94,15 @@ export default function Landing() {
         </section>
 
         <section className={`wrap ${styles.versus}`} aria-labelledby="versus-h">
-          <h2 id="versus-h">Общий вопрос или ваш договор</h2>
+          <h2 id="versus-h">{t.versus_title}</h2>
           <div className={styles.versusGrid}>
             <div>
               <h3>Чат-бот на adilet.zan.kz</h3>
-              <p>Бесплатно отвечает на общие вопросы о законе. Если нужно просто узнать правило — начните с него.</p>
+              <p>{t.versus_adilet}</p>
             </div>
             <div className={styles.versusUs}>
               <h3>ZanNote</h3>
-              <p>
-                Работает с вашими документами: проверяет договор пункт за пунктом, хранит законы и договоры
-                команды в общих блокнотах и отвечает на вопросы по ним со ссылками. Данные хранятся в Казахстане.
-              </p>
+              <p>{t.versus_us}</p>
             </div>
           </div>
         </section>

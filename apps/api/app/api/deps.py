@@ -49,6 +49,18 @@ async def current_user(
 UserDep = Annotated[AppUser, Depends(current_user)]
 
 
+async def admin_user(user: UserDep, settings: SettingsDep) -> AppUser:
+    """Admin area guard (#265): accounts listed in ZN_ADMINS only."""
+    from app.services.admin import is_admin
+
+    if not is_admin(settings, user):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "admin_only")
+    return user
+
+
+AdminDep = Annotated[AppUser, Depends(admin_user)]
+
+
 async def notebook_role(
     session: AsyncSession, notebook_id: uuid.UUID, user_id: uuid.UUID
 ) -> Role | None:

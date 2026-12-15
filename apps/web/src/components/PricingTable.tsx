@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { RANK, TIERS, type PlanId } from "@/lib/plans";
+import { RANK, type PlanId } from "@/lib/plans";
+import { useTiers } from "@/lib/usePlans";
 import { useSession } from "@/lib/useMe";
 import { PricingButton } from "./PricingButton";
 import styles from "@/app/landing.module.css";
@@ -11,10 +12,11 @@ export function PricingTable({ level = 3 }: { level?: 2 | 3 }) {
   const H = `h${level}` as const;
   const { me, loading } = useSession();
   const current = me?.plan ?? null;
+  const tiers = useTiers();
 
   return (
     <div className={styles.tiers}>
-      {TIERS.map((t) => {
+      {tiers.map((t) => {
         const isCurrent = current === t.plan;
         return (
           <div key={t.plan} className={styles.tier} data-plan={t.plan} data-current={isCurrent || undefined}>

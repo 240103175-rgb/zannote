@@ -4,6 +4,109 @@
  */
 
 export interface paths {
+    "/v1/site/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Site Content */
+        get: operations["getSiteContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Stats */
+        get: operations["adminStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/site/landing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Admin Set Landing */
+        put: operations["adminSetLanding"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Admin Set Plans */
+        put: operations["adminSetPlans"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin List Library */
+        get: operations["adminListLibrary"];
+        put?: never;
+        /** Admin Add Law */
+        post: operations["adminAddLibraryLaw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/library/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Admin Edit Law */
+        patch: operations["adminEditLibraryLaw"];
+        trace?: never;
+    };
     "/v1/auth/providers": {
         parameters: {
             query?: never;
@@ -624,7 +727,7 @@ export interface paths {
         };
         /**
          * Plans
-         * @description Public price list: what each plan costs and what it includes.
+         * @description Public price list: what each plan costs and what it includes (admin-editable, #265).
          */
         get: operations["listPlans"];
         put?: never;
@@ -785,6 +888,82 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AdminLawIn */
+        AdminLawIn: {
+            /** Title */
+            title: string;
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+            /** Url */
+            url?: string | null;
+            /** Text */
+            text?: string | null;
+        };
+        /** AdminLawList */
+        AdminLawList: {
+            /** Items */
+            items: components["schemas"]["AdminLawOut"][];
+        };
+        /** AdminLawOut */
+        AdminLawOut: {
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Summary */
+            summary: string;
+            /** Url */
+            url: string;
+            /** Custom */
+            custom: boolean;
+            /** Hidden */
+            hidden: boolean;
+            /** Status */
+            status: string;
+            /** Chunk Count */
+            chunk_count: number;
+        };
+        /** AdminLawPatch */
+        AdminLawPatch: {
+            /** Title */
+            title?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Hidden */
+            hidden?: boolean | null;
+        };
+        /** AdminStatsOut */
+        AdminStatsOut: {
+            /** Users */
+            users: number;
+            /** Users 7D */
+            users_7d: number;
+            /** Notebooks */
+            notebooks: number;
+            /** Sources */
+            sources: number;
+            /** Questions */
+            questions: number;
+            /** Questions 7D */
+            questions_7d: number;
+            /** Answers */
+            answers: {
+                [key: string]: number;
+            };
+            /** Reviews */
+            reviews: {
+                [key: string]: number;
+            };
+            /** Reviews 7D */
+            reviews_7d: number;
+            /** Paid Subscriptions */
+            paid_subscriptions: {
+                [key: string]: number;
+            };
+        };
         /** AnswerList */
         AnswerList: {
             /** Items */
@@ -957,6 +1136,13 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** LandingIn */
+        LandingIn: {
+            /** Values */
+            values: {
+                [key: string]: string;
+            };
+        };
         /** LibraryAddIn */
         LibraryAddIn: {
             /** Slug */
@@ -1077,6 +1263,18 @@ export interface components {
          * @enum {string}
          */
         Plan: "free" | "pro" | "team";
+        /** PlanIn */
+        PlanIn: {
+            plan: components["schemas"]["Plan"];
+            /** Price Kzt */
+            price_kzt: number;
+            /** Questions */
+            questions: number;
+            /** Notebooks */
+            notebooks: number;
+            /** Reviews */
+            reviews: number;
+        };
         /** PlanList */
         PlanList: {
             /** Items */
@@ -1093,6 +1291,11 @@ export interface components {
             notebooks: number;
             /** Reviews */
             reviews: number;
+        };
+        /** PlansIn */
+        PlansIn: {
+            /** Items */
+            items: components["schemas"]["PlanIn"][];
         };
         /** ProfileIn */
         ProfileIn: {
@@ -1290,6 +1493,16 @@ export interface components {
             created_at?: string | null;
         };
         /**
+         * SiteContentOut
+         * @description Admin-edited landing texts; a missing key means "use the default text".
+         */
+        SiteContentOut: {
+            /** Landing */
+            landing: {
+                [key: string]: string;
+            };
+        };
+        /**
          * SourceKind
          * @enum {string}
          */
@@ -1429,6 +1642,11 @@ export interface components {
              * @default false
              */
             telegram_linked: boolean;
+            /**
+             * Is Admin
+             * @default false
+             */
+            is_admin: boolean;
             /** Created At */
             created_at?: string | null;
         };
@@ -1472,6 +1690,230 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getSiteContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteContentOut"];
+                };
+            };
+        };
+    };
+    adminStats: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminStatsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    adminSetLanding: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LandingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteContentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    adminSetPlans: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlansIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    adminListLibrary: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminLawList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    adminAddLibraryLaw: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminLawIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminLawList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    adminEditLibraryLaw: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminLawPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminLawList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     authProviders: {
         parameters: {
             query?: never;

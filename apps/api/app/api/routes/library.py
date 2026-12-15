@@ -61,7 +61,8 @@ async def add_library_source(
     notebook_id: uuid.UUID, body: LibraryAddIn, user: UserDep, session: SessionDep
 ) -> SourceOut:
     await require_role(session, notebook_id, user, Role.editor)
-    if body.slug not in library.BY_SLUG:
+    law = await library.find_law(session, body.slug)
+    if law is None or law.hidden:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "law_not_found")
     try:
         src = await library.add_to_notebook(session, notebook_id, body.slug)

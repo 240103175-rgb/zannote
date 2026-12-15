@@ -32,6 +32,8 @@ erDiagram
 | `usage_counter` | `(user_id, period yyyymm) pk`, `questions int`, `reviews int` | quota |
 | `contract_review` | `id`, `notebook_id`, `source_id` (the contract), `user_id`, `status enum(queued, running, done, failed)`, `clause_total`, `clause_done`, `truncated`, `model`, `prompt_tokens`, `completion_tokens`, `error null`, `created_at`, `finished_at null` | btree `(notebook_id, created_at)`; progress drives the UI bar |
 | `clause_finding` | `id`, `review_id`, `ord`, `path` (e.g. `2. Рабочее время > п. 2.1`), `clause_text`, `char_start`, `char_end`, `verdict enum(conflict, compliant, not_covered, unchecked)`, `explanation jsonb` (same validated shape as `answer.sentences`), `quote null`, `suggestion null` (compliant rewrite, conflict only — #263) | unique `(review_id, ord)`; offsets index the contract's `raw_text` |
+| `site_setting` | `key` (`landing`, `plans`), `value jsonb`, `updated_by null`, `updated_at` | admin-edited texts and plan price/limits (#265); a missing key = code defaults |
+| `library_law` | `slug`, `title null`, `summary null`, `url null`, `content_sha256 null`, `hidden`, `created_at` | admin overrides of the built-in law catalog and laws the admin added (#265) |
 | `webhook_event` | `(provider, event_id) pk`, `received_at`, `payload_sha256` | idempotency |
 
 ## Invariants (checked by the `zannote-invariants` custom skill + tests)

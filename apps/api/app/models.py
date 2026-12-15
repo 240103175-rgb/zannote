@@ -310,6 +310,35 @@ class ClauseFinding(Base):
     suggestion: Mapped[str | None] = mapped_column(Text)
 
 
+class SiteSetting(Base):
+    """Admin-editable site content and settings (#265): one JSON value per key."""
+
+    __tablename__ = "site_setting"
+    key: Mapped[str] = mapped_column(String(50), primary_key=True)
+    value: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class LibraryLaw(Base):
+    """Admin overrides of the built-in law catalog, and laws the admin added (#265).
+
+    A built-in slug with a row here takes its title/summary/hidden from the row (NULL = keep the
+    built-in value). A new slug is an admin-added law; its library source has `content_sha256`.
+    """
+
+    __tablename__ = "library_law"
+    slug: Mapped[str] = mapped_column(String(60), primary_key=True)
+    title: Mapped[str | None] = mapped_column(Text)
+    summary: Mapped[str | None] = mapped_column(Text)
+    url: Mapped[str | None] = mapped_column(Text)
+    content_sha256: Mapped[str | None] = mapped_column(String(64))
+    hidden: Mapped[bool] = mapped_column(default=False, server_default="false")
+    created_at: Mapped[datetime] = _now()
+
+
 class WebhookEvent(Base):
     __tablename__ = "webhook_event"
     provider: Mapped[str] = mapped_column(String(20), primary_key=True)

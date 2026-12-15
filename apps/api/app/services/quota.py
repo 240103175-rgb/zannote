@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Notebook, Plan, Subscription, UsageCounter
+from app.models import Notebook, Plan, SiteSetting, Subscription, UsageCounter
 
 LIMITS: dict[Plan, dict[str, int]] = {
     Plan.free: {"questions": 50, "notebooks": 3, "reviews": 3},
@@ -19,6 +19,21 @@ LIMITS: dict[Plan, dict[str, int]] = {
 
 # monthly price in tenge (shown on the pricing page, charged by checkout)
 PRICES_KZT: dict[Plan, int] = {Plan.free: 0, Plan.pro: 3990, Plan.team: 14990}
+
+PLANS_KEY = "plans"  # site_setting key; the admin's overrides of the defaults above (#265)
+FIELDS = ("price_kzt", "questions", "notebooks", "reviews")
+
+
+async def plan_table(session: AsyncSession) -> dict[Plan, dict[str, int]]:
+    """Effective price and limits per plan: code defaults, overridden by the admin's values."""
+    row = await session.get(SiteSetting, PLANS_KEY)
+    saved: dict[str, dict[str, int]] = row.value if row else {}
+    out: dict[Plan, dict[str, int]] = {}
+    for p in Plan:
+        base = {"price_kzt": PRICES_KZT[p], **LIMITS[p]}
+        override = saved.get(p.value, {})
+        out[p] = {k: int(override.get(k, base[k])) for k in FIELDS}
+    return out
 
 
 def period_now() -> str:
@@ -42,7 +57,7 @@ async def plan_of(session: AsyncSession, user_id: uuid.UUID) -> Plan:
 async def _consume(session: AsyncSession, user_id: uuid.UUID, kind: str) -> None:
     """Atomic check-and-increment in the caller's transaction (invariant #4)."""
     plan = await plan_of(session, user_id)
-    limit = LIMITS[plan][kind]
+    limit = (await plan_table(session))[plan][kind]
     period = period_now()
     await session.execute(
         insert(UsageCounter)
@@ -98,5 +113,5 @@ async def owned_notebooks(session: AsyncSession, user_id: uuid.UUID) -> int:
 
 async def check_notebook_quota(session: AsyncSession, user_id: uuid.UUID) -> None:
     plan = await plan_of(session, user_id)
-    if await owned_notebooks(session, user_id) >= LIMITS[plan]["notebooks"]:
+    if await owned_notebooks(session, user_id) >= (await plan_table(session))[plan]["notebooks"]:
         raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, "notebook_quota_exceeded")

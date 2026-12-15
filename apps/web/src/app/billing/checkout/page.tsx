@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { UserMenu } from "@/components/UserMenu";
 import { PLAN_RU, api, errorText, formatDate, formatKzt, type Subscription } from "@/lib/api/client";
-import { TIERS } from "@/lib/plans";
+import { useTiers } from "@/lib/usePlans";
 import { cardBrand, formatCard, luhnValid, validExpiry } from "@/lib/card";
 import { useMe } from "@/lib/useMe";
 import styles from "./checkout.module.css";
@@ -27,7 +27,8 @@ export default function Checkout() {
     api.GET("/v1/billing/subscription").then(({ data }) => setSub(data ?? null));
   }, []);
 
-  const tier = useMemo(() => TIERS.find((t) => t.plan === plan)!, [plan]);
+  const tiers = useTiers();
+  const tier = useMemo(() => tiers.find((t) => t.plan === plan)!, [plan, tiers]);
   const digits = number.replace(/\D/g, "");
   const brand = cardBrand(digits);
 
@@ -72,7 +73,7 @@ export default function Checkout() {
                 <button key={p} type="button" role="radio" aria-checked={plan === p} onClick={() => setPlan(p)}
                   data-testid={`pick-${p}`}>
                   <strong>{PLAN_RU[p]}</strong>
-                  <span>{TIERS.find((t) => t.plan === p)!.price}</span>
+                  <span>{tiers.find((t) => t.plan === p)!.price}</span>
                 </button>
               ))}
             </div>

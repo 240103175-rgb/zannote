@@ -19,6 +19,7 @@ from prometheus_client import Histogram
 from redis.asyncio import Redis
 
 from app.api.routes import (
+    admin,
     auth,
     billing,
     health,
@@ -142,6 +143,7 @@ def create_app() -> FastAPI:
 
     for module in (
         health,
+        admin,
         auth,
         notebooks,
         sources,
