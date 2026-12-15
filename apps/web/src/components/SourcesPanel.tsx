@@ -2,6 +2,7 @@
 
 import { memo, useState } from "react";
 import { api, errorText, type Source } from "@/lib/api/client";
+import { sourceError } from "@/lib/sourceError";
 import { plural } from "@/lib/text";
 import { Loading, Skeleton, Spinner } from "./Skeleton";
 import styles from "./SourcesPanel.module.css";
@@ -54,15 +55,6 @@ export const POPULAR_LAWS: { label: string; url: string }[] = [
 ];
 const TAB_LABEL: Record<Mode, string> = { adilet: "adilet.zan.kz", file: "Файл", text: "Текст" };
 
-/** Source errors are stable codes from the API; say what happened and what to do. */
-export function sourceError(code: string): string {
-  if (code === "empty_document") return "В документе не нашлось текста. Если это скан — загрузите версию с текстовым слоем или вставьте текст.";
-  if (code === "document_too_large") return "Документ слишком большой. Разбейте его на части.";
-  if (code === "unsupported_url" || code === "private_address") return "Эту ссылку нельзя загрузить. Нужна ссылка на документ с adilet.zan.kz.";
-  if (code === "fetch_http_404") return "Документ по ссылке не найден. Проверьте адрес.";
-  if (code.startsWith("fetch_")) return "Сайт с документом не ответил. Попробуйте позже или вставьте текст.";
-  return "Не удалось обработать документ. Попробуйте ещё раз или вставьте текст.";
-}
 
 async function submitSource(
   notebookId: string, mode: Mode, f: { url: string; title: string; text: string; file: File | null },

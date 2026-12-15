@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.resilience import CircuitOpenError, RetryableError
 from app.integrations.fetcher import UnsafeUrlError, fetch_document
-from app.integrations.gemini import LLM
+from app.integrations.gemini import LLM, LLMRejectedError
 from app.models import Chunk, Source, SourceKind, SourceStatus
 from app.services.chunker import chunk_legal_text
 
@@ -91,6 +91,10 @@ async def ingest_source(session: AsyncSession, llm: LLM, source_id: uuid.UUID) -
             span.set_attribute("chunks", len(drafts))
         except (RetryableError, CircuitOpenError, TimeoutError, httpx.TransportError) as exc:
             source.status, source.error = SourceStatus.failed_retryable, type(exc).__name__
+        except LLMRejectedError as exc:
+            # Our model provider refused us (key/region/API config) — not the user's document.
+            source.status, source.error = SourceStatus.failed, exc.code
+            log.error("llm_rejected", source_id=str(source.id), code=exc.code)
         except httpx.HTTPStatusError as exc:
             source.status = SourceStatus.failed
             source.error = f"fetch_http_{exc.response.status_code}"
