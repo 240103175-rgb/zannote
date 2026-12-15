@@ -39,7 +39,11 @@ helm upgrade -i kube-prometheus-stack prometheus-community/kube-prometheus-stack
 helm upgrade -i ingress-nginx ingress-nginx/ingress-nginx -n ingress-nginx --create-namespace \
   --version 4.11.3 -f platform/ingress-nginx.values.yaml --set controller.service.loadBalancerIP="$IP"
 helm upgrade -i cert-manager jetstack/cert-manager -n cert-manager --create-namespace \
-  --version v1.16.2 --set crds.enabled=true --wait  # webhook must be up before ClusterIssuers
+  --version v1.16.2 --set crds.enabled=true \
+  --set 'extraArgs={--acme-http01-solver-nameservers=1.1.1.1:53\,8.8.8.8:53}' \
+  --wait  # webhook must be up before ClusterIssuers
+# ^ HTTP-01 self-check via public resolvers: the in-cluster resolver answered SERVFAIL for the
+#   freshly delegated .kz zone, which kept every certificate pending (issue #198).
 kubectl apply -f platform/cluster-issuers.yaml
 helm upgrade -i external-secrets external-secrets/external-secrets -n external-secrets --create-namespace --version 0.10.7 --wait  # webhook must be up before the ClusterSecretStore
 kubectl apply -f platform/external-secrets.yaml

@@ -1,0 +1,26 @@
+# Named, reviewed one-off changes to platform components that bootstrap.sh installs with helm
+# (the cluster has no GitOps app for them). Each fix is a script under scripts/ci/ and the same
+# change is also made in infra/bootstrap.sh, so a fresh bootstrap gets it too.
+name: platform-fix
+on:
+  workflow_dispatch:
+    inputs:
+      fix: { description: which fix, required: true, type: choice, options: [cert-manager-resolvers] }
+permissions: { contents: read, id-token: write }
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      YC_CI_SA_ID: "${{ vars.YC_CI_SA_ID || 'b2boh1cob3qvhigngogo' }}"
+      YC_CLUSTER_ID: "${{ vars.YC_CLUSTER_ID || 'b87v30it557gnkhm6bpk' }}"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - id: yc
+        uses: ./.github/actions/yc-oidc
+        with: { service-account-id: "${{ env.YC_CI_SA_ID }}" }
+      - name: Apply ${{ inputs.fix }}
+        env: { YC_TOKEN: "${{ steps.yc.outputs.iam-token }}", FIX: "${{ inputs.fix }}" }
+        run: |
+          scripts/ci/k8s-credentials.sh
+          "scripts/ci/${FIX}.sh"
