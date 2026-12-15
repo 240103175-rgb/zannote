@@ -31,6 +31,9 @@ async def test_library_seed_add_and_ask(client: Any, monkeypatch: Any) -> None:
     async with get_sessionmaker()() as session:
         await seed_library(session, get_llm(get_settings()))
     assert len(calls) == len(first), "a second seed must not refetch ready laws"
+    async with get_sessionmaker()() as session:
+        only = await seed_library(session, get_llm(get_settings()), {"labor-code"})
+    assert list(only) == ["labor-code"], "only the configured laws are seeded"
 
     lib = (await client.get("/v1/library")).json()["items"]
     labor = next(i for i in lib if i["slug"] == "labor-code")

@@ -91,17 +91,27 @@ class PatientLLM:
     seed job is background work, so it sleeps and retries the same batch.
     """
 
-    def __init__(self, inner: LLM, *, wait_s: float = 30.0, tries: int = 30) -> None:
-        self.inner, self.wait_s, self.tries = inner, wait_s, tries
+    def __init__(
+        self, inner: LLM, *, wait_s: float = 30.0, tries: int = 30, pace_s: float = 0.0
+    ) -> None:
+        self.inner, self.wait_s, self.tries, self.pace_s = inner, wait_s, tries, pace_s
 
     async def embed(self, texts: list[str]) -> list[list[float]]:
+        # Pace first: the seed shares the per-minute quota with users' uploads and questions.
+        await asyncio.sleep(self.pace_s)
         for attempt in range(1, self.tries + 1):
             try:
                 return await self.inner.embed(texts)
-            except (RetryableError, CircuitOpenError, TimeoutError, httpx.TransportError):
+            except (RetryableError, CircuitOpenError, TimeoutError, httpx.TransportError) as exc:
                 if attempt == self.tries:
                     raise
-                log.warning("library_embed_waiting", attempt=attempt, wait_s=self.wait_s)
+                log.warning(
+                    "library_embed_waiting",
+                    attempt=attempt,
+                    wait_s=self.wait_s,
+                    error=type(exc).__name__,
+                    reason=str(exc)[:80],
+                )
                 await asyncio.sleep(self.wait_s)
         raise RuntimeError("unreachable")
 
@@ -133,12 +143,24 @@ async def _library_sources(session: AsyncSession) -> dict[str, Source]:
     return {s.content_sha256: s for s in rows}
 
 
-async def seed_library(session: AsyncSession, llm: LLM) -> dict[str, str]:
-    """Idempotent: create missing library sources and ingest those that are not ready yet."""
+def seed_slugs(raw: str) -> set[str]:
+    """Parse the `library_seed` setting; unknown slugs are ignored."""
+    return {s.strip() for s in raw.split(",") if s.strip() in BY_SLUG}
+
+
+async def seed_library(
+    session: AsyncSession, llm: LLM, slugs: set[str] | None = None, pace_s: float = 0.0
+) -> dict[str, str]:
+    """Idempotent: create missing library sources and ingest those that are not ready yet.
+
+    Only `slugs` (default: the whole catalog) are seeded.
+    """
     await _ensure_owner(session)
     existing = await _library_sources(session)
     result: dict[str, str] = {}
     for law in CATALOG:
+        if slugs is not None and law.slug not in slugs:
+            continue
         src = existing.get(law_sha(law))
         if src is None:
             src = Source(
@@ -152,7 +174,7 @@ async def seed_library(session: AsyncSession, llm: LLM) -> dict[str, str]:
             await session.commit()
         if src.status != SourceStatus.ready:
             log.info("library_law_seeding", slug=law.slug)
-            status = await ingest_source(session, PatientLLM(llm), src.id)
+            status = await ingest_source(session, PatientLLM(llm, pace_s=pace_s), src.id)
             await session.refresh(src)
             log.info("library_law_seeded", slug=law.slug, status=status.value, error=src.error)
         result[law.slug] = src.status.value
@@ -166,12 +188,15 @@ class LibraryEntry:
     chunk_count: int
 
 
-async def list_library(session: AsyncSession) -> list[LibraryEntry]:
+async def list_library(session: AsyncSession, seeded: set[str] | None = None) -> list[LibraryEntry]:
+    """Laws that are ready, plus those being seeded. A law that is neither is not offered."""
     existing = await _library_sources(session)
     out = []
     for law in CATALOG:
         src = existing.get(law_sha(law))
         ready = src is not None and src.status == SourceStatus.ready
+        if not ready and seeded is not None and law.slug not in seeded:
+            continue
         out.append(LibraryEntry(law, ready, src.chunk_count if src and ready else 0))
     return out
 

@@ -31,3 +31,21 @@ async def test_patient_llm_gives_up_eventually() -> None:
 def test_catalog_slugs_unique_and_adilet() -> None:
     assert len(BY_SLUG) == len(CATALOG)
     assert all(law.url.startswith("https://adilet.zan.kz/rus/docs/") for law in CATALOG)
+
+
+def test_seed_slugs_ignores_unknown_and_blank() -> None:
+    from app.services.library import seed_slugs
+
+    assert seed_slugs(" labor-code, ,nope,consumer-protection") == {
+        "labor-code",
+        "consumer-protection",
+    }
+    assert seed_slugs("") == set()
+
+
+def test_default_seed_is_small_laws_only() -> None:
+    """#232: the free embedding quota is shared with users; big codes are not seeded by default."""
+    from app.core.config import Settings
+    from app.services.library import seed_slugs
+
+    assert seed_slugs(Settings().library_seed) == {"labor-code", "consumer-protection"}
