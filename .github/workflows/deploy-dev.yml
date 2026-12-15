@@ -71,7 +71,9 @@ jobs:
       - name: Smoke through the ingress IP (works before DNS too)
         env: { YC_TOKEN: "${{ steps.yc.outputs.iam-token }}" }
         run: |
-          IP=$(kubectl -n $NS get ingress -o jsonpath='{.items[0].status.loadBalancer.ingress[0].ip}')
+          # The controller Service holds the load balancer IP; a fresh Ingress's status is empty at first.
+          IP=$(kubectl -n ingress-nginx get svc ingress-nginx-controller -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+          echo "ingress IP: $IP"; [ -n "$IP" ] || exit 1
           for u in https://dev.zannote.kz/ https://dev.zannote.kz/api/readyz; do
             code=$(curl -sk -o /dev/null -m 20 -w '%{http_code}' --resolve dev.zannote.kz:443:$IP "$u")
             echo "$u -> $code"; [ "$code" = 200 ] || exit 1
