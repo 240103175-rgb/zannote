@@ -16,7 +16,11 @@ from selectolax.lexbor import LexborHTMLParser as HTMLParser
 
 from app.core.resilience import CircuitBreaker, RetryableError, RetryPolicy, resilient
 
-ADILET_HOSTS = {"adilet.zan.kz", "www.adilet.zan.kz"}
+ADILET_HOSTS = {"adilet.zan.kz", "www.adilet.zan.kz", "old.adilet.zan.kz"}
+# adilet.zan.kz became a JavaScript app: its server page is a 1.5 KB shell without the law text.
+# The previous site, still run by the same institute, serves the full text as HTML under the
+# same /rus/docs/<id> paths, so we read from there and keep the canonical link for users (#230).
+ADILET_TEXT_HOST = "old.adilet.zan.kz"
 MAX_BYTES = 15 * 1024 * 1024
 _CANDIDATE_SELECTORS = ("div.container_gamma", "div#text", "div.text", "article", "main")
 _breaker = CircuitBreaker("adilet", failure_threshold=3, reset_after_s=60)
@@ -65,6 +69,13 @@ def is_adilet(url: str) -> bool:
     return (urlparse(url).hostname or "") in ADILET_HOSTS
 
 
+def text_url(url: str) -> str:
+    """Where to read a document's text: adilet links go to the server-rendered old host."""
+    if not is_adilet(url):
+        return url
+    return urlparse(url)._replace(netloc=ADILET_TEXT_HOST, scheme="https").geturl()
+
+
 def html_to_text(html: str) -> tuple[str, str]:
     tree = HTMLParser(html)
     for tag in ("script", "style", "nav", "header", "footer", "noscript"):
@@ -85,6 +96,7 @@ def html_to_text(html: str) -> tuple[str, str]:
 
 
 async def fetch_document(url: str, client: httpx.AsyncClient | None = None) -> Fetched:
+    url = text_url(url)
     await assert_public_url(url)
     own = client is None
     c = client or httpx.AsyncClient(

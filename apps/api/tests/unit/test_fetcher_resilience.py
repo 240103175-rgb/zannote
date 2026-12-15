@@ -2,6 +2,7 @@ import asyncio
 
 import httpx
 import pytest
+import respx
 
 from app.core.resilience import CircuitBreaker, CircuitOpenError, RetryPolicy, resilient
 from app.core.security import sign_standard_webhook, verify_standard_webhook
@@ -106,3 +107,36 @@ def test_tls_context_trusts_the_adilet_intermediate() -> None:
     ]
     assert "GoGetSSL G2 TLS RSA4096 SHA256 2022 CA-1" in subjects
     assert tls_context().verify_mode.name == "CERT_REQUIRED"
+
+
+def test_adilet_links_are_read_from_the_server_rendered_host() -> None:
+    """#230: the new adilet is a JS app; the old host serves the text under the same path."""
+    from app.integrations.fetcher import is_adilet, text_url
+
+    assert text_url("https://adilet.zan.kz/rus/docs/K1500000414") == (
+        "https://old.adilet.zan.kz/rus/docs/K1500000414"
+    )
+    assert text_url("http://www.adilet.zan.kz/kaz/docs/Z100000274_?x=1") == (
+        "https://old.adilet.zan.kz/kaz/docs/Z100000274_?x=1"
+    )
+    assert text_url("https://example.com/a") == "https://example.com/a"
+    assert is_adilet("https://old.adilet.zan.kz/rus/docs/K1500000414")
+
+
+@respx.mock
+async def test_fetch_document_reads_adilet_text_from_old_host(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.integrations import fetcher
+
+    async def _public(url: str) -> None:
+        return None
+
+    monkeypatch.setattr(fetcher, "assert_public_url", _public)
+
+    html = "<html><h1>ТК РК</h1><div class='container_gamma'>" + "Статья 1. Текст. " * 60 + "</div>"
+    route = respx.get("https://old.adilet.zan.kz/rus/docs/K1500000414").mock(
+        return_value=httpx.Response(200, text=html)
+    )
+    got = await fetcher.fetch_document("https://adilet.zan.kz/rus/docs/K1500000414")
+    assert route.called and "Статья 1" in got.text
