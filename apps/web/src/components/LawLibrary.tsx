@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, errorText, type Source } from "@/lib/api/client";
 import { Spinner } from "./Skeleton";
+import { lawUri } from "@/lib/law";
 import styles from "./LawLibrary.module.css";
 
 type Law = { slug: string; title: string; summary: string; url: string; ready: boolean; chunk_count: number };
@@ -63,7 +64,7 @@ export function LawLibrary({ notebookId, sources, onAdded, onNoneReady }: {
       </p>
       <ul className={styles.list} data-testid="library">
         {laws.map((l) => {
-          const added = have.has(l.url);
+          const added = have.has(lawUri(l));
           return (
             <li key={l.slug} data-testid="library-law" data-slug={l.slug}>
               <div className={styles.text}>

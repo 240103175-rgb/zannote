@@ -54,3 +54,16 @@ export function snippetParts(snippet: string): { text: string; hit: boolean }[] 
   return snippet.split(/(«‹.*?›»)/).filter(Boolean).map((s) =>
     s.startsWith("«‹") && s.endsWith("›»") ? { text: s.slice(2, -2), hit: true } : { text: s, hit: false });
 }
+
+/** A law added to the library as text has no adilet link; its notebook copy carries this uri. */
+export const LIBRARY_URI = "library:";
+
+/** The uri a notebook copy of a library law has: its adilet link, or `library:<slug>`. */
+export function lawUri(law: { slug: string; url: string }): string {
+  return law.url || `${LIBRARY_URI}${law.slug}`;
+}
+
+/** True for a law (from adilet or the library), false for the user's own document. */
+export function isLawSource(s: { kind: string; uri: string | null }): boolean {
+  return s.kind === "adilet" || (s.uri ?? "").startsWith(LIBRARY_URI);
+}

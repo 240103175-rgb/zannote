@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildToc, citation, shortLaw, snippetParts, splitPath } from "./law";
+import { buildToc, citation, shortLaw, snippetParts, splitPath, isLawSource, lawUri } from "./law";
 
 describe("law reading helpers", () => {
   it("splits a path into chapter and article", () => {
@@ -30,5 +30,15 @@ describe("law reading helpers", () => {
     expect(snippetParts("в период «‹нетрудоспособности›» работника")).toEqual([
       { text: "в период ", hit: false }, { text: "нетрудоспособности", hit: true }, { text: " работника", hit: false },
     ]);
+  });
+});
+
+describe("library law sources", () => {
+  it("tells a text-only library law from the user's own document", () => {
+    expect(lawUri({ slug: "custom-ab", url: "" })).toBe("library:custom-ab");
+    expect(lawUri({ slug: "labor-code", url: "https://adilet.zan.kz/rus/docs/K1500000414" })).toContain("adilet");
+    expect(isLawSource({ kind: "text", uri: "library:custom-ab" })).toBe(true);
+    expect(isLawSource({ kind: "adilet", uri: "https://adilet.zan.kz/x" })).toBe(true);
+    expect(isLawSource({ kind: "text", uri: null })).toBe(false);
   });
 });

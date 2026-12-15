@@ -294,6 +294,14 @@ class LibraryNotReadyError(LookupError):
     pass
 
 
+LIBRARY_URI = "library:"
+
+
+def library_uri(slug: str) -> str:
+    """The uri a notebook copy of a text-only library law carries (#270)."""
+    return f"{LIBRARY_URI}{slug}"
+
+
 async def add_to_notebook(session: AsyncSession, notebook_id: uuid.UUID, slug: str) -> Source:
     """Copy a ready library law (text, chunks, vectors) into a notebook. Raises IntegrityError
     if the notebook already has it, LibraryNotReadyError if it is not ingested yet."""
@@ -306,7 +314,8 @@ async def add_to_notebook(session: AsyncSession, notebook_id: uuid.UUID, slug: s
     src = Source(
         notebook_id=notebook_id,
         kind=lib.kind,
-        uri=lib.uri,
+        # a law added as text has no adilet link: mark the copy so the web knows it is a law
+        uri=lib.uri or library_uri(law.slug),
         title=law.title,
         status=SourceStatus.ready,
         content_sha256=lib.content_sha256,

@@ -5,6 +5,7 @@ import { api, errorText, type Finding, type Review, type ReviewDetail, type Sour
 
 type Law = { slug: string; title: string; url: string; ready: boolean };
 import { plural, shortTitle, splitQuote } from "@/lib/text";
+import { isLawSource, lawUri } from "@/lib/law";
 import type { Selected } from "./SourceViewer";
 import { copyText } from "@/lib/toast";
 import { ErrorLine } from "./ErrorLine";
@@ -35,7 +36,7 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
   const ready = useMemo(() => sources.filter((s) => s.status === "ready"), [sources]);
   // The contract is the document the user added themselves. Library laws are added with one
   // click, so "the most recent document" must skip them, or a law becomes the default target.
-  const contractCandidates = useMemo(() => ready.filter((s) => s.kind !== "adilet"), [ready]);
+  const contractCandidates = useMemo(() => ready.filter((s) => !isLawSource(s)), [ready]);
   const [pick, setPick] = useState<string>("");
   const [reviews, setReviews] = useState<Review[] | null>(null);
   const [current, setCurrent] = useState<ReviewDetail | null>(null);
@@ -152,7 +153,7 @@ function NeedLaws({ notebookId, sources, canEdit, onAdded, hasContract }: {
     setBusy(true);
     setErr(null);
     const have = new Set(sources.map((s) => s.uri));
-    for (const law of laws.filter((l) => l.ready && !have.has(l.url))) {
+    for (const law of laws.filter((l) => l.ready && !have.has(lawUri(l)))) {
       const { error } = await api.POST("/v1/notebooks/{notebook_id}/sources/library", {
         params: { path: { notebook_id: notebookId } }, body: { slug: law.slug },
       });
@@ -163,7 +164,7 @@ function NeedLaws({ notebookId, sources, canEdit, onAdded, hasContract }: {
   }
 
   const readyLaws = laws?.filter((l) => l.ready) ?? [];
-  const missing = readyLaws.filter((l) => !sources.some((s) => s.uri === l.url));
+  const missing = readyLaws.filter((l) => !sources.some((s) => s.uri === lawUri(l)));
   return (
     <div className={styles.needLaws} data-testid="review-need-laws">
       {!hasContract ? (
