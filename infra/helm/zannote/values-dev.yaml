@@ -8,12 +8,14 @@ config:
   ZN_ENV: dev
   ZN_PUBLIC_WEB_URL: https://dev.zannote.kz
   ZN_PUBLIC_API_URL: https://dev.zannote.kz/api
-  ZN_LLM_MODE: gemini
-  ZN_POLAR_MODE: sandbox
+  # Test environment: deterministic fakes, no third-party keys or spend. Load tests here measure the
+  # platform (ingress, API, DB, queue), not Gemini's quota. Live Gemini runs on prod.
+  ZN_LLM_MODE: fake
+  ZN_POLAR_MODE: fake
   ZN_TELEGRAM_MODE: fake
   ZN_DEV_LOGIN_ENABLED: "true"   # needed by E2E + load tests; never in prod (API refuses to boot)
 externalSecret:
-  lockboxSecretId: LOCKBOX_DEV_SECRET_ID
+  lockboxSecretId: LOCKBOX_DEV_SECRET_ID  # set by deploy-dev (terraform output lockbox_dev_secret_id)
 api:
   replicas: 1
   hpa: { min: 1, max: 4, cpu: 70 }
@@ -23,3 +25,9 @@ worker:
 web:
   replicas: 1
   hpa: { min: 1, max: 3, cpu: 70 }
+# Load tests run from one machine (one IP): prod's 20 rps per IP would turn them into a 429 test.
+ingress:
+  limits:
+    default: { rps: 500, burstMultiplier: 3, bodySize: 1m }
+    upload: { rps: 50, burstMultiplier: 2, bodySize: 21m }
+    webhooks: { rps: 50, burstMultiplier: 2, bodySize: 256k }
