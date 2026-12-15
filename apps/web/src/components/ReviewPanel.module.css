@@ -56,3 +56,10 @@
 
 .reportActions { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
 .reportActions :global(.btn) { padding: 9px 14px; font-size: var(--t-sm); }
+
+.needLaws {
+  display: grid;
+  gap: var(--space-3, 12px);
+  justify-items: start;
+  padding: var(--space-4, 16px) 0;
+}

@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, errorText, type Finding, type Review, type ReviewDetail, type Source } from "@/lib/api/client";
+
+type Law = { slug: string; title: string; url: string; ready: boolean };
 import { plural, shortTitle, splitQuote } from "@/lib/text";
 import type { Selected } from "./SourceViewer";
 import { copyText } from "@/lib/toast";
@@ -20,7 +22,7 @@ const VERDICT: Record<Finding["verdict"], string> = {
  * Contract review: pick a document, ZanNote checks it clause by clause against the other
  * sources of the notebook. Every verdict links to the article it rests on.
  */
-export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, reviewId, onReviewChange }: {
+export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, reviewId, onReviewChange, onSourcesChanged }: {
   notebookId: string;
   sources: Source[];
   canEdit: boolean;
@@ -28,8 +30,12 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
   onSelect: (s: Selected) => void;
   reviewId: string | null;
   onReviewChange: (id: string | null) => void;
+  onSourcesChanged: () => Promise<unknown>;
 }) {
   const ready = useMemo(() => sources.filter((s) => s.status === "ready"), [sources]);
+  // The contract is the document the user added themselves. Library laws are added with one
+  // click, so "the most recent document" must skip them, or a law becomes the default target.
+  const contractCandidates = useMemo(() => ready.filter((s) => s.kind !== "adilet"), [ready]);
   const [pick, setPick] = useState<string>("");
   const [reviews, setReviews] = useState<Review[] | null>(null);
   const [current, setCurrent] = useState<ReviewDetail | null>(null);
@@ -42,8 +48,10 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
   // default: the most recently added document is usually the contract — follow new uploads
   // until the user picks a document themselves
   useEffect(() => {
-    if (!touched && ready.length > 0) setPick(ready[ready.length - 1]!.id);
-  }, [ready, touched]);
+    if (touched) return;
+    const pool = contractCandidates.length > 0 ? contractCandidates : ready;
+    if (pool.length > 0) setPick(pool[pool.length - 1]!.id);
+  }, [ready, contractCandidates, touched]);
   const choose = useCallback((id: string) => { setTouched(true); setPick(id); }, []);
 
   const loadList = useCallback(async () => {
@@ -101,10 +109,8 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
       {canEdit && <StartForm ready={ready} pick={pick} setPick={choose} busy={busy} running={isRunning(current)} onSubmit={start} />}
       {opening && <ReportSkeleton />}
       {ready.length < 2 && (
-        <p className="muted">
-          Нужны два документа: закон (например, Трудовой кодекс с adilet.zan.kz) и ваш договор.
-          ZanNote сравнит каждый пункт договора с нормами закона.
-        </p>
+        <NeedLaws notebookId={notebookId} sources={sources} canEdit={canEdit} onAdded={onSourcesChanged}
+          hasContract={contractCandidates.length > 0} />
       )}
       <ErrorLine text={err} />
       {current && (
@@ -120,6 +126,69 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
       )}
       <History reviews={reviews ?? []} currentId={current?.id}
         onOpen={(id) => { void open(id); onReviewChange(id); }} />
+    </div>
+  );
+}
+
+/**
+ * A review needs at least one law next to the contract. The library holds the core laws, so
+ * the user adds them with one click instead of looking for a link (#242).
+ */
+function NeedLaws({ notebookId, sources, canEdit, onAdded, hasContract }: {
+  notebookId: string; sources: Source[]; canEdit: boolean; onAdded: () => Promise<unknown>; hasContract: boolean;
+}) {
+  const [laws, setLaws] = useState<Law[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    void api.GET("/v1/library").then(({ data }) => { if (live) setLaws(data?.items ?? []); });
+    return () => { live = false; };
+  }, []);
+
+  async function addLaws() {
+    if (!laws) return;
+    setBusy(true);
+    setErr(null);
+    const have = new Set(sources.map((s) => s.uri));
+    for (const law of laws.filter((l) => l.ready && !have.has(l.url))) {
+      const { error } = await api.POST("/v1/notebooks/{notebook_id}/sources/library", {
+        params: { path: { notebook_id: notebookId } }, body: { slug: law.slug },
+      });
+      if (error && errorText(error) !== "source_already_in_notebook") setErr(errorText(error));
+    }
+    await onAdded();
+    setBusy(false);
+  }
+
+  const readyLaws = laws?.filter((l) => l.ready) ?? [];
+  const missing = readyLaws.filter((l) => !sources.some((s) => s.uri === l.url));
+  return (
+    <div className={styles.needLaws} data-testid="review-need-laws">
+      {!hasContract ? (
+        <p className="muted">Загрузите договор: файлом (PDF, DOCX) или вставьте текст.</p>
+      ) : laws === null ? (
+        <p className="muted">Проверяем библиотеку законов…</p>
+      ) : readyLaws.length === 0 ? (
+        <p className="muted" data-testid="review-library-preparing">
+          Законы из библиотеки ещё готовятся. Проверка станет доступна, когда хотя бы один закон будет готов.
+        </p>
+      ) : (
+        <>
+          <p className="muted">
+            ZanNote сравнит каждый пункт договора с нормами закона. Законы берутся из библиотеки ZanNote,
+            ссылки искать не нужно.
+          </p>
+          {canEdit && missing.length > 0 && (
+            <button className="btn" type="button" onClick={addLaws} disabled={busy}
+              aria-busy={busy} data-testid="review-add-library">
+              {busy ? "Добавляем…" : `Добавить законы из библиотеки (${missing.length})`}
+            </button>
+          )}
+        </>
+      )}
+      <ErrorLine text={err} />
     </div>
   );
 }

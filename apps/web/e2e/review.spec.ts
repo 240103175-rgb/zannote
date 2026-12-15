@@ -39,3 +39,38 @@ test("contract review flags violating clauses and opens the article", async ({ p
   await expect(viewer.locator("mark.cited")).toContainText("40 часов в неделю");
   await page.screenshot({ path: info.outputPath("contract-review.png"), fullPage: true });
 });
+
+/** #242: a new user with only a contract gets the core laws in one click, no link hunting. */
+test("contract review adds the library laws in one click and keeps the contract as the target", async ({ page }, info) => {
+  await registerNew(page, "e2e-rev-lib");
+  await page.waitForLoadState("networkidle");
+
+  await page.getByTestId("nb-title").fill("Договор без законов");
+  await page.getByTestId("nb-create").click();
+  await expect(page).toHaveURL(/\/app\/n\//);
+  await page.waitForLoadState("networkidle");
+
+  await page.getByRole("tab", { name: "Текст" }).click();
+  await page.getByTestId("src-title").fill("Трудовой договор № 17");
+  await page.getByTestId("src-text").fill(CONTRACT);
+  await page.getByTestId("src-add").click();
+  await expect(page.locator('[data-testid="source"][data-status="ready"]', { hasText: "Трудовой договор" })).toBeVisible({ timeout: 15_000 });
+
+  await page.getByTestId("mode-review").click();
+  await expect(page).toHaveURL(/tab=review/);
+  const need = page.getByTestId("review-need-laws");
+  await expect(need).toBeVisible();
+  await expect(page.getByTestId("review-add-library").or(page.getByTestId("review-library-preparing"))).toBeVisible({ timeout: 15_000 });
+
+  if (await page.getByTestId("review-add-library").isVisible()) {
+    await page.getByTestId("review-add-library").click();
+    await expect(page.locator('[data-testid="source"][data-status="ready"]', { hasText: "Трудовой кодекс РК" })).toBeVisible({ timeout: 15_000 });
+    // the contract stays the default target, even though a library law was added after it
+    await expect(page.getByTestId("review-source").locator("option:checked")).toHaveText("Трудовой договор № 17");
+    await expect(page.getByTestId("review-start")).toBeEnabled();
+  } else {
+    // the library is still being prepared on this stack: the page says so instead of failing
+    await expect(page.getByTestId("review-library-preparing")).toContainText("ещё готовятся");
+  }
+  await page.screenshot({ path: info.outputPath("review-library-start.png"), fullPage: true });
+});
