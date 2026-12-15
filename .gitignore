@@ -5,6 +5,8 @@
 !**/.env.example
 !**/.env.local.example
 *.pem
+# public CA certificates we pin on purpose (never keys): see app/integrations/fetcher.py
+!apps/api/app/integrations/certs/*.pem
 *.key
 kubeconfig*
 *.tfstate

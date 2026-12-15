@@ -95,3 +95,14 @@ def test_standard_webhook_signature_roundtrip_and_replay_window() -> None:
     assert verify_standard_webhook("whsec_c2VjcmV0", "id1", "1000", b"{}", sig, now=1000)
     assert not verify_standard_webhook("whsec_c2VjcmV0", "id1", "1000", b"{}", sig, now=5000)
     assert not verify_standard_webhook("whsec_c2VjcmV0", "id1", "1000", b"{x}", sig, now=1000)
+
+
+def test_tls_context_trusts_the_adilet_intermediate() -> None:
+    """#224: adilet omits its intermediate; we ship it so verification succeeds in the cluster."""
+    from app.integrations.fetcher import tls_context
+
+    subjects = [
+        dict(x[0] for x in c["subject"]).get("commonName") for c in tls_context().get_ca_certs()
+    ]
+    assert "GoGetSSL G2 TLS RSA4096 SHA256 2022 CA-1" in subjects
+    assert tls_context().verify_mode.name == "CERT_REQUIRED"
