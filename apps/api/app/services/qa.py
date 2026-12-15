@@ -73,12 +73,30 @@ async def ask(
         top_k=settings.retrieval_top_k,
     )
     status, payload, model, pt, ct = AnswerStatus.insufficient_context, [], "none", 0, 0
-    if is_sufficient(chunks, settings.min_similarity):
+    if not is_sufficient(chunks, settings.min_similarity):
+        log.info(
+            "retrieval_insufficient",
+            question_id=str(q.id),
+            chunks=len(chunks),
+            fts_hits=sum(1 for c in chunks if c.in_fts),
+            best_sim=round(max((c.sim or 0.0 for c in chunks), default=0.0), 3),
+        )
+    else:
         try:
             gen = await llm.answer(SYSTEM_PROMPT, build_prompt(text, chunks), len(chunks))
             model, pt, ct = gen.model, gen.prompt_tokens, gen.completion_tokens
             v = validate_citations(gen.sentences, chunks, settings.max_dropped_sentence_ratio)
-            if not v.refused:
+            if v.refused:
+                # Counts only: never the question or document text (AGENTS.md rule 7).
+                log.info(
+                    "answer_refused",
+                    question_id=str(q.id),
+                    reason=v.reason,
+                    model_sentences=len(gen.sentences),
+                    dropped=v.dropped,
+                    chunks=len(chunks),
+                )
+            else:
                 status = AnswerStatus.ok
                 payload = _sentences_payload(v.sentences, {str(c.chunk_id): c for c in chunks})
         except (RetryableError, CircuitOpenError, TimeoutError) as exc:
