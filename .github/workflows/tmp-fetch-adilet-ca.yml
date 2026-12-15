@@ -1,0 +1,21 @@
+# Temporary (removed before merge, #224): read adilet's AIA URL and print the missing intermediate.
+name: tmp-fetch-adilet-ca
+on: { push: { branches: ["bug/224-adilet-from-cluster"] } }
+permissions: { contents: read }
+jobs:
+  ca:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          set -x
+          echo | openssl s_client -connect adilet.zan.kz:443 -servername adilet.zan.kz -showcerts 2>/dev/null > chain.txt || true
+          grep -c "BEGIN CERTIFICATE" chain.txt || true
+          awk '/BEGIN CERT/{f=1} f{print} /END CERT/{exit}' chain.txt > leaf.pem
+          openssl x509 -in leaf.pem -noout -subject -issuer -ext authorityInfoAccess || true
+          AIA=$(openssl x509 -in leaf.pem -noout -ext authorityInfoAccess | grep -o 'CA Issuers - URI:[^ ]*' | sed 's/CA Issuers - URI://')
+          echo "AIA=$AIA"
+          curl -sSfL -m 30 "$AIA" -o inter.crt
+          (openssl x509 -inform DER -in inter.crt -out inter.pem 2>/dev/null || cp inter.crt inter.pem)
+          openssl x509 -in inter.pem -noout -subject -issuer -enddate -fingerprint -sha256
+          openssl verify -untrusted inter.pem leaf.pem
+          echo "===PEM_BEGIN==="; cat inter.pem; echo "===PEM_END==="
