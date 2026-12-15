@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useState } from "react";
+import { memo, useCallback, useRef, useState } from "react";
 import { api, errorText, type Source } from "@/lib/api/client";
 import { sourceError } from "@/lib/sourceError";
 import { LawLibrary } from "./LawLibrary";
@@ -160,7 +160,11 @@ function AddSource({ notebookId, sources, onChange }: {
   notebookId: string; sources: Source[]; onChange: () => Promise<unknown>;
 }) {
   const hasSources = sources.length > 0;
-  const [mode, setMode] = useState<Mode>("library");
+  const [mode, setModeRaw] = useState<Mode>("library");
+  const picked = useRef(false);
+  const setMode = (m: Mode) => { picked.current = true; setModeRaw(m); };
+  // Nothing indexed yet: open the text tab instead of a list with nothing to add (unless the user chose).
+  const noneReady = useCallback(() => { if (!picked.current) setModeRaw("text"); }, []);
   const [url, setUrl] = useState("");
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
@@ -200,7 +204,7 @@ function AddSource({ notebookId, sources, onChange }: {
           ))}
         </div>
         {mode === "library" ? (
-          <LawLibrary notebookId={notebookId} sources={sources}
+          <LawLibrary notebookId={notebookId} sources={sources} onNoneReady={noneReady}
             onAdded={async () => { setFormOpen(false); await onChange(); }} />
         ) : (
           <>
