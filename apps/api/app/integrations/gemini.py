@@ -183,6 +183,16 @@ class GeminiLLM:
         self.gen_breaker = CircuitBreaker("gemini_generate", 5, 30)
         self.embed_breaker = CircuitBreaker("gemini_embed", 5, 30)
 
+    def _no_thinking(self) -> dict[str, Any]:
+        """Grounded extraction needs no long reasoning; thinking tokens are billed as output.
+
+        `thinkingBudget: 0` is a Gemini 2.x knob; newer models reject or ignore it, so they get
+        their default.
+        """
+        if self.s.gemini_model.startswith("gemini-2"):
+            return {"thinkingConfig": {"thinkingBudget": 0}}
+        return {}
+
     async def _post(self, path: str, body: dict[str, Any]) -> dict[str, Any]:
         r = await self.client.post(path, json=body)
         if r.status_code == 429 or r.status_code >= 500:
@@ -224,8 +234,7 @@ class GeminiLLM:
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": {
                 "temperature": 0.1,
-                # grounded extraction needs no long reasoning; thinking tokens are billed as output
-                "thinkingConfig": {"thinkingBudget": 0},
+                **self._no_thinking(),
                 "responseMimeType": "application/json",
                 "responseSchema": ANSWER_SCHEMA,
             },
@@ -253,7 +262,7 @@ class GeminiLLM:
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": {
                 "temperature": 0.0,
-                "thinkingConfig": {"thinkingBudget": 0},
+                **self._no_thinking(),
                 "responseMimeType": "application/json",
                 "responseSchema": REVIEW_SCHEMA,
             },
