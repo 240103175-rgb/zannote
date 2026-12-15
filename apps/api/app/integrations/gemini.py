@@ -177,7 +177,7 @@ class GeminiLLM:
     def __init__(self, settings: Settings, client: httpx.AsyncClient | None = None) -> None:
         self.s = settings
         self.client = client or httpx.AsyncClient(
-            base_url=BASE,
+            base_url=settings.gemini_base_url.rstrip("/"),
             headers={"x-goog-api-key": settings.gemini_api_key.get_secret_value()},
         )
         self.gen_breaker = CircuitBreaker("gemini_generate", 5, 30)

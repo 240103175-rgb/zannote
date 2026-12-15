@@ -145,3 +145,14 @@ async def test_gemini_4xx_without_json_body_still_has_code() -> None:
     with pytest.raises(LLMRejectedError) as ei:
         await GeminiLLM(settings()).embed(["x"])
     assert ei.value.code == "llm_http_400"
+
+
+@respx.mock
+async def test_gemini_base_url_is_configurable_for_the_relay() -> None:
+    """#215: prod calls Gemini through a relay because Google blocks Yandex Cloud egress."""
+    route = respx.post(
+        "https://relay.example/v1beta/models/gemini-embedding-001:batchEmbedContents"
+    ).mock(return_value=httpx.Response(200, json={"embeddings": [{"values": [1.0, 0.0]}]}))
+    llm = GeminiLLM(settings(gemini_base_url="https://relay.example/v1beta/"))
+    assert await llm.embed(["x"]) == [[1.0, 0.0]]
+    assert route.calls[0].request.headers["x-goog-api-key"] == "k"

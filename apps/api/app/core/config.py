@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     # External integrations. `fake` mode = deterministic offline mocks (CI, load tests).
     llm_mode: Literal["gemini", "fake"] = "fake"
     gemini_api_key: SecretStr = SecretStr("")
+    # Google refuses Gemini to Yandex Cloud egress ("User location is not supported"), so prod
+    # points this at the allow-listed relay in infra/gemini-proxy. The key still goes end to end.
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
     gemini_model: str = "gemini-2.5-flash"
     gemini_embed_model: str = "gemini-embedding-001"
     embedding_dim: int = 768
