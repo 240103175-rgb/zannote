@@ -35,7 +35,7 @@ async def test_gemini_embed_request_shape_and_normalisation() -> None:
 @respx.mock
 async def test_gemini_answer_parses_structured_output_and_retries_on_503() -> None:
     payload = {"sentences": [{"text": "Нельзя.", "sources": [1]}]}
-    route = respx.post(f"{BASE}/models/gemini-2.5-flash:generateContent").mock(
+    route = respx.post(f"{BASE}/models/gemini-3.5-flash-lite:generateContent").mock(
         side_effect=[
             httpx.Response(503),
             httpx.Response(
@@ -50,14 +50,14 @@ async def test_gemini_answer_parses_structured_output_and_retries_on_503() -> No
     gen = await GeminiLLM(settings()).answer("sys", "prompt", 1)
     sent = json.loads(route.calls[1].request.content)
     assert sent["generationConfig"]["responseMimeType"] == "application/json"
-    assert sent["generationConfig"]["thinkingConfig"] == {"thinkingBudget": 0}
+    assert "thinkingConfig" not in sent["generationConfig"]
     assert gen.sentences == payload["sentences"] and gen.prompt_tokens == 900
     assert route.call_count == 2
 
 
 @respx.mock
 async def test_gemini_circuit_opens_after_repeated_failures() -> None:
-    respx.post(f"{BASE}/models/gemini-2.5-flash:generateContent").mock(
+    respx.post(f"{BASE}/models/gemini-3.5-flash-lite:generateContent").mock(
         return_value=httpx.Response(500)
     )
     llm = GeminiLLM(settings())
@@ -156,3 +156,10 @@ async def test_gemini_base_url_is_configurable_for_the_relay() -> None:
     llm = GeminiLLM(settings(gemini_base_url="https://relay.example/v1beta/"))
     assert await llm.embed(["x"]) == [[1.0, 0.0]]
     assert route.calls[0].request.headers["x-goog-api-key"] == "k"
+
+
+def test_thinking_budget_only_sent_to_gemini_2_models() -> None:
+    assert GeminiLLM(settings(gemini_model="gemini-2.5-flash"))._no_thinking() == {
+        "thinkingConfig": {"thinkingBudget": 0}
+    }
+    assert GeminiLLM(settings())._no_thinking() == {}
