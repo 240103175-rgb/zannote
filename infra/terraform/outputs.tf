@@ -19,3 +19,6 @@ output "ci_service_account_id" {
 output "lockbox_secret_id" {
   value = yandex_lockbox_secret.app.id
 }
+output "lockbox_dev_secret_id" {
+  value = yandex_lockbox_secret.dev.id
+}

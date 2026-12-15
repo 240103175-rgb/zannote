@@ -118,3 +118,37 @@ resource "yandex_iam_workload_identity_federated_credential" "github_dev" {
   federation_id       = yandex_iam_workload_identity_oidc_federation.github.id
   external_subject_id = "repo:${local.github_oidc_repo}:environment:dev"
 }
+
+# --- dev.zannote.kz: its own secret (own database zannote_dev, own Valkey db index) ------------
+# Test environment: fake LLM and payments (values-dev.yaml), so no third-party keys are needed.
+resource "random_password" "dev_session" {
+  length  = 64
+  special = false
+}
+
+resource "yandex_lockbox_secret" "dev" {
+  name       = "zannote-dev"
+  kms_key_id = yandex_kms_symmetric_key.k8s_secrets.id
+}
+
+resource "yandex_lockbox_secret_version" "dev" {
+  secret_id = yandex_lockbox_secret.dev.id
+  entries {
+    key        = "ZN_DATABASE_URL"
+    text_value = "postgresql+asyncpg://zannote:${random_password.db.result}@c-${yandex_mdb_postgresql_cluster.main.id}.rw.mdb.yandexcloud.kz:6432/${yandex_mdb_postgresql_database.app_dev.name}"
+  }
+  entries {
+    key        = "ZN_REDIS_URL"
+    text_value = "rediss://:${random_password.valkey.result}@c-${yandex_mdb_redis_cluster.main.id}.rw.mdb.yandexcloud.kz:6380/1"
+  }
+  entries {
+    key        = "ZN_SESSION_SECRET"
+    text_value = random_password.dev_session.result
+  }
+}
+
+resource "yandex_lockbox_secret_iam_binding" "eso_read_dev" {
+  secret_id = yandex_lockbox_secret.dev.id
+  role      = "lockbox.payloadViewer"
+  members   = ["serviceAccount:${yandex_iam_service_account.eso.id}"]
+}

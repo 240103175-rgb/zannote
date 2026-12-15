@@ -1,25 +1,31 @@
 # Called by the orchestrator (phone-triggered runs) and by humans: deploys a branch to dev.zannote.kz.
+# Same GitOps path as prod: build + scan + push SHA-tagged images, then point the Argo CD app
+# zannote-dev at that commit (chart) and those images. The CI identity cannot create namespaces or
+# run helm against the cluster; it can only patch the two zannote Argo CD apps (infra/platform/ci-rbac.yaml).
 name: deploy-dev
 on:
   workflow_dispatch:
-    inputs: { ref: { description: branch or SHA, required: true } }
+    inputs: { ref: { description: branch or SHA, required: true, default: main } }
 permissions: { contents: read, id-token: write }
 concurrency: { group: deploy-dev, cancel-in-progress: false }
 jobs:
   deploy:
-    # skipped (not failed) until the Yandex Cloud CI service account is configured in repo variables
-    if: vars.YC_CI_SA_ID != ''
+    if: vars.YC_DEPLOY_DISABLED != 'true'
     runs-on: ubuntu-latest
-    environment: dev
-    env: { REGISTRY: "cr.yandexcloud.kz/${{ vars.YC_REGISTRY_ID }}" }
+    environment: dev   # the workload identity federation trusts the dev environment too
+    env:
+      REGISTRY: "cr.yandexcloud.kz/${{ vars.YC_REGISTRY_ID || 'crk6cemi0k0hepj4faj7' }}"
+      YC_CI_SA_ID: "${{ vars.YC_CI_SA_ID || 'b2boh1cob3qvhigngogo' }}"
+      YC_CLUSTER_ID: "${{ vars.YC_CLUSTER_ID || 'b87v30it557gnkhm6bpk' }}"
+      NS: zannote-dev
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { ref: "${{ inputs.ref }}" }
       - id: yc
         uses: ./.github/actions/yc-oidc
-        with: { service-account-id: "${{ vars.YC_CI_SA_ID }}" }
-      - name: Build, scan, push (api + web-dev)
-        env: { YC_TOKEN: "${{ steps.yc.outputs.iam-token }}", YC_CLUSTER_ID: "${{ vars.YC_CLUSTER_ID }}" }
+        with: { service-account-id: "${{ env.YC_CI_SA_ID }}" }
+      - name: Build, scan (block CRITICAL), push (api + web-dev)
+        env: { YC_TOKEN: "${{ steps.yc.outputs.iam-token }}" }
         run: |
           SHA=$(git rev-parse --short HEAD)
           echo "$YC_TOKEN" | docker login cr.yandexcloud.kz -u iam --password-stdin
@@ -32,23 +38,52 @@ jobs:
             docker push $REGISTRY/$img:$SHA
           done
           echo "SHA=$SHA" >> $GITHUB_ENV
-      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
-      - name: Helm upgrade (dev namespace) — migrations run as pre-upgrade hook
-        env: { YC_TOKEN: "${{ steps.yc.outputs.iam-token }}", YC_CLUSTER_ID: "${{ vars.YC_CLUSTER_ID }}" }
+          echo "FULL_SHA=$(git rev-parse HEAD)" >> $GITHUB_ENV
+      - name: Point Argo CD (zannote-dev) at this commit and its images
+        env: { YC_TOKEN: "${{ steps.yc.outputs.iam-token }}" }
         run: |
           scripts/ci/k8s-credentials.sh
-          helm upgrade -i zannote infra/helm/zannote -n zannote-dev --create-namespace \
-            --set migrate.helmHook=true \
-            -f infra/helm/zannote/values.yaml -f infra/helm/zannote/values-dev.yaml \
-            --set image.registry=$REGISTRY --set image.tag=$SHA \
-            --set externalSecret.lockboxSecretId=${{ vars.LOCKBOX_DEV_SECRET_ID }} \
-            --atomic --wait --timeout 10m       # --atomic = automatic rollback if probes fail
-      - name: Post-deploy smoke + E2E against dev.zannote.kz
+          kubectl -n argocd patch application zannote-dev --type merge -p \
+            "{\"spec\":{\"source\":{\"targetRevision\":\"$FULL_SHA\",\"helm\":{\"parameters\":[{\"name\":\"image.tag\",\"value\":\"$SHA\"},{\"name\":\"image.registry\",\"value\":\"$REGISTRY\"}]}}}}"
+          kubectl -n argocd patch application zannote-dev --type merge -p \
+            "{\"operation\":{\"initiatedBy\":{\"username\":\"github-ci\"},\"sync\":{\"revision\":\"$FULL_SHA\",\"prune\":true}}}"
+          # dev has no canary: wait for the api Deployment/Rollout to run the new image
+          for i in $(seq 1 90); do
+            img=$(kubectl -n $NS get deploy,rollout -l app=api \
+              -o jsonpath='{.items[*].spec.template.spec.containers[0].image}' 2>/dev/null || true)
+            ready=$(kubectl -n $NS get pods -l app=api \
+              -o jsonpath='{range .items[*]}{.spec.containers[0].image}={.status.containerStatuses[0].ready}{"\n"}{end}' 2>/dev/null | grep -c ":$SHA=true" || true)
+            echo "try $i: image=${img:-none} ready=$ready"
+            [ "$ready" -ge 1 ] && exit 0
+            sleep 10
+          done
+          echo "::error::dev api did not become ready with $SHA"; exit 1
+      - name: Diagnostics on failure
+        if: failure() && steps.yc.outcome == 'success'
+        env: { YC_TOKEN: "${{ steps.yc.outputs.iam-token }}" }
+        run: |
+          kubectl -n argocd get application zannote-dev -o jsonpath='{.status.sync.status} | {.status.health.status} | op: {.status.operationState.phase}{"\n"}{.status.operationState.message}{"\n"}{range .status.conditions[*]}{.type}: {.message}{"\n"}{end}' || true
+          kubectl -n $NS get pods,jobs,deploy,externalsecret || true
+          for p in $(kubectl -n $NS get pods -o name | grep -E 'api|worker|migrate'); do
+            echo "--- $p"; kubectl -n $NS logs "$p" --previous --tail=40 2>/dev/null || kubectl -n $NS logs "$p" --tail=40 || true
+          done
+          kubectl -n $NS get events --sort-by=.lastTimestamp | tail -20 || true
+      - name: Smoke through the ingress IP (works before DNS too)
+        env: { YC_TOKEN: "${{ steps.yc.outputs.iam-token }}" }
+        run: |
+          IP=$(kubectl -n $NS get ingress -o jsonpath='{.items[0].status.loadBalancer.ingress[0].ip}')
+          for u in https://dev.zannote.kz/ https://dev.zannote.kz/api/readyz; do
+            code=$(curl -sk -o /dev/null -m 20 -w '%{http_code}' --resolve dev.zannote.kz:443:$IP "$u")
+            echo "$u -> $code"; [ "$code" = 200 ] || exit 1
+          done
+      - name: E2E against dev.zannote.kz (once DNS resolves and the certificate is issued)
         working-directory: apps/web
         env: { E2E_BASE_URL: "https://dev.zannote.kz" }
         run: |
-          curl -fsS https://dev.zannote.kz/api/readyz
+          if ! curl -fsS -m 15 https://dev.zannote.kz/api/readyz >/dev/null 2>&1; then
+            echo "dev.zannote.kz not reachable by name with a valid certificate yet: E2E skipped"; exit 0
+          fi
           npm ci && npx playwright install --with-deps chromium && npx playwright test --project=desktop
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
-        with: { name: dev-e2e-evidence, path: apps/web/test-results }
+        with: { name: dev-e2e-evidence, path: apps/web/test-results, if-no-files-found: ignore }
