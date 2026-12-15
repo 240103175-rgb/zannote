@@ -18,7 +18,7 @@ export function SiteHeader({ right, tone = "light" }: { right?: React.ReactNode;
           </svg>
           <span>Zan<em>Note</em></span>
         </Link>
-        <nav className={styles.nav}>{right}<PrefsMenu /></nav>
+        <nav className={styles.nav}><Link href="/library" className="hide-xs" data-testid="nav-library">Библиотека</Link>{right}<PrefsMenu /></nav>
       </div>
       <Garland />
     </header>

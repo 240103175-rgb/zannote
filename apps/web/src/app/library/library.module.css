@@ -1,0 +1,55 @@
+/* Law library (#270): a reading room. Catalog cards, then a law read like a printed code. */
+.page { padding-top: 32px; padding-bottom: 80px; display: grid; gap: 24px; }
+.crumbs { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: var(--t-sm); color: var(--muted); }
+.crumbs a { color: var(--muted); }
+.back { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-sm); color: var(--seal); text-decoration: none; }
+.back:hover { text-decoration: underline; }
+.lede { color: var(--muted); max-width: 70ch; margin: 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.card {
+  display: grid; gap: 8px; padding: 18px; border-radius: var(--r-panel); border: 1px solid var(--line);
+  background: var(--sheet); color: var(--ink); text-decoration: none; transition: transform 160ms ease, box-shadow 160ms ease;
+}
+.card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -16px rgba(15, 60, 45, 0.45); }
+.card h2 { font-size: var(--t-md); margin: 0; }
+.card p { margin: 0; font-size: var(--t-sm); color: var(--muted); }
+.meta { font-size: var(--t-xs, 12px); color: var(--muted); }
+.search { display: flex; gap: 8px; max-width: 640px; }
+.search input { flex: 1; }
+.hits { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.hit a { display: grid; gap: 4px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--sheet); color: var(--ink); text-decoration: none; }
+.hit a:hover { border-color: var(--seal); }
+.hitPath { font-size: var(--t-sm); font-weight: 600; }
+.hitText { font-family: var(--serif); font-size: var(--t-sm); line-height: 1.6; color: var(--ink); }
+.hitText mark { background: var(--marker-soft, #fff3b0); color: inherit; border-radius: 2px; padding: 0 1px; }
+.empty { color: var(--muted); }
+
+.lawHead { display: grid; gap: 10px; }
+.lawHead h1 { margin: 0; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.reader { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 32px; align-items: start; }
+.toc { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; font-size: var(--t-sm); display: grid; gap: 10px; padding-right: 6px; }
+.toc details summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.toc ol { list-style: none; margin: 4px 0 0; padding: 0 0 0 8px; display: grid; gap: 2px; }
+.toc a { color: var(--muted); text-decoration: none; display: block; padding: 3px 6px; border-radius: 6px; }
+.toc a:hover { background: var(--chip); color: var(--ink); }
+.text { display: grid; gap: 4px; max-width: 78ch; }
+.article { padding: 10px 12px; border-radius: 10px; scroll-margin-top: 16px; transition: background 400ms ease; position: relative; }
+.article[data-target="true"] { background: var(--marker-soft, #fff3b0); }
+.article[hidden] { display: none; }
+.articlePath { font-size: var(--t-xs, 12px); color: var(--muted); display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.articleText { margin: 2px 0 0; font-family: var(--serif); line-height: 1.75; white-space: pre-line; }
+.articleTools { display: flex; gap: 4px; opacity: 0; transition: opacity 150ms ease; }
+.article:hover .articleTools, .article:focus-within .articleTools, .article[data-target="true"] .articleTools { opacity: 1; }
+.articleTools button { background: none; border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; font: inherit; font-size: var(--t-xs, 12px); color: var(--muted); cursor: pointer; }
+.articleTools button:hover { color: var(--ink); border-color: var(--ink); }
+.find { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; position: sticky; top: 0; z-index: 2; background: var(--paper); padding: 8px 0; }
+.find input { min-width: 0; flex: 1; max-width: 420px; }
+.notebooks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 50vh; overflow: auto; }
+.notebooks button { width: 100%; text-align: left; }
+@media (max-width: 860px) {
+  .reader { grid-template-columns: minmax(0, 1fr); }
+  .toc { position: static; max-height: none; }
+  .articleTools { opacity: 1; }
+}
+@media (hover: none) { .articleTools { opacity: 1; } }

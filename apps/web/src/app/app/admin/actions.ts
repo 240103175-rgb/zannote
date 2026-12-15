@@ -6,4 +6,6 @@ import { revalidatePath } from "next/cache";
 export async function refreshPublicPages(): Promise<void> {
   revalidatePath("/");
   revalidatePath("/pricing");
+  revalidatePath("/library");
+  revalidatePath("/library/[slug]", "page");
 }

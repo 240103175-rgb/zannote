@@ -174,6 +174,7 @@ function AddLaw({ onAdded }: { onAdded: (laws: Law[]) => void }) {
     });
     setBusy(false);
     if (error) return toast(errorText(error));
+    void refreshPublicPages().catch(() => undefined);
     onAdded(data.items);
     setTitle(""); setSummary(""); setSource("");
     toast("Закон добавлен. Он появится в библиотеке, когда обработка закончится.");
@@ -202,6 +203,7 @@ function LawRow({ law, onChange }: { law: Law; onChange: (laws: Law[]) => void }
   async function patch(body: { title?: string; summary?: string; hidden?: boolean }, done: string) {
     const { data, error } = await api.PATCH("/v1/admin/library/{slug}", { params: { path: { slug: law.slug } }, body });
     if (error) return toast(errorText(error));
+    void refreshPublicPages().catch(() => undefined);
     onChange(data.items);
     toast(done);
   }
