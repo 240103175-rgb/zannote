@@ -48,6 +48,10 @@ export const options = {
     ui_errors: ["count<10"],
   },
   summaryTrendStats: ["avg", "p(50)", "p(95)", "p(99)", "max"],
+  // Before DNS/TLS are live: RESOLVE_IP pins the target host to the ingress IP (protocol VUs);
+  // browsers get the same mapping through K6_BROWSER_ARGS=host-resolver-rules=... in the workflow.
+  ...(__ENV.RESOLVE_IP ? { hosts: { [BASE.replace(/^https?:\/\//, "").split("/")[0]]: __ENV.RESOLVE_IP } } : {}),
+  insecureSkipTLSVerify: __ENV.INSECURE_TLS === "1",
 };
 
 // Free-plan quota (402), duplicate source (409) and rate limiting (429) are correct product
@@ -114,5 +118,8 @@ export async function browserFlow() {
 export function handleSummary(data) {
   // RESULT_PREFIX=local- keeps laptop/CI baselines out of the cluster tier table (report.py globs <tier>-*).
   const out = `results/${__ENV.RESULT_PREFIX || ""}${__ENV.TIER || "1k"}-${new Date().toISOString().slice(0, 16)}.json`;
-  return { [out]: JSON.stringify(data), stdout: `\nSaved ${out}\n` };
+  const json = JSON.stringify(data);
+  // CI_SUMMARY=1 also prints the summary between markers, so it can be read back from the job log.
+  const ci = __ENV.CI_SUMMARY === "1" ? `\n===K6_SUMMARY_BEGIN===\n${json}\n===K6_SUMMARY_END===\n` : "";
+  return { [out]: json, stdout: `\nSaved ${out}\n${ci}` };
 }
