@@ -11,8 +11,8 @@ type Law = { slug: string; title: string; summary: string; url: string; ready: b
  * Built-in codes: already split into articles and indexed on our side, so adding one is instant
  * and does not depend on adilet.zan.kz being up.
  */
-export function LawLibrary({ notebookId, sources, onAdded }: {
-  notebookId: string; sources: Source[]; onAdded: () => Promise<unknown>;
+export function LawLibrary({ notebookId, sources, onAdded, onNoneReady }: {
+  notebookId: string; sources: Source[]; onAdded: () => Promise<unknown>; onNoneReady?: () => void;
 }) {
   const [laws, setLaws] = useState<Law[] | null>(null);
   const [loadErr, setLoadErr] = useState<string | null>(null);
@@ -24,10 +24,13 @@ export function LawLibrary({ notebookId, sources, onAdded }: {
     void api.GET("/v1/library").then(({ data, error }) => {
       if (!live) return;
       if (error || !data) setLoadErr(errorText(error));
-      else setLaws(data.items);
+      else {
+        setLaws(data.items);
+        if (!data.items.some((l) => l.ready)) onNoneReady?.();
+      }
     });
     return () => { live = false; };
-  }, []);
+  }, [onNoneReady]);
 
   async function add(slug: string) {
     setBusy(slug);
@@ -45,6 +48,14 @@ export function LawLibrary({ notebookId, sources, onAdded }: {
     return <p className={styles.loading} aria-busy="true"><Spinner /> Загружаем библиотеку законов…</p>;
   }
   const have = new Set(sources.map((s) => s.uri));
+  if (!laws.some((l) => l.ready)) {
+    return (
+      <p className={styles.lead} data-testid="library-preparing">
+        Библиотека законов ещё готовится. Пока вставьте текст закона во вкладке «Текст» или
+        загрузите PDF/DOCX — ответы будут со ссылками на статьи так же.
+      </p>
+    );
+  }
   return (
     <div className={styles.wrap}>
       <p className={styles.lead}>
