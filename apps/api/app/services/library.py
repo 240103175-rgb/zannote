@@ -151,7 +151,8 @@ async def seed_library(session: AsyncSession, llm: LLM) -> dict[str, str]:
             await session.commit()
         if src.status != SourceStatus.ready:
             status = await ingest_source(session, PatientLLM(llm), src.id)
-            log.info("library_law_seeded", slug=law.slug, status=status.value)
+            await session.refresh(src)
+            log.info("library_law_seeded", slug=law.slug, status=status.value, error=src.error)
         result[law.slug] = src.status.value
     return result
 
