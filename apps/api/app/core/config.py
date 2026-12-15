@@ -67,7 +67,7 @@ class Settings(BaseSettings):
     # worker job_timeout (600 s) x max_tries (4) + margin: past this a queued/running review is dead
     review_stale_after_s: int = 2700
     review_concurrency: int = 4
-    review_top_k: int = 5
+    review_top_k: int = 10
 
     rate_limit_per_minute: int = 30
     otel_endpoint: str = ""  # e.g. http://otel-collector.observability:4317
