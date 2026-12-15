@@ -64,7 +64,7 @@ spec:
             runbook: docs/infra/RUNBOOKS.md#rb3-pods-crashlooping
         - alert: ExternalIntegrationCircuitOpen
           expr: max by (integration) (zn_circuit_open) == 1
-          for: 2m
+          for: 1m   # was 2m: with group_wait 10s the page could never reach the phone < 2 min (3.6)
           labels: { severity: page }
           annotations:
             summary: "Circuit breaker open for {{ $labels.integration }} (degraded mode)"

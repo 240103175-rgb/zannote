@@ -4,7 +4,7 @@ kind: TestRun
 metadata: { name: zannote-__TIER__, namespace: loadtest }
 spec:
   parallelism: __PARALLELISM__
-  script: { configMap: { name: k6-scripts, file: hybrid.js } }
+  script: { configMap: { name: k6-scripts, file: archive.tar } }
   arguments: -e TIER=__TIER__ -e BASE_URL=__BASE__ --out experimental-prometheus-rw --tag testid=__TIER__
   runner:
     image: grafana/k6:0.55.0-with-browser

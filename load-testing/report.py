@@ -36,7 +36,7 @@ def row(tier: str) -> str:
     infra_p = HERE / f"results/{tier}-infra.json"
     infra = json.loads(infra_p.read_text()) if infra_p.exists() else {}
     if d is None:
-        return f"| {tier} | {t['users']:,} | {t['protocol_vus']:,} + {t['browser_vus']} | not run yet | | | | | | | | | |"
+        return f"| {tier} | {t['users']:,} | {t['protocol_vus']:,} + {t['browser_vus']} | not run yet | | | | | | | |"
     m = d["metrics"]
     reads = [f"http_req_duration{{name:{n}}}" for n in ("list_notebooks", "get_notebook", "get_chunk")]
     p = {s: max((v(m, r, s) or 0) for r in reads) for s in ("p(50)", "p(95)", "p(99)")}
