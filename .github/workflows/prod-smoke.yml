@@ -1,0 +1,13 @@
+# Real user journey against production (live Gemini): register -> notebook -> law -> ask ->
+# cited answer -> public page -> account deleted. Dispatch after deploys and before the defense.
+name: prod-smoke
+on:
+  workflow_dispatch: {}
+permissions: { contents: read }
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: scripts/ci/prod-smoke.sh
