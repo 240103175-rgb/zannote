@@ -154,9 +154,10 @@ async def test_llm_outage_marks_clauses_unchecked_not_ok(client: Any, monkeypatc
     review = (
         await client.post(f"/v1/notebooks/{nb}/reviews", json={"source_id": contract}, headers=h)
     ).json()
-    assert review["status"] == "done"
+    # never silently "OK"; and a report where the model checked nothing is a failed review
+    # (quota refunded), not a "done" one full of «не проверен» (#246)
+    assert review["status"] == "failed" and review["error"] == "llm_unavailable", review
     assert review["conflicts"] == 0 and review["compliant"] == 0
-    assert review["unchecked"] >= 2
 
 
 async def _usage(client: Any, h: dict[str, str]) -> int:
@@ -172,11 +173,31 @@ async def test_failed_review_gives_the_quota_unit_back(client: Any, monkeypatch:
     h = await login(client)
     nb, contract = await setup(client, h)
     monkeypatch.setattr(gemini.FakeLLM, "embed", down)
+    monkeypatch.setattr(gemini.FakeLLM, "review_clause", down)
     review = (
         await client.post(f"/v1/notebooks/{nb}/reviews", json={"source_id": contract}, headers=h)
     ).json()
     assert review["status"] == "failed"
     assert await _usage(client, h) == 0
+
+
+async def test_review_runs_on_keywords_when_the_embedding_quota_is_out(
+    client: Any, monkeypatch: Any
+) -> None:
+    """#246: an exhausted embedding quota must not stall or fail the review."""
+
+    async def quota_out(*_: Any, **__: Any) -> Any:
+        raise RetryableError("gemini 429")
+
+    h = await login(client)
+    nb, contract = await setup(client, h)
+    monkeypatch.setattr(gemini.FakeLLM, "embed", quota_out)
+    review = (
+        await client.post(f"/v1/notebooks/{nb}/reviews", json={"source_id": contract}, headers=h)
+    ).json()
+    assert review["status"] == "done", review
+    assert review["conflicts"] >= 1, review
+    assert await _usage(client, h) == 1
 
 
 async def test_review_stuck_after_worker_death_is_failed_and_refunded(client: Any) -> None:
