@@ -48,6 +48,17 @@
 }
 .why { margin: 0; font-size: var(--t-sm); line-height: 1.7; color: var(--ink); }
 
+/* The fix sits under the breach in the "ok" colour: what the clause should say instead. */
+.suggestion {
+  display: grid; gap: 6px; margin-top: 4px; padding: 10px 12px;
+  border-radius: 8px; background: var(--ok-soft); border-left: 3px solid var(--ok);
+}
+.suggestionHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.suggestionHead :global(.btn) { padding: 5px 10px; font-size: var(--t-sm); }
+.suggestionLabel { font-size: var(--t-sm); font-weight: 600; color: var(--ok); }
+.suggestionText { margin: 0; font-family: var(--serif); line-height: 1.7; color: var(--ink); white-space: pre-line; }
+.suggestionNote { margin: 0; font-size: var(--t-xs, 12px); color: var(--graphite); }
+
 .history h3 { font-size: var(--t-base); margin-bottom: 8px; }
 .history ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .history button { background: none; border: 0; padding: 2px 0; font: inherit; font-size: var(--t-sm); color: var(--seal); cursor: pointer; text-align: left; text-decoration: underline; text-underline-offset: 3px; }

@@ -73,3 +73,14 @@ def test_paraphrased_quote_is_dropped() -> None:
 def test_unknown_or_unchecked_verdict_is_not_covered() -> None:
     assert validate_judgement(j("illegal", []), CLAUSE, CHUNKS, 0.3)[0] == Verdict.not_covered
     assert validate_judgement(j("unchecked", []), CLAUSE, CHUNKS, 0.3)[0] == Verdict.not_covered
+
+
+def test_suggestion_only_for_a_conflict_that_changes_the_clause() -> None:
+    from app.services.review import clean_suggestion
+
+    fixed = "3.1. Продолжительность рабочего времени составляет 40 часов в неделю."
+    assert clean_suggestion(Verdict.conflict, f"  {fixed} ", CLAUSE) == fixed
+    assert clean_suggestion(Verdict.compliant, fixed, CLAUSE) is None
+    assert clean_suggestion(Verdict.not_covered, fixed, CLAUSE) is None
+    assert clean_suggestion(Verdict.conflict, "", CLAUSE) is None
+    assert clean_suggestion(Verdict.conflict, CLAUSE.upper(), CLAUSE) is None  # nothing changed

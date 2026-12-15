@@ -32,6 +32,9 @@ test("contract review flags violating clauses and opens the article", async ({ p
   await expect(conflicts).toHaveCount(2);
   await expect(conflicts.first().locator("mark")).toHaveText("6 месяцев");
   await expect(page.locator('[data-testid="finding"][data-verdict="compliant"]')).toHaveCount(1);
+  // #263: each conflict comes with a compliant rewrite; a compliant clause gets none
+  await expect(conflicts.nth(1).getByTestId("review-suggestion")).toContainText("40 часов в неделю");
+  await expect(page.getByTestId("review-suggestion")).toHaveCount(2);
 
   await conflicts.nth(1).getByTestId("review-cite").click();
   const viewer = page.getByTestId("viewer");

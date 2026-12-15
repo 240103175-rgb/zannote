@@ -947,6 +947,8 @@ export interface components {
             verdict: components["schemas"]["Verdict"];
             /** Quote */
             quote?: string | null;
+            /** Suggestion */
+            suggestion?: string | null;
             /** Explanation */
             explanation: components["schemas"]["SentenceOut"][];
         };

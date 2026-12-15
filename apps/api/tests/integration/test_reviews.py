@@ -70,6 +70,12 @@ async def test_review_flags_violations_with_cited_articles(client: Any) -> None:
     hours = by_path["2. Рабочее время > п. 2.1"]
     assert hours["verdict"] == "conflict"
     assert "Статья 68" in hours["explanation"][0]["citations"][0]["path"]
+    # a conflict comes with a compliant rewrite of the clause; other verdicts never do (#263)
+    assert hours["suggestion"] == (
+        "2.1. Продолжительность рабочего времени работника составляет 40 часов в неделю."
+    )
+    assert probation["suggestion"] and "6 месяцев" not in probation["suggestion"]
+    assert by_path["2. Рабочее время > п. 2.2"]["suggestion"] is None
     # citations never point back into the contract itself
     assert all(
         c["source_id"] != contract
