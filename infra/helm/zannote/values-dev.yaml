@@ -25,13 +25,17 @@ api:
     limits: { cpu: "1", memory: 768Mi }
   hpa: { min: 1, max: 4, cpu: 70 }
   canary: { enabled: false }
+  # One apps node, no spare room: replace in place instead of surging (dev may blink during a deploy).
+  strategy: { type: Recreate }
 worker:
+  strategy: { type: Recreate }
   resources:
     requests: { cpu: 50m, memory: 160Mi }
     limits: { cpu: "1", memory: 1Gi }
   hpa: { min: 1, max: 2, cpu: 70 }
 web:
   replicas: 1
+  strategy: { type: Recreate }
   resources:
     requests: { cpu: 50m, memory: 96Mi }
     limits: { cpu: 500m, memory: 384Mi }

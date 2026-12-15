@@ -6,6 +6,9 @@ metadata:
     app: worker
 spec:
   replicas: {{ .Values.worker.replicas }}
+  {{- with .Values.worker.strategy }}
+  strategy: {{- toYaml . | nindent 4 }}
+  {{- end }}
   selector: { matchLabels: { app: worker, release: {{ .Release.Name }} } }
   template:
     metadata:
@@ -46,8 +49,12 @@ metadata:
 spec:
   replicas: {{ .Values.web.replicas }}
   strategy:
+    {{- with .Values.web.strategy }}
+    {{- toYaml . | nindent 4 }}
+    {{- else }}
     type: RollingUpdate
     rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+    {{- end }}
   selector: { matchLabels: { app: web, release: {{ .Release.Name }} } }
   template:
     metadata:
