@@ -47,13 +47,18 @@ async def startup(ctx: dict[str, Any]) -> None:
     s = get_settings()
     configure_logging(s.log_level)
     configure_tracing(s)
-    # Each worker start re-checks the library; the job id dedupes across replicas, and a run
-    # where every law is ready is only a few SELECTs.
+    # Each worker start re-checks the library; the job id dedupes a queued/running seed across
+    # replicas (keep_result=0 frees the id once it finishes, so the next start runs again),
+    # and a run where every law is ready is only a few SELECTs.
     await ctx["redis"].enqueue_job("library", _job_id="library-seed")
 
 
 class WorkerSettings:
-    functions: ClassVar[list[Any]] = [ingest, review, func(library, timeout=4 * 3600, max_tries=1)]
+    functions: ClassVar[list[Any]] = [
+        ingest,
+        review,
+        func(library, timeout=4 * 3600, max_tries=1, keep_result=0),
+    ]
     on_startup = startup
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)
     max_jobs = 8
