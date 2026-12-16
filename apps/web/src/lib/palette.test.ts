@@ -9,7 +9,8 @@ describe("command palette", () => {
     expect(guest).toContain("Войти");
     expect(guest).not.toContain("Админка");
     expect(actions("пароль", { signedIn: true, isAdmin: false }).map((a) => a.title)).toEqual(["Аккаунт и настройки"]);
-    expect(actions("", { signedIn: true, isAdmin: true }).map((a) => a.title)).toContain("Админка");
+    // #319: the admin area is never offered in ordinary navigation, even to an admin
+    expect(actions("админ", { signedIn: true, isAdmin: true }).map((a) => a.title)).not.toContain("Админка");
   });
 
   it("opens each result where it lives", () => {

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/Skeleton";
 import ui from "@/components/ui.module.css";
-import styles from "@/app/app/admin/admin.module.css";
+import styles from "@/app/admin/admin.module.css";
 import { api, errorText } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 

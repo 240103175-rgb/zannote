@@ -44,6 +44,36 @@ def read_session_claims(settings: Settings, token: str) -> SessionClaims | None:
         return None
 
 
+ADMIN_AUDIENCE = "zannote-admin"
+
+
+def issue_admin_token(settings: Settings, user_id: uuid.UUID, version: int = 0) -> str:
+    """Admin step-up token (#319): a separate audience, so it never works as a user session
+    and a user session never works as an admin token."""
+    now = int(time.time())
+    payload = {
+        "sub": str(user_id),
+        "v": version,
+        "aud": ADMIN_AUDIENCE,
+        "iat": now,
+        "exp": now + settings.admin_session_ttl_seconds,
+    }
+    return jwt.encode(payload, settings.session_secret.get_secret_value(), algorithm="HS256")
+
+
+def read_admin_claims(settings: Settings, token: str) -> SessionClaims | None:
+    try:
+        payload = jwt.decode(
+            token,
+            settings.session_secret.get_secret_value(),
+            algorithms=["HS256"],
+            audience=ADMIN_AUDIENCE,
+        )
+        return SessionClaims(uuid.UUID(payload["sub"]), int(payload.get("v", 0)))
+    except (jwt.PyJWTError, KeyError, ValueError, TypeError):
+        return None
+
+
 def read_session(settings: Settings, token: str) -> uuid.UUID | None:
     claims = read_session_claims(settings, token)
     return claims.user_id if claims else None

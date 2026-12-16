@@ -17,7 +17,7 @@ test("a visit from a UTM link and its signup reach the admin funnel", async ({ b
   const admin = await browser.newContext();
   const a = await admin.newPage();
   await signInAdmin(a);
-  await a.goto("/app/admin");
+  await a.goto("/admin");
   await a.getByTestId("admin-tab-funnel").click();
   const row = a.getByTestId(`funnel-${source}`);
   await expect(row).toContainText("1 (100%)");

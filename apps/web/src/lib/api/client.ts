@@ -60,6 +60,7 @@ const MESSAGES: Record<string, string> = {
   not_authenticated: "Войдите, чтобы продолжить.",
   notebook_quota_exceeded: "Лимит блокнотов на вашем тарифе исчерпан. Перейдите на тариф выше, чтобы создать больше.",
   admin_only: "Этот раздел только для администратора.",
+  admin_reauth_required: "Вход в админку истёк или не выполнен. Откройте /admin/login и войдите снова.",
   law_already_in_library: "Этот закон уже есть в библиотеке.",
   question_quota_exceeded: "Вопросы на этот месяц закончились. Перейдите на Pro или дождитесь 1-го числа.",
   source_already_in_notebook: "Этот документ уже есть в блокноте.",

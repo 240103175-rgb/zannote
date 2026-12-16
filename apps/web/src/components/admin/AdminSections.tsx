@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Skeleton } from "@/components/Skeleton";
 import ui from "@/components/ui.module.css";
-import styles from "@/app/app/admin/admin.module.css";
+import styles from "@/app/admin/admin.module.css";
 import { PLAN_RU, api, errorText } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { LANDING_DEFAULTS, LANDING_FORM, mergeLanding, type Landing } from "@/lib/siteContent";
 import { toast } from "@/lib/toast";
-import { refreshPublicPages } from "@/app/app/admin/actions";
+import { refreshPublicPages } from "@/app/admin/actions";
 
 type Stats = components["schemas"]["AdminStatsOut"];
 type PlanRow = components["schemas"]["PlanOut"];

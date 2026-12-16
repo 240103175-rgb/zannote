@@ -181,6 +181,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin Login
+         * @description Admin step-up: password again, every time, on its own short-lived cookie.
+         *
+         *     Wrong password: 401 `invalid_credentials`; a correct password of a non-admin: 403
+         *     `admin_only`. Also starts the ordinary session, so /admin/login works on its own.
+         */
+        post: operations["adminLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admin Session
+         * @description 200 while the admin login is valid; 401 `admin_reauth_required` when it is not.
+         */
+        get: operations["adminSession"];
+        put?: never;
+        post?: never;
+        /**
+         * Admin Logout
+         * @description Leave the admin area; the ordinary session stays.
+         */
+        delete: operations["adminLogout"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/dev-login": {
         parameters: {
             query?: never;
@@ -1151,6 +1198,15 @@ export interface components {
             summary?: string | null;
             /** Hidden */
             hidden?: boolean | null;
+        };
+        /**
+         * AdminSessionOut
+         * @description The separate admin login (#319); `expires_in` is how long one admin login lasts, s.
+         */
+        AdminSessionOut: {
+            user: components["schemas"]["UserOut"];
+            /** Expires In */
+            expires_in: number;
         };
         /** AdminStatsOut */
         AdminStatsOut: {
@@ -2482,6 +2538,88 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    adminLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    adminSession: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    adminLogout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
