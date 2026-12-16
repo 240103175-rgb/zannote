@@ -32,7 +32,7 @@
 }
 .item[aria-selected="true"] { background: var(--sky-soft); box-shadow: inset 3px 0 0 var(--sky); }
 .title { color: var(--ink); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.title mark { background: var(--marker); color: inherit; border-radius: 3px; padding: 0 1px; }
+.title mark { background: var(--marker); color: #15233f; /* the marker stays yellow in both themes */ border-radius: 3px; padding: 0 1px; }
 .hint { color: var(--muted); font-size: var(--t-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .footer {
   display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: space-between;
