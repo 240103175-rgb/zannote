@@ -31,6 +31,10 @@ controller:
       SecRuleEngine On
       SecRequestBodyLimit 22020096
       SecAuditLogParts ABZ
+      # #324: the API is REST: rename = PATCH, delete = DELETE. CRS 911100 otherwise blocks them
+      # as "method not allowed". 900200 is the CRS setting for this and must precede the CRS files,
+      # which this global snippet does (a per-location snippet runs too late).
+      SecAction "id:900200,phase:1,nolog,pass,t:none,setvar:'tx.allowed_methods=GET HEAD POST OPTIONS PUT PATCH DELETE'"
     # OpenTelemetry: the proxy starts the trace; trace_id propagates to the API (traceparent)
     enable-opentelemetry: "true"
     otlp-collector-host: otel-collector.observability.svc

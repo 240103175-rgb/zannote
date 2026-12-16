@@ -5,7 +5,7 @@ name: platform-fix
 on:
   workflow_dispatch:
     inputs:
-      fix: { description: which fix, required: true, type: choice, options: [cert-manager-resolvers, reload-app-secrets] }
+      fix: { description: which fix, required: true, type: choice, options: [cert-manager-resolvers, reload-app-secrets, ingress-allowed-methods] }
 permissions: { contents: read, id-token: write }
 jobs:
   apply:
