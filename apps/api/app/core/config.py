@@ -80,6 +80,8 @@ class Settings(BaseSettings):
     review_retry_budget_s: float = 240.0
 
     rate_limit_per_minute: int = 30
+    # new accounts per IP per minute (#311); CI e2e raises it, its suite registers ~18 accounts
+    register_limit_per_minute: int = 20
     otel_endpoint: str = ""  # e.g. http://otel-collector.observability:4317
     log_level: str = "INFO"
 
