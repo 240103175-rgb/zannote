@@ -33,6 +33,17 @@ function failure(detail: "network_error" | "timeout"): Response {
   return new Response(JSON.stringify({ detail }), { status: 503, headers: { "Content-Type": "application/json" } });
 }
 
+/** A non-JSON error (a proxy or WAF page, #317) gets a stable code by HTTP status. */
+const BY_STATUS: Record<number, string> = {
+  401: "not_authenticated", 403: "forbidden", 404: "not_found", 413: "file_too_large", 429: "rate_limited",
+};
+
+export function normalizeError(res: Response): Response {
+  if (res.ok || (res.headers.get("content-type") ?? "").includes("json")) return res;
+  const detail = BY_STATUS[res.status] ?? (res.status >= 500 ? "server_unavailable" : "request_failed");
+  return new Response(JSON.stringify({ detail }), { status: res.status, headers: { "Content-Type": "application/json" } });
+}
+
 /**
  * A request never hangs and never throws: no connection or no answer in time becomes an ordinary
  * API error ({detail: "network_error" | "timeout"}), so every form stops its spinner and says why.
@@ -43,7 +54,7 @@ export async function resilientFetch(request: Request, fetcher: typeof fetch = f
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
   try {
-    return await fetcher(new Request(request, { signal: ctrl.signal }));
+    return normalizeError(await fetcher(new Request(request, { signal: ctrl.signal })));
   } catch {
     return failure(ctrl.signal.aborted ? "timeout" : "network_error");
   } finally {
@@ -94,6 +105,10 @@ const MESSAGES: Record<string, string> = {
   network_error: "Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.",
   timeout: "Сервер не ответил вовремя. Попробуйте ещё раз через минуту.",
   internal_error: "Ошибка на сервере. Мы уже видим её в логах — попробуйте ещё раз.",
+  forbidden: "Сервер отклонил это действие. Данные не изменились — попробуйте ещё раз или напишите в поддержку.",
+  not_found: "Это уже удалено или не существует. Обновите страницу.",
+  server_unavailable: "Сервис временно недоступен. Ваши данные сохранены — попробуйте через минуту.",
+  request_failed: "Не удалось выполнить действие. Данные не изменились — попробуйте ещё раз.",
 };
 
 /** Pydantic 422: [{loc: ["body","password"], type: "string_too_short", ...}] -> human text. */
@@ -114,7 +129,8 @@ export function errorText(error: unknown): string {
   if (detail === "internal_error" && typeof trace_id === "string") return `${MESSAGES.internal_error} Код: ${trace_id.slice(0, 8)}.`;
   if (typeof detail === "string") return MESSAGES[detail] ?? detail;
   if (Array.isArray(detail) && detail.length > 0) return validationText(detail);
-  return "Не удалось выполнить запрос. Проверьте соединение и повторите.";
+  // only network_error talks about the connection: an unknown answer is not a connection problem (#317)
+  return MESSAGES.request_failed ?? "";
 }
 
 export const PLAN_RU: Record<string, string> = { free: "Бесплатный", pro: "Pro", team: "Команда" };

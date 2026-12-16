@@ -1,0 +1,26 @@
+import { expect, test } from "@playwright/test";
+import { registerNew } from "./auth";
+
+/** #317: deleting a notebook really deletes it — the list, the counters, and after a reload. */
+test("create and delete a notebook; the deletion survives a reload", async ({ page }) => {
+  await registerNew(page, "e2e-nb");
+  await page.getByTestId("nb-title").fill("Удалить меня");
+  await page.getByTestId("nb-create").click();
+  await expect(page).toHaveURL(/\/app\/n\//);
+  await page.goto("/app");
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByTestId("nb-delete")).toHaveCount(1);
+
+  await page.getByTestId("nb-delete").click();
+  await expect(page.getByRole("dialog")).toContainText("Удалить меня");
+  const del = page.waitForResponse((r) => r.request().method() === "DELETE" && /\/v1\/notebooks\//.test(r.url()));
+  await page.getByTestId("remove-confirm").click();
+  expect((await del).status()).toBe(204);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByTestId("nb-delete")).toHaveCount(0);
+  await expect(page.locator("p.error[role=alert]")).toHaveCount(0);
+
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByTestId("nb-delete")).toHaveCount(0);
+});
