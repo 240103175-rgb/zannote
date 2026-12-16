@@ -14,6 +14,7 @@ export type Finding = components["schemas"]["FindingOut"];
 export type Dashboard = components["schemas"]["DashboardOut"];
 export type AttentionItem = components["schemas"]["AttentionOut"];
 export type ActivityItem = components["schemas"]["ActivityOut"];
+export type SavedArticle = components["schemas"]["SavedArticleOut"];
 export type Subscription = components["schemas"]["SubscriptionOut"];
 export type Payment = components["schemas"]["PaymentOut"];
 export type PlanInfo = components["schemas"]["PlanOut"];

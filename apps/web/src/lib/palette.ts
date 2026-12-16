@@ -29,6 +29,7 @@ type Who = { signedIn: boolean; isAdmin: boolean };
 const ACTIONS: (Item & { when: (w: Who) => boolean; words: string })[] = [
   { id: "a-notebooks", group: "Действия", title: "Мои блокноты", hint: "Создать блокнот или открыть", href: "/app", words: "блокнот новый создать мои", when: (w) => w.signedIn },
   { id: "a-library", group: "Действия", title: "Библиотека законов", hint: "Кодексы РК по статьям", href: "/library", words: "закон кодекс статья библиотека", when: () => true },
+  { id: "a-saved", group: "Действия", title: "Сохранённые статьи", hint: "Статьи законов с вашими заметками", href: "/library/saved", words: "сохранённые сохраненные избранное закладки заметки статьи", when: (w) => w.signedIn },
   { id: "a-account", group: "Действия", title: "Аккаунт и настройки", hint: "Профиль, пароль, тариф, Telegram", href: "/app/account", words: "аккаунт профиль пароль настройки тема telegram", when: (w) => w.signedIn },
   { id: "a-pricing", group: "Действия", title: "Тарифы", hint: "Free, Pro, Команда", href: "/pricing", words: "тариф цена оплата pro", when: () => true },
   { id: "a-admin", group: "Действия", title: "Админка", hint: "Тексты, тарифы, законы, статистика", href: "/app/admin", words: "админ статистика", when: (w) => w.isAdmin },

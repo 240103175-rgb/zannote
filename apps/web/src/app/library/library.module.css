@@ -43,6 +43,10 @@
 .article:hover .articleTools, .article:focus-within .articleTools, .article[data-target="true"] .articleTools { opacity: 1; }
 .articleTools button { background: none; border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; font: inherit; font-size: var(--t-xs, 12px); color: var(--muted); cursor: pointer; }
 .articleTools button:hover { color: var(--ink); border-color: var(--ink); }
+.articleTools a { border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; font-size: var(--t-xs, 12px); color: var(--muted); text-decoration: none; }
+.articleTools button[data-saved="true"] { color: var(--ok); border-color: var(--ok); }
+/* a saved article keeps its star visible without hovering (#294) */
+.article:has([data-saved="true"]) .articleTools { opacity: 1; }
 .find { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; position: sticky; top: 0; z-index: 2; background: var(--paper); padding: 8px 0; }
 .find input { min-width: 0; flex: 1; max-width: 420px; }
 .notebooks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 50vh; overflow: auto; }

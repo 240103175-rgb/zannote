@@ -1,0 +1,17 @@
+/* Saved law articles (#294) */
+.list { display: grid; gap: 32px; padding-bottom: 64px; max-width: 820px; }
+.law h2 { font-size: var(--t-md); margin: 0 0 8px; display: flex; gap: 10px; align-items: baseline; }
+.law h2 a { color: var(--ink); text-decoration: none; }
+.law h2 a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.law h2 span { font: 600 0.75rem/1 var(--sans); color: var(--muted); background: var(--chip); padding: 4px 8px; border-radius: 999px; }
+.law ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.item, .removed { border-bottom: 1px solid var(--rule); padding: 14px 0; display: grid; gap: 6px; }
+.title { font-weight: 650; color: var(--ink); text-decoration: none; min-height: 24px; }
+.title:hover { color: var(--sky-ink); text-decoration: underline; text-underline-offset: 3px; }
+.excerpt { margin: 0; color: var(--graphite); font-size: var(--t-sm); line-height: 1.55; }
+.note { margin: 0; padding: 8px 12px; border-left: 3px solid var(--ok); background: var(--ok-soft); border-radius: 0 8px 8px 0; font-size: var(--t-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
+.actions { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: var(--t-sm); color: var(--muted); }
+.noteForm { display: grid; gap: 8px; }
+.noteForm textarea { width: 100%; min-height: 72px; resize: vertical; }
+.removed { color: var(--graphite); font-size: var(--t-sm); grid-auto-flow: column; justify-content: start; align-items: center; gap: 12px; }
+.empty { padding: 12px 0 64px; display: grid; gap: 10px; justify-items: start; color: var(--graphite); }

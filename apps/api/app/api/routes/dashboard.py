@@ -9,6 +9,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from app.api.deps import SessionDep, UserDep
+from app.api.routes.saved import SavedArticleOut
 from app.models import Verdict
 from app.services import dashboard as svc
 
@@ -46,6 +47,9 @@ class DashboardOut(BaseModel):
     open_not_covered: int
     attention: list[AttentionOut]
     activity: list[ActivityOut]
+    saved_articles: int = 0
+    # the three most recently saved law articles (#294)
+    saved: list[SavedArticleOut] = []
 
 
 @router.get("/v1/dashboard", response_model=DashboardOut, operation_id="getDashboard")
@@ -58,4 +62,6 @@ async def get_dashboard(user: UserDep, session: SessionDep) -> DashboardOut:
         open_not_covered=d.open_not_covered,
         attention=[AttentionOut(**a.__dict__) for a in d.attention],
         activity=[ActivityOut(**a.__dict__) for a in d.activity],
+        saved_articles=d.saved_articles,
+        saved=[SavedArticleOut.model_validate(r) for r in d.saved],
     )
