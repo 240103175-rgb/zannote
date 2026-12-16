@@ -22,11 +22,31 @@ _STOP_WORDS = """
     зачем что чем чего кто кого кому ли можно нужно надо
     это эта этот эти тот там тут для при над под про без через или либо если чтобы также
     есть был была было были будет быть мне меня мой моя моё мои его её их нас вас наш ваш
-    длится длиться бывает делать сделать получить имеет имею могу может
+    пока длится длиться бывает делать сделать получить имеет имею могу может
     қалай қандай қанша қашан қайда неге кім не бола ма ме ба бе па пе және немесе үшін
 """
 _STOP = frozenset(_STOP_WORDS.split())
 
+# Everyday words people type -> the stem the codes use for the same thing. Full-text search has
+# no other way to know that "больничный" is "временная нетрудоспособность" (#286).
+_LEGAL_SYNONYMS = {
+    "увол": ("расторж",),
+    "больничн": ("нетрудосп",),
+    "зарплат": ("заработн",),
+    "собственному желанию": ("инициатив",),
+}
+_ENDING = re.compile(
+    r"(ами|ями|ого|его|ому|ему|ыми|ими|ах|ях|ам|ям|ом|ем|ов|ев|ей|ой|ый|ий|ая|яя|ое|ее|ые|ие"
+    r"|ую|юю|[ыиаяоеуюь])$"
+)
+# a number means something only as an article reference; in a contract clause it is the clause's
+# own value ("14 дней") and would pull in every article that happens to contain it
+_ARTICLE_REF = re.compile(r"\b(ст|стать\w*|бап\w*|пункт\w*|глав\w*)\b")
+
+# Full-text candidates are ranked BM25-style: each term counts by how rare it is in this notebook
+# (idf), repeats saturate and long chunks are damped (ts_rank, normalization 1). `ts_rank_cd`
+# weighs all words alike, so "работник" buried "испытательный" (#286). A term in the article's
+# own heading counts extra: that is what the article is about.
 HYBRID_SQL = text(
     """
     WITH vec AS (
@@ -35,19 +55,32 @@ HYBRID_SQL = text(
         FROM chunk WHERE notebook_id = :nb AND source_id <> ALL(CAST(:excl AS uuid[]))
           AND CAST(:usevec AS boolean) AND embedding IS NOT NULL
         ORDER BY embedding <=> CAST(:qvec AS vector) LIMIT :k
+    ), scope AS MATERIALIZED (
+        SELECT id, tsv,
+               CASE WHEN text ~ '^(Статья [0-9]|[0-9-]+-бап)'
+                    THEN to_tsvector('simple', split_part(text, E'\\n', 1)) END AS heading
+        FROM chunk WHERE notebook_id = :nb AND source_id <> ALL(CAST(:excl AS uuid[]))
+    ), hit AS (
+        SELECT s.id, t.term, ts_rank(s.tsv, t.q, 1) AS tf, coalesce(s.heading @@ t.q, false) AS head
+        FROM (
+            SELECT term, to_tsquery('simple', term) AS q FROM unnest(CAST(:terms AS text[])) term
+        ) t JOIN scope s ON s.tsv @@ t.q
+    ), idf AS (
+        SELECT term, ln(1 + ((SELECT count(*) FROM scope) - count(*) + 0.5) / (count(*) + 0.5)) AS w
+        FROM hit GROUP BY term
+    ), scored AS (
+        SELECT h.id, sum(i.w * (h.tf + CASE WHEN h.head THEN :head_bonus ELSE 0 END)) AS score
+        FROM hit h JOIN idf i USING (term) GROUP BY h.id
     ), fts AS (
-        SELECT id, NULL::float AS sim,
-               row_number() OVER (ORDER BY ts_rank_cd(tsv, q) DESC) AS r
-        FROM chunk, to_tsquery('simple', :tsq) q
-        WHERE notebook_id = :nb AND source_id <> ALL(CAST(:excl AS uuid[]))
-          AND :tsq <> '' AND tsv @@ q
-        ORDER BY ts_rank_cd(tsv, q) DESC LIMIT :k
+        SELECT id, NULL::float AS sim, row_number() OVER (ORDER BY score DESC, id) AS r
+        FROM scored ORDER BY score DESC, id LIMIT :k
     )
     SELECT 'vec' AS list, v.id, v.r, v.sim FROM vec v
     UNION ALL
     SELECT 'fts' AS list, f.id, f.r, f.sim FROM fts f
     """
 )
+HEAD_BONUS = 0.03  # about one more occurrence of the term (ts_rank of a single hit is ~0.06)
 
 DETAILS_SQL = text(
     """
@@ -82,6 +115,25 @@ def build_tsquery(query: str) -> str:
         elif len(tok) > 2 and tok not in _STOP:
             terms.append(f"{tok[:6]}:*")
     return " | ".join(dict.fromkeys(terms))
+
+
+def search_terms(query: str) -> list[str]:
+    """Prefix terms for the ranked search: short words lose their case ending ("сроком" ->
+    "срок"), everyday words also get the term the law uses."""
+    low = query.lower()
+    keep_numbers = _ARTICLE_REF.search(low) is not None
+    terms: list[str] = []
+    for tok in _WORD.findall(low):
+        if tok.isdigit():
+            if keep_numbers:
+                terms.append(tok)
+        elif len(tok) > 2 and tok not in _STOP:
+            stem = _ENDING.sub("", tok) if len(tok) <= 7 else tok
+            terms.append(f"{(stem if len(stem) >= 4 else tok)[:6]}:*")
+    for everyday, legal in _LEGAL_SYNONYMS.items():
+        if everyday in low:
+            terms.extend(f"{stem}:*" for stem in legal)
+    return list(dict.fromkeys(terms))
 
 
 def rrf_fuse(rows: list[tuple[str, uuid.UUID, int, float | None]], top_k: int) -> list[Retrieved]:
@@ -125,7 +177,8 @@ async def hybrid_search(
                 "usevec": query_vec is not None,
                 "nb": notebook_id,
                 "k": candidates,
-                "tsq": build_tsquery(query),
+                "terms": search_terms(query),
+                "head_bonus": HEAD_BONUS,
                 "excl": list(exclude_sources or []),
             },
         )
