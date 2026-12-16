@@ -21,7 +21,7 @@
 .hit a:hover { border-color: var(--seal); }
 .hitPath { font-size: var(--t-sm); font-weight: 600; }
 .hitText { font-family: var(--serif); font-size: var(--t-sm); line-height: 1.6; color: var(--ink); }
-.hitText mark { background: var(--marker-soft, #fff3b0); color: inherit; border-radius: 2px; padding: 0 1px; }
+.hitText mark { background: var(--marker-soft); color: inherit; border-radius: 2px; padding: 0 1px; }
 .empty { color: var(--muted); }
 
 .lawHead { display: grid; gap: 10px; }
@@ -35,7 +35,7 @@
 .toc a:hover { background: var(--chip); color: var(--ink); }
 .text { display: grid; gap: 4px; max-width: 78ch; }
 .article { padding: 10px 12px; border-radius: 10px; scroll-margin-top: 16px; transition: background 400ms ease; position: relative; }
-.article[data-target="true"] { background: var(--marker-soft, #fff3b0); }
+.article[data-target="true"] { background: var(--marker-soft); }
 .article[hidden] { display: none; }
 .articlePath { font-size: var(--t-xs, 12px); color: var(--muted); display: flex; justify-content: space-between; gap: 8px; align-items: center; }
 .articleText { margin: 2px 0 0; font-family: var(--serif); line-height: 1.75; white-space: pre-line; }
