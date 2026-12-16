@@ -27,6 +27,13 @@ kubectl -n ingress-nginx get svc ingress-nginx-controller \
 kubectl -n ingress-nginx get events --sort-by=.lastTimestamp 2>&1 | tail -10 || true
 kubectl -n ingress-nginx logs deploy/ingress-nginx-controller --tail=15 2>&1 | cut -c1-300 || true
 
+section "Argo CD application and rollouts (read-only)"
+kubectl -n argocd get application zannote-prod -o jsonpath='sync: {.status.sync.status} ({.status.sync.revision}) | health: {.status.health.status}{"\n"}op: {.status.operationState.phase} {.status.operationState.startedAt} -> {.status.operationState.finishedAt}{"\n"}message: {.status.operationState.message}{"\n"}image.tag param: {.spec.source.helm.parameters[?(@.name=="image.tag")].value}{"\n"}{range .status.conditions[*]}condition {.type}: {.message}{"\n"}{end}' 2>&1 | cut -c1-400 || true
+kubectl -n argocd get application zannote-prod -o jsonpath='{range .status.resources[?(@.status!="Synced")]}out of sync: {.kind}/{.name} {.health.status}{"\n"}{end}' 2>&1 | head -15 || true
+kubectl -n "$NS" get rollout -o jsonpath='{range .items[*]}{.metadata.name}: phase={.status.phase} step={.status.currentStepIndex} paused={.spec.paused} msg={.status.message}{"\n"}{end}' 2>&1 | cut -c1-300 || true
+kubectl -n "$NS" get rs -o jsonpath='{range .items[*]}{.metadata.name} replicas={.status.replicas} ready={.status.readyReplicas} image={.spec.template.spec.containers[0].image}{"\n"}{end}' 2>&1 | grep -v "replicas=0 " | cut -c1-200 || true
+kubectl -n "$NS" get jobs -o wide 2>&1 | tail -5 | cut -c1-200 || true
+
 section "App pods and recent worker/api errors ($NS)"
 kubectl -n "$NS" get pods -o wide 2>&1 | cut -c1-160 || true
 for d in worker api; do
