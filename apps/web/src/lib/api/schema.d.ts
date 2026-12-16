@@ -395,6 +395,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/notebooks/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Trash
+         * @description Notebooks this user owns and deleted in the last 30 days, newest first (#317).
+         */
+        get: operations["listTrash"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notebooks/{notebook_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Notebook
+         * @description Undo a delete: only the owner, only within 30 days; counts toward the notebook limit.
+         */
+        post: operations["restoreNotebook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/notebooks/{notebook_id}": {
         parameters: {
             query?: never;
@@ -1712,6 +1752,8 @@ export interface components {
             display_name?: string | null;
             /** Locale */
             locale?: ("ru" | "kk") | null;
+            /** Ui Lang */
+            ui_lang?: ("ru" | "kk" | "en") | null;
         };
         /** PublishOut */
         PublishOut: {
@@ -2084,6 +2126,34 @@ export interface components {
             /** Deep Link */
             deep_link: string;
         };
+        /** TrashList */
+        TrashList: {
+            /** Items */
+            items: components["schemas"]["TrashedNotebookOut"][];
+        };
+        /**
+         * TrashedNotebookOut
+         * @description A notebook its owner deleted (#317); restorable until `restore_until`.
+         */
+        TrashedNotebookOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * Deleted At
+             * Format: date-time
+             */
+            deleted_at: string;
+            /**
+             * Restore Until
+             * Format: date-time
+             */
+            restore_until: string;
+        };
         /** UsageOut */
         UsageOut: {
             plan: components["schemas"]["Plan"];
@@ -2121,6 +2191,8 @@ export interface components {
             display_name: string;
             /** Locale */
             locale: string;
+            /** Ui Lang */
+            ui_lang?: string | null;
             /** @default free */
             plan: components["schemas"]["Plan"];
             /**
@@ -2941,6 +3013,70 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotebookOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listTrash: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restoreNotebook: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                notebook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -58,8 +58,20 @@ export function mergeLanding(saved: Partial<Record<string, string>> | null | und
 
 const API = process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
-/** Server-side: the landing texts, refreshed every minute; the defaults if the API is down. */
-export async function loadLanding(): Promise<Landing> {
+/**
+ * Server-side: the landing texts, refreshed every minute; the defaults if the API is down.
+ * The admin edits Russian texts (#265); in kk/en the translated defaults are shown (#323),
+ * only the announcement is shared by all languages.
+ */
+export async function loadLanding(lang: "ru" | "kk" | "en" = "ru", tr?: (key: `ld.${Exclude<LandingKey, "announcement">}`) => string): Promise<Landing> {
+  const ru = await loadSaved();
+  if (lang === "ru" || !tr) return ru;
+  const out = { ...ru };
+  for (const k of Object.keys(LANDING_DEFAULTS) as LandingKey[]) if (k !== "announcement") out[k] = tr(`ld.${k}` as `ld.${Exclude<LandingKey, "announcement">}`);
+  return out;
+}
+
+async function loadSaved(): Promise<Landing> {
   try {
     const r = await fetch(`${API}/v1/site/content`, { next: { revalidate: 60 } });
     if (!r.ok) return mergeLanding(null);

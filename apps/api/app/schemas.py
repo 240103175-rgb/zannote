@@ -28,6 +28,7 @@ class UserOut(_Out):
     email: str
     display_name: str
     locale: str
+    ui_lang: str | None = None
     plan: Plan = Plan.free
     has_password: bool = False
     has_google: bool = False
@@ -51,6 +52,7 @@ class LoginIn(BaseModel):
 class ProfileIn(BaseModel):
     display_name: str | None = Field(default=None, min_length=1, max_length=200)
     locale: Literal["ru", "kk"] | None = None
+    ui_lang: Literal["ru", "kk", "en"] | None = None
 
 
 class PasswordChangeIn(BaseModel):
@@ -92,6 +94,19 @@ class NotebookOut(_Out):
 
 class NotebookList(BaseModel):
     items: list[NotebookOut]
+
+
+class TrashedNotebookOut(BaseModel):
+    """A notebook its owner deleted (#317); restorable until `restore_until`."""
+
+    id: uuid.UUID
+    title: str
+    deleted_at: datetime
+    restore_until: datetime
+
+
+class TrashList(BaseModel):
+    items: list[TrashedNotebookOut]
 
 
 class ShareLinkIn(BaseModel):

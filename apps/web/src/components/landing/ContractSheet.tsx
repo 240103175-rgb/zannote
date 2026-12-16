@@ -1,3 +1,6 @@
+"use client";
+
+import { useT } from "@/lib/i18n/client";
 import styles from "./ContractSheet.module.css";
 
 /**
@@ -39,8 +42,9 @@ function Arrow() {
 }
 
 function Stamp() {
+  const { t } = useT();
   return (
-    <svg className={styles.stamp} viewBox="0 0 200 200" role="img" aria-label="Печать: проверено ZanNote, 2 замечания" data-testid="stamp">
+    <svg className={styles.stamp} viewBox="0 0 200 200" role="img" aria-label={t("cs.stamp")} data-testid="stamp">
       <defs>
         <path id="stamp-ring" d="M100 100 m -74 0 a 74 74 0 1 1 148 0 a 74 74 0 1 1 -148 0" />
         {/* uneven ink: rubber stamps never print evenly */}
@@ -59,50 +63,50 @@ function Stamp() {
           <textPath href="#stamp-ring">ТЕКСЕРІЛДІ ★ ПРОВЕРЕНО ★ ZANNOTE ★</textPath>
         </text>
         <text x="100" y="104" textAnchor="middle" fill="currentColor" stroke="none" fontSize="46" fontWeight="800">2</text>
-        <text x="100" y="128" textAnchor="middle" fill="currentColor" stroke="none" fontSize="14" fontWeight="700">ЗАМЕЧАНИЯ</text>
+        <text x="100" y="128" textAnchor="middle" fill="currentColor" stroke="none" fontSize="14" fontWeight="700">{t("cs.stampWord")}</text>
       </g>
     </svg>
   );
 }
 
 export function ContractSheet() {
+  const { t } = useT();
   return (
-    <figure className={styles.sheet} aria-label="Пример: трудовой договор с пометками ZanNote">
+    <figure className={styles.sheet} aria-label={t("cs.label")}>
       <header className={styles.head}>
-        <p className={styles.title}>Трудовой договор № 17</p>
-        <p className={styles.place}>г. Алматы, 1 декабря 2026 г.</p>
+        <p className={styles.title}>{t("cs.title")}</p>
+        <p className={styles.place}>{t("cs.place")}</p>
       </header>
       <p className={styles.parties}>
-        ТОО «Пример», именуемое в дальнейшем «Работодатель», и гражданка Сапарова А. К., именуемая
-        «Работник», заключили настоящий договор о нижеследующем.
+        {t("cs.parties")}
       </p>
 
       <ol className={styles.clauses}>
         <li data-k="36" data-v="conflict" style={{ "--i": 0 } as React.CSSProperties}>
-          <p><b>2.1.</b> Работнику устанавливается испытательный срок продолжительностью <Circled>6 месяцев</Circled>.</p>
-          <span className="sr-only">Противоречит закону.</span>
-          <p className={styles.note} data-testid="note-36"><Arrow />не больше 3 мес.! <cite>ст. 36 ТК</cite></p>
+          <p><b>2.1.</b> {t("cs.c21a")} <Circled>{t("cs.c21b")}</Circled>{t("cs.c21c")}</p>
+          <span className="sr-only">{t("cs.srConflict")}</span>
+          <p className={styles.note} data-testid="note-36"><Arrow />{t("cs.n36")} <cite>{t("cs.cite36")}</cite></p>
         </li>
         <li data-k="68" data-v="conflict" style={{ "--i": 1 } as React.CSSProperties}>
-          <p><b>3.1.</b> Продолжительность рабочего времени работника составляет <Circled>48 часов в неделю</Circled>.</p>
-          <span className="sr-only">Противоречит закону.</span>
-          <p className={styles.note} data-testid="note-68"><Arrow />норма — 40 ч! <cite>ст. 68 ТК</cite></p>
+          <p><b>3.1.</b> {t("cs.c31a")} <Circled>{t("cs.c31b")}</Circled>{t("cs.c31c")}</p>
+          <span className="sr-only">{t("cs.srConflict")}</span>
+          <p className={styles.note} data-testid="note-68"><Arrow />{t("cs.n68")} <cite>{t("cs.cite68")}</cite></p>
         </li>
         <li data-k="88" data-v="ok" style={{ "--i": 2 } as React.CSSProperties}>
-          <p><b>3.2.</b> Работнику предоставляется ежегодный оплачиваемый трудовой отпуск продолжительностью 24 календарных дня.<Tick /></p>
-          <span className="sr-only">Соответствует закону.</span>
-          <p className={styles.note}>верно <cite>ст. 88 ТК</cite></p>
+          <p><b>3.2.</b> {t("cs.c32")}<Tick /></p>
+          <span className="sr-only">{t("cs.srOk")}</span>
+          <p className={styles.note}>{t("cs.ok")} <cite>{t("cs.cite88")}</cite></p>
         </li>
         <li data-v="none" style={{ "--i": 3 } as React.CSSProperties}>
-          <p><b>6.1.</b> Стороны обязуются не разглашать коммерческую тайну друг друга.<span className={styles.query}>?</span></p>
-          <span className="sr-only">Нормы в добавленных законах нет.</span>
-          <p className={styles.note}>в ТК нормы нет — не выдумываем</p>
+          <p><b>6.1.</b> {t("cs.c61")}<span className={styles.query}>?</span></p>
+          <span className="sr-only">{t("cs.srNone")}</span>
+          <p className={styles.note}>{t("cs.none")}</p>
         </li>
       </ol>
 
       <footer className={styles.sign}>
-        <span>Работодатель ______________</span>
-        <span>Работник ______________</span>
+        <span>{t("cs.employer")} ______________</span>
+        <span>{t("cs.employee")} ______________</span>
       </footer>
       <Stamp />
     </figure>
@@ -111,27 +115,28 @@ export function ContractSheet() {
 
 /** The proof behind the margin notes: article excerpts like index cards on the desk. */
 export function LawCards() {
+  const { t } = useT();
   return (
     <div className={styles.cards}>
       <article className={styles.card} data-k="36">
-        <p className={styles.cardSrc}>Трудовой кодекс РК</p>
-        <h3>Статья 36, пункт 2</h3>
+        <p className={styles.cardSrc}>{t("lc.src")}</p>
+        <h3>{t("lc.h36")}</h3>
         <p className={styles.cardText}>
-          Испытательный срок включается в трудовой стаж работника и <mark className="cited">не может превышать три месяца</mark>.
+          {t("lc.t36a")} <mark className="cited">{t("lc.t36b")}</mark>.
         </p>
       </article>
       <article className={styles.card} data-k="68">
-        <p className={styles.cardSrc}>Трудовой кодекс РК</p>
-        <h3>Статья 68, пункт 1</h3>
+        <p className={styles.cardSrc}>{t("lc.src")}</p>
+        <h3>{t("lc.h68")}</h3>
         <p className={styles.cardText}>
-          Нормальная продолжительность рабочего времени <mark className="cited">не должна превышать 40 часов в неделю</mark>.
+          {t("lc.t68a")} <mark className="cited">{t("lc.t68b")}</mark>.
         </p>
       </article>
       <article className={styles.card} data-k="88">
-        <p className={styles.cardSrc}>Трудовой кодекс РК</p>
-        <h3>Статья 88, пункт 1</h3>
+        <p className={styles.cardSrc}>{t("lc.src")}</p>
+        <h3>{t("lc.h88")}</h3>
         <p className={styles.cardText}>
-          Работникам предоставляется оплачиваемый ежегодный трудовой отпуск <mark className="cited">продолжительностью двадцать четыре календарных дня</mark>.
+          {t("lc.t88a")} <mark className="cited">{t("lc.t88b")}</mark>.
         </p>
       </article>
     </div>

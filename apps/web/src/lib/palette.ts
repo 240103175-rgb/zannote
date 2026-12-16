@@ -27,13 +27,13 @@ export type LawHit = { slug: string; law_title: string; ord: number; path: strin
 type Who = { signedIn: boolean; isAdmin: boolean };
 
 const ACTIONS: (Item & { when: (w: Who) => boolean; words: string })[] = [
-  { id: "a-notebooks", group: "Действия", title: "Мои блокноты", hint: "Создать блокнот или открыть", href: "/app", words: "блокнот новый создать мои", when: (w) => w.signedIn },
-  { id: "a-library", group: "Действия", title: "Библиотека законов", hint: "Кодексы РК по статьям", href: "/library", words: "закон кодекс статья библиотека", when: () => true },
-  { id: "a-saved", group: "Действия", title: "Сохранённые статьи", hint: "Статьи законов с вашими заметками", href: "/library/saved", words: "сохранённые сохраненные избранное закладки заметки статьи", when: (w) => w.signedIn },
-  { id: "a-account", group: "Действия", title: "Аккаунт и настройки", hint: "Профиль, пароль, тариф, Telegram", href: "/app/account", words: "аккаунт профиль пароль настройки тема telegram", when: (w) => w.signedIn },
-  { id: "a-pricing", group: "Действия", title: "Тарифы", hint: "Free, Pro, Команда", href: "/pricing", words: "тариф цена оплата pro", when: () => true },
-  { id: "a-login", group: "Действия", title: "Войти", href: "/login", words: "войти вход логин", when: (w) => !w.signedIn },
-  { id: "a-register", group: "Действия", title: "Регистрация", hint: "Бесплатно, без карты", href: "/register", words: "регистрация аккаунт создать", when: (w) => !w.signedIn },
+  { id: "a-notebooks", group: "Действия", title: "Мои блокноты", hint: "Создать блокнот или открыть", href: "/app", words: "блокнот новый создать мои notebook new create менің жасау", when: (w) => w.signedIn },
+  { id: "a-library", group: "Действия", title: "Библиотека законов", hint: "Кодексы РК по статьям", href: "/library", words: "закон кодекс статья библиотека law code article library заң бап кітапхана", when: () => true },
+  { id: "a-saved", group: "Действия", title: "Сохранённые статьи", hint: "Статьи законов с вашими заметками", href: "/library/saved", words: "сохранённые сохраненные избранное закладки заметки статьи saved bookmarks notes сақталған", when: (w) => w.signedIn },
+  { id: "a-account", group: "Действия", title: "Аккаунт и настройки", hint: "Профиль, пароль, тариф, Telegram", href: "/app/account", words: "аккаунт профиль пароль настройки тема telegram account profile password settings құпиясөз баптаулар", when: (w) => w.signedIn },
+  { id: "a-pricing", group: "Действия", title: "Тарифы", hint: "Free, Pro, Команда", href: "/pricing", words: "тариф цена оплата pro pricing price plan баға төлем", when: () => true },
+  { id: "a-login", group: "Действия", title: "Войти", href: "/login", words: "войти вход логин sign in login кіру", when: (w) => !w.signedIn },
+  { id: "a-register", group: "Действия", title: "Регистрация", hint: "Бесплатно, без карты", href: "/register", words: "регистрация аккаунт создать sign up register тіркелу", when: (w) => !w.signedIn },
 ];
 
 /** Actions for this visitor whose name or keywords contain the query (all of them when it is empty). */
@@ -55,12 +55,12 @@ export function hrefFor(h: Hit): string {
   return nb;
 }
 
-export function hitItems(hits: Hit[]): Item[] {
+export function hitItems(hits: Hit[], inNotebook = (title: string) => `в блокноте «${title}»`): Item[] {
   return hits.map((h) => ({
     id: `${h.kind}-${h.id}`,
     group: GROUP[h.kind],
     title: h.title,
-    hint: h.kind === "notebook" ? undefined : `в блокноте «${h.notebook_title}»`,
+    hint: h.kind === "notebook" ? undefined : inNotebook(h.notebook_title),
     href: hrefFor(h),
   }));
 }

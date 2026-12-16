@@ -1,3 +1,7 @@
+import { makeT, type T } from "./i18n/core";
+
+const RU = makeT("ru");
+
 export const ROLE_RU: Record<string, string> = { owner: "владелец", editor: "редактор", viewer: "читатель" };
 
 /** Russian plural: plural(5, "источник", "источника", "источников") -> "5 источников" */
@@ -54,12 +58,12 @@ export function splitQuote(text: string, quote: string | null | undefined): { te
 export function answerToText(a: {
   question: string;
   sentences: { text: string; citations: { source_title: string; path: string }[] }[];
-}): string {
+}, t: T = RU): string {
   const lines = a.sentences.map((s) => {
     const refs = s.citations.map((c) => `${c.source_title}, ${c.path}`).join("; ");
     return refs ? `${s.text} [${refs}]` : s.text;
   });
-  return `Вопрос: ${a.question}\n\n${lines.join("\n")}\n\n— ZanNote. Не является юридической консультацией.`;
+  return `${t("ans.textQuestion")}: ${a.question}\n\n${lines.join("\n")}\n\n— ${t("ans.textFooter")}`;
 }
 
 /** The API cuts citation snippets at this many characters. */

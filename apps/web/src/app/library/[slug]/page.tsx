@@ -8,6 +8,8 @@ import { buildToc, type LawArticle } from "@/lib/law";
 import { formatDate } from "@/lib/api/client";
 import { AddLawToNotebook, ArticleTools, FindInLaw, SavedLink, SavedProvider, ScrollToArticle } from "../LawTools";
 import styles from "../library.module.css";
+import { getT } from "@/lib/i18n/server";
+import { LANG_TAG, formatNumber, type T } from "@/lib/i18n/core";
 
 const API = process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
@@ -22,7 +24,8 @@ async function load(slug: string): Promise<LawText | null> {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const law = await load((await params).slug);
-  return law ? { title: `${law.title} — по статьям | ZanNote`, description: law.summary } : {};
+  const { t } = await getT();
+  return law ? { title: t("law.metaTitle", { title: law.title }), description: law.summary } : {};
 }
 
 /** Back to where the reader came from (search results), or to the library. Same-site only. */
@@ -30,9 +33,9 @@ function backHref(from: string | undefined): string {
   return from && from.startsWith("/library") && !from.startsWith("//") ? from : "/library";
 }
 
-function backLabel(back: string): string {
-  if (back === "/library") return "Все законы";
-  return back.startsWith("/library/saved") ? "К сохранённым статьям" : "К результатам поиска";
+function backLabel(back: string, t: T): string {
+  if (back === "/library") return t("law.allLaws");
+  return back.startsWith("/library/saved") ? t("law.toSaved") : t("law.toResults");
 }
 
 /** A law read article by article from ZanNote's own database (#270). */
@@ -41,33 +44,34 @@ export default async function LawPage({ params, searchParams }: Props) {
   const { article, from } = await searchParams;
   const law = await load(slug);
   if (!law) notFound();
+  const { t, lang } = await getT();
   const toc = buildToc(law.articles);
   const back = backHref(from);
   return (
     <>
       <SiteHeader right={<UserMenu />} />
       <main id="main" className={`wrap ${styles.page}`}>
-        <nav className={styles.crumbs} aria-label="Навигация">
-          <Link href="/library">Библиотека</Link><span>›</span><span>{law.title}</span>
+        <nav className={styles.crumbs} aria-label={t("lib.crumbs")}>
+          <Link href="/library">{t("lib.library")}</Link><span>›</span><span>{law.title}</span>
         </nav>
-        <Link href={back} className={styles.back} data-testid="law-back">← {backLabel(back)}</Link>
+        <Link href={back} className={styles.back} data-testid="law-back">← {backLabel(back, t)}</Link>
         <header className={styles.lawHead}>
           <h1 data-testid="law-title">{law.title}</h1>
           {law.summary && <p className={styles.lede}>{law.summary}</p>}
           <p className={styles.meta}>
-            {law.articles.length.toLocaleString("ru-RU")} фрагментов · загружен в ZanNote {formatDate(law.loaded_at)}
-            {law.url && <> · <a href={law.url} target="_blank" rel="noreferrer">оригинал на adilet.zan.kz</a></>}
+            {t("law.meta", { n: formatNumber(lang, law.articles.length), date: formatDate(law.loaded_at, LANG_TAG[lang]) })}
+            {law.url && <> · <a href={law.url} target="_blank" rel="noreferrer">{t("law.original")}</a></>}
           </p>
           <p className={styles.meta}>
-            Текст хранится в ZanNote и может отставать от последней редакции. Для суда и сделок сверяйте с оригиналом.
+            {t("law.stale")}{lang !== "ru" && <> {t("lib.textLang")}</>}
           </p>
           <div className={styles.actions}><AddLawToNotebook slug={law.slug} title={law.title} /><SavedLink /></div>
         </header>
         <div className={styles.reader}>
-          <nav className={styles.toc} aria-label="Оглавление">
+          <nav className={styles.toc} aria-label={t("law.toc")}>
             {toc.map((ch, i) => (
               <details key={`${ch.label}-${i}`} open={toc.length <= 12}>
-                <summary>{ch.label || "Статьи"}</summary>
+                <summary>{ch.label || t("law.articles")}</summary>
                 <ol>{ch.articles.map((a) => <li key={a.ord}><a href={`#c-${a.ord}`}>{a.label}</a></li>)}</ol>
               </details>
             ))}

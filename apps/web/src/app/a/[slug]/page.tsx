@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
 import type { Answer } from "@/lib/api/client";
 import { excerpt } from "@/lib/text";
+import { getT } from "@/lib/i18n/server";
 
 const API = process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -16,7 +17,8 @@ async function load(slug: string): Promise<Answer | null> {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const a = await load((await params).slug);
   if (!a) return {};
-  const title = `${a.question} — ответ со ссылками на закон | ZanNote`;
+  const { t } = await getT();
+  const title = t("pub.metaTitle", { q: a.question });
   const description = a.sentences[0]?.text;
   // shared answers are the growth loop: their link preview shows the question, not the homepage
   return { title, description, ...sharePreview({ title: a.question, description, type: "article" }) };
@@ -26,9 +28,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function PublicAnswer({ params }: { params: Promise<{ slug: string }> }) {
   const a = await load((await params).slug);
   if (!a) notFound();
+  const { t } = await getT();
   return (
     <>
-      <SiteHeader right={<Link href="/register?utm_source=public_answer" className="btn">Задать свой вопрос</Link>} />
+      <SiteHeader right={<Link href="/register?utm_source=public_answer" className="btn">{t("pub.cta")}</Link>} />
       <main id="main" className="wrap" style={{ maxWidth: 760, paddingTop: 48, paddingBottom: 64 }}>
         <h1>{a.question}</h1>
         {a.sentences.map((s, i) => (
@@ -42,7 +45,7 @@ export default async function PublicAnswer({ params }: { params: Promise<{ slug:
             ))}
           </section>
         ))}
-        <p className="disclaimer">Ответ сформирован ZanNote по указанным источникам и не является юридической консультацией.</p>
+        <p className="disclaimer">{t("pub.disclaimer")}</p>
       </main>
     </>
   );

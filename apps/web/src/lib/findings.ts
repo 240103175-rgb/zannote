@@ -1,6 +1,9 @@
 /** Filtering contract-review findings by verdict and by the user's decision (#273). */
 
-import { plural } from "./text";
+import { makeT, makeTN, type Key, type T, type TN } from "./i18n/core";
+
+const RU = makeT("ru");
+const RU_N = makeTN("ru");
 
 export type Verdict = "conflict" | "compliant" | "not_covered" | "unchecked";
 export type Decision = "open" | "accepted" | "dismissed";
@@ -15,19 +18,19 @@ export const NO_FILTERS: Filters = { verdict: "all", decision: "all" };
 const VERDICTS: VerdictFilter[] = ["all", "conflict", "not_covered", "compliant", "unchecked"];
 const DECISIONS: DecisionFilter[] = ["all", "open", "accepted", "dismissed"];
 
-export const VERDICT_FILTER_RU: Record<VerdictFilter, string> = {
-  all: "Все пункты",
-  conflict: "Нарушения",
-  not_covered: "Нормы нет",
-  compliant: "Соответствуют",
-  unchecked: "Не проверены",
+export const VERDICT_FILTER_KEY: Record<VerdictFilter, Key> = {
+  all: "fd.all",
+  conflict: "fd.conflict",
+  not_covered: "fd.notCovered",
+  compliant: "fd.compliant",
+  unchecked: "fd.unchecked",
 };
 
-export const DECISION_FILTER_RU: Record<DecisionFilter, string> = {
-  all: "Любой статус",
-  open: "Не разобраны",
-  accepted: "Приняты",
-  dismissed: "Отклонены",
+export const DECISION_FILTER_KEY: Record<DecisionFilter, Key> = {
+  all: "fd.anyStatus",
+  open: "fd.open",
+  accepted: "fd.accepted",
+  dismissed: "fd.dismissed",
 };
 
 const decisionOf = (f: Item): Decision => f.decision ?? "open";
@@ -68,15 +71,13 @@ export const DECISION_OPTIONS = DECISIONS;
 type Counts = { clause_total: number; conflicts: number; unchecked: number };
 
 /** How many clauses really got a verdict: an unanswered clause is not a checked one (#303). */
-export function checkedCount({ clause_total, unchecked }: Counts): string {
+export function checkedCount({ clause_total, unchecked }: Counts, t: T = RU, tn: TN = RU_N): string {
   const checked = clause_total - unchecked;
-  if (unchecked === 0) return plural(checked, "пункт проверен", "пункта проверено", "пунктов проверено");
-  return `проверено пунктов: ${checked} из ${clause_total}`;
+  if (unchecked === 0) return tn("rv.cntChecked", checked);
+  return t("rv.checkedOf", { done: checked, total: clause_total });
 }
 
-export function reviewHeadline({ conflicts, unchecked }: Counts): string {
-  if (conflicts > 0) {
-    return `${plural(conflicts, "пункт противоречит", "пункта противоречат", "пунктов противоречат")} закону`;
-  }
-  return unchecked > 0 ? "В проверенных пунктах противоречий не найдено" : "Противоречий с законом не найдено";
+export function reviewHeadline({ conflicts, unchecked }: Counts, t: T = RU, tn: TN = RU_N): string {
+  if (conflicts > 0) return t("rv.headConflicts", { count: tn("rv.cntConflict", conflicts) });
+  return unchecked > 0 ? t("rv.headCleanPartial") : t("rv.headClean");
 }

@@ -13,6 +13,8 @@ import { NavProgress } from "@/components/NavProgress";
 import { CommandPalette } from "@/components/CommandPalette";
 import { VisitPing } from "@/components/VisitPing";
 import { sharePreview } from "@/lib/seo";
+import { I18nProvider } from "@/lib/i18n/client";
+import { getLang } from "@/lib/i18n/server";
 
 const TITLE = "ZanNote — проверка договоров по закону РК со ссылкой на статью";
 const DESCRIPTION =
@@ -30,19 +32,22 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#16302A" };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const lang = await getLang();
   return (
-    <html lang="ru" suppressHydrationWarning>
+    <html lang={lang} suppressHydrationWarning>
       <head>
         {/* set the saved theme before first paint (no white flash in dark mode) */}
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>
       <body>
-        <NavProgress />
-        {children}
-        <CommandPalette />
-        <Toaster />
-        <VisitPing />
+        <I18nProvider initial={lang}>
+          <NavProgress />
+          {children}
+          <CommandPalette />
+          <Toaster />
+          <VisitPing />
+        </I18nProvider>
       </body>
     </html>
   );

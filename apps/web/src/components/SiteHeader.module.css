@@ -9,7 +9,7 @@
 .nav a:not(:global(.btn)):hover { text-decoration: underline; }
 .nav :global(.btn) { white-space: nowrap; }
 @media (max-width: 640px) {
-  .nav { gap: 14px; }
+  .nav { gap: 10px; }
   .nav :global(.btn) { padding: 10px 14px; }
 }
 
@@ -30,3 +30,11 @@
 
 /* #321: navigation, not content — no accidental highlight */
 .header { -webkit-user-select: none; user-select: none; }
+@media (max-width: 480px) {
+  .nav { gap: 6px; }
+  .mark span { font-size: 1.05rem; }
+}
+/* the language switch on the dark landing capsule */
+.header[data-tone="dark"] .nav [role="radiogroup"] { background: rgba(221, 237, 229, 0.08); border-color: rgba(221, 237, 229, 0.18); }
+.header[data-tone="dark"] .nav [role="radiogroup"] button { color: #cfe3d9; }
+.header[data-tone="dark"] .nav [role="radiogroup"] button[aria-checked="true"] { background: #ddede5; color: #071c15; }

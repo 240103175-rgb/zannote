@@ -15,12 +15,16 @@ import { Dialog } from "@/components/Dialog";
 import { UserMenu } from "@/components/UserMenu";
 import ui from "@/components/ui.module.css";
 import { api, errorText, type Answer, type Notebook, type Source } from "@/lib/api/client";
-import { ROLE_RU, plural, shortTitle } from "@/lib/text";
+import { shortTitle } from "@/lib/text";
+import { useT } from "@/lib/i18n/client";
+import type { T, TN } from "@/lib/i18n/core";
 import { toast } from "@/lib/toast";
+import { handOffUndo } from "@/lib/undo";
 import styles from "./workspace.module.css";
 
 export default function Workspace({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  const { t } = useT();
   const [nb, setNb] = useState<Notebook | null>(null);
   const { sources, sourcesLoaded, loadSources } = useSources(id);
   const [answers, setAnswers] = useState<Answer[] | null>(null);
@@ -92,23 +96,23 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
 
   return (
     <>
-      <SiteHeader right={<UserMenu extra={<Link href="/app" className="hide-sm">Все блокноты</Link>} />} />
+      <SiteHeader right={<UserMenu extra={<Link href="/app" className="hide-sm">{t("ws.all")}</Link>} />} />
       <main id="main" className={styles.grid}>
-        <aside className={styles.sources} aria-label="Документы">
-          <Link href="/app" className={styles.crumb}>← Все блокноты</Link>
+        <aside className={styles.sources} aria-label={t("ws.docs")}>
+          <Link href="/app" className={styles.crumb}>{t("ws.back")}</Link>
           <NotebookHeader nb={nb} setNb={setNb} canEdit={canEdit} editing={editingTitle} setEditing={setEditingTitle}
             onShare={() => setSharing(true)} onDelete={() => setDeleting(true)} />
           <SourcesPanel notebookId={id} sources={sources} loaded={ready} canEdit={canEdit}
             onChange={loadSources} onDelete={deleteSource} />
         </aside>
 
-        <section className={styles.chat} aria-label={tab === "ask" ? "Вопросы и ответы" : "Проверка договора"}>
-          <div role="tablist" aria-label="Режим" className={styles.modes}>
+        <section className={styles.chat} aria-label={tab === "ask" ? t("ws.qa") : t("ws.modeReview")}>
+          <div role="tablist" aria-label={t("ws.mode")} className={styles.modes}>
             <button type="button" role="tab" aria-selected={tab === "ask"} onClick={() => switchTab("ask")} data-testid="mode-ask">
-              Вопросы по закону
+              {t("ws.modeAsk")}
             </button>
             <button type="button" role="tab" aria-selected={tab === "review"} onClick={() => switchTab("review", reviewId)} data-testid="mode-review">
-              Проверка договора
+              {t("ws.modeReview")}
             </button>
           </div>
           {tab === "ask" ? (
@@ -116,7 +120,7 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
               <Thread answers={ready ? answers : null} pending={pending} selected={selected} onSelect={setSelected}>
                 <GettingStarted sources={sources} canEdit={canEdit} onExample={onExample} onReview={() => switchTab("review")} />
               </Thread>
-              <AskBox notebookId={id} disabledReason={askBlocker(sources, sourcesLoaded)} seed={seed}
+              <AskBox notebookId={id} disabledReason={askBlocker(sources, sourcesLoaded, t)} seed={seed}
                 onAsk={onAsk} onAnswer={onAnswer} onFail={onFail} className={styles.ask} />
             </>
           ) : (
@@ -138,6 +142,7 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
 }
 
 function TitleEditor({ nb, onDone }: { nb: Notebook; onDone: (n: Notebook | null) => void }) {
+  const { t } = useT();
   const [title, setTitle] = useState(nb.title);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -151,11 +156,11 @@ function TitleEditor({ nb, onDone }: { nb: Notebook; onDone: (n: Notebook | null
   }
   return (
     <form onSubmit={save} style={{ display: "grid", gap: 8, marginBottom: 12 }}>
-      <input autoFocus required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Название блокнота"
+      <input autoFocus required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} aria-label={t("ws.nbName")}
         onKeyDown={(e) => { if (e.key === "Escape") onDone(null); }} data-testid="title-input" />
       <div className={ui.row}>
-        <button type="submit" className={`btn ${ui.btnSmall}`} disabled={busy} aria-busy={busy} data-testid="title-save">Сохранить</button>
-        <button type="button" className={`btn btn-quiet ${ui.btnSmall}`} onClick={() => onDone(null)}>Отмена</button>
+        <button type="submit" className={`btn ${ui.btnSmall}`} disabled={busy} aria-busy={busy} data-testid="title-save">{busy ? t("common.saving") : t("common.save")}</button>
+        <button type="button" className={`btn btn-quiet ${ui.btnSmall}`} onClick={() => onDone(null)}>{t("common.cancel")}</button>
       </div>
       {err && <p className="error" role="alert">{err}</p>}
     </form>
@@ -163,20 +168,30 @@ function TitleEditor({ nb, onDone }: { nb: Notebook; onDone: (n: Notebook | null
 }
 
 function DeleteNotebook({ nb, onClose }: { nb: Notebook; onClose: () => void }) {
+  const { t } = useT();
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   async function go() {
     setBusy(true);
-    await api.DELETE("/v1/notebooks/{notebook_id}", { params: { path: { notebook_id: nb.id } } });
+    setErr(null);
+    const { error } = await api.DELETE("/v1/notebooks/{notebook_id}", { params: { path: { notebook_id: nb.id } } });
+    if (error) {
+      setBusy(false);
+      return setErr(errorText(error)); // #317: say what really went wrong, stay on the page
+    }
+    handOffUndo({ id: nb.id, title: nb.title }); // the list page offers «Отменить»
     window.location.assign("/app");
   }
   return (
-    <Dialog title="Удалить блокнот?" onClose={onClose}>
-      <p>Блокнот «{nb.title}» со всеми документами, ответами и проверками будет удалён для всех участников.</p>
+    <Dialog title={t("dash.deleteTitle")} onClose={onClose}>
+      <p>{t("dash.deleteText", { title: nb.title })}</p>
+      {err && <p className="error" role="alert">{err}</p>}
       <div className={ui.row}>
-        <button type="button" className={`btn ${ui.btnDanger}`} onClick={() => void go()} disabled={busy} aria-busy={busy}>
-          {busy ? "Удаляем…" : "Удалить"}
+        <button type="button" className={`btn ${ui.btnDanger}`} onClick={() => void go()} disabled={busy} aria-busy={busy}
+          data-testid="remove-confirm">
+          {busy ? t("dash.deleting") : t("dash.delete")}
         </button>
-        <button type="button" className="btn btn-quiet" onClick={onClose}>Отмена</button>
+        <button type="button" className="btn btn-quiet" onClick={onClose}>{t("common.cancel")}</button>
       </div>
     </Dialog>
   );
@@ -191,6 +206,7 @@ const BUSY = new Set(["queued", "processing"]);
  * for its automatic retry, and says out loud (toast) when a document becomes ready or fails.
  */
 function useSources(id: string) {
+  const { t, tn } = useT();
   const [sources, setSources] = useState<Source[]>([]);
   const [sourcesLoaded, setLoaded] = useState(false);
   const seen = useRef<Map<string, Source["status"]> | null>(null);
@@ -199,12 +215,12 @@ function useSources(id: string) {
     const { data } = await api.GET("/v1/notebooks/{notebook_id}/sources", { params: { path: { notebook_id: id } } })
       .catch(() => ({ data: undefined }));
     if (!data) return [];
-    if (seen.current) announce(seen.current, data.items);
+    if (seen.current) announce(seen.current, data.items, t, tn);
     seen.current = new Map(data.items.map((s) => [s.id, s.status]));
     setSources(data.items);
     setLoaded(true);
     return data.items;
-  }, [id]);
+  }, [id, t, tn]);
 
   useEffect(() => { void loadSources(); }, [loadSources]);
 
@@ -218,24 +234,24 @@ function useSources(id: string) {
   return { sources, sourcesLoaded, loadSources };
 }
 
-function announce(before: Map<string, Source["status"]>, now: Source[]) {
+function announce(before: Map<string, Source["status"]>, now: Source[], t: T, tn: TN) {
   for (const s of now) {
     const was = before.get(s.id);
     if (!was || was === s.status || s.status === "queued" || s.status === "processing") continue;
     if (s.status === "ready") {
-      toast(`«${shortTitle(s.title)}» готов: ${plural(s.chunk_count, "фрагмент", "фрагмента", "фрагментов")}. Можно спрашивать.`);
+      toast(t("ws.srcReady", { title: shortTitle(s.title), count: tn("cnt.chunk", s.chunk_count) }));
     } else if (s.status === "failed") {
-      toast(`Не удалось обработать «${shortTitle(s.title)}». Подробности — в списке документов.`);
+      toast(t("ws.srcFailed", { title: shortTitle(s.title) }));
     }
   }
 }
 
 /** Why the question box is locked, in words; null when questions can be asked. */
-function askBlocker(sources: Source[], loaded: boolean): string | null {
-  if (!loaded) return "Загружаем документы…";
+function askBlocker(sources: Source[], loaded: boolean, t: T): string | null {
+  if (!loaded) return t("ws.blockLoading");
   if (sources.some((s) => s.status === "ready")) return null;
-  if (sources.some((s) => BUSY.has(s.status))) return "Подождите: документ ещё обрабатывается…";
-  return "Сначала добавьте документ — закон или договор";
+  if (sources.some((s) => BUSY.has(s.status))) return t("ws.blockBusy");
+  return t("ws.blockEmpty");
 }
 
 /** The answers, the one being written, and the scrolling that keeps the newest in view. */
@@ -243,6 +259,7 @@ function Thread({ answers, pending, selected, onSelect, children }: {
   answers: Answer[] | null; pending: string | null; selected: Selected | null;
   onSelect: (s: Selected) => void; children: React.ReactNode;
 }) {
+  const { t } = useT();
   const box = useRef<HTMLDivElement>(null);
   const count = answers?.length ?? -1;
   const seen = useRef(-1);
@@ -270,7 +287,7 @@ function Thread({ answers, pending, selected, onSelect, children }: {
   if (answers === null) {
     return (
       <div className={styles.thread}>
-        <Loading label="Загружаем ответы…" style={{ display: "grid", gap: 28 }}>
+        <Loading label={t("ws.loadingAnswers")} style={{ display: "grid", gap: 28 }}>
           {[0, 1].map((i) => (
             <div key={i} style={{ display: "grid", gap: 12, maxWidth: "72ch" }}>
               <Skeleton h={18} w="55%" />
@@ -295,13 +312,14 @@ function canEditRole(nb: Notebook | null): boolean {
 }
 
 function MissingNotebook() {
+  const { t } = useT();
   return (
     <>
-      <SiteHeader right={<UserMenu extra={<Link href="/app">Все блокноты</Link>} />} />
+      <SiteHeader right={<UserMenu extra={<Link href="/app">{t("ws.all")}</Link>} />} />
       <main id="main" className="wrap" style={{ paddingTop: 64, maxWidth: 560 }}>
-        <h1>Блокнот не найден</h1>
-        <p className="muted">Его удалили, или у вас нет доступа. Попросите владельца прислать приглашение.</p>
-        <Link href="/app" className="btn">К моим блокнотам</Link>
+        <h1>{t("ws.missing")}</h1>
+        <p className="muted">{t("ws.missingText")}</p>
+        <Link href="/app" className="btn">{t("ws.toMine")}</Link>
       </main>
     </>
   );
@@ -311,10 +329,11 @@ function NotebookHeader({ nb, setNb, canEdit, editing, setEditing, onShare, onDe
   nb: Notebook | null; setNb: (n: Notebook) => void; canEdit: boolean; editing: boolean;
   setEditing: (v: boolean) => void; onShare: () => void; onDelete: () => void;
 }) {
+  const { t } = useT();
   if (!nb) {
     return (
-      <Loading label="Открываем блокнот…" className={styles.nbSkeleton}>
-        <h1 className={styles.title} style={{ margin: 0 }}><span className="sr-only">Блокнот</span><Skeleton h={30} w="80%" /></h1>
+      <Loading label={t("ws.opening")} className={styles.nbSkeleton}>
+        <h1 className={styles.title} style={{ margin: 0 }}><span className="sr-only">{t("ws.notebook")}</span><Skeleton h={30} w="80%" /></h1>
         <Skeleton h={14} w="45%" />
         <Skeleton h={14} w="70%" />
       </Loading>
@@ -328,13 +347,13 @@ function NotebookHeader({ nb, setNb, canEdit, editing, setEditing, onShare, onDe
         <h1 className={styles.title}>{nb.title}</h1>
       )}
       <div className={styles.nbMeta}>
-        <span className="muted">Ваша роль: {ROLE_RU[nb.role]}</span>
+        <span className="muted">{t("ws.role", { role: t(`role.${nb.role}`) })}</span>
         <div className={styles.nbActions}>
           <button type="button" className={ui.linkBtn} onClick={onShare} data-testid="nb-share">
-            {nb.role === "owner" ? "Поделиться" : "Участники"}
+            {nb.role === "owner" ? t("ws.share") : t("ws.members")}
           </button>
-          {canEdit && <button type="button" className={ui.linkBtn} onClick={() => setEditing(true)} data-testid="nb-rename">Переименовать</button>}
-          {nb.role === "owner" && <button type="button" className={ui.linkDanger} onClick={onDelete}>Удалить</button>}
+          {canEdit && <button type="button" className={ui.linkBtn} onClick={() => setEditing(true)} data-testid="nb-rename">{t("ws.rename")}</button>}
+          {nb.role === "owner" && <button type="button" className={ui.linkDanger} onClick={onDelete} data-testid="ws-delete">{t("ws.delete")}</button>}
         </div>
       </div>
     </>

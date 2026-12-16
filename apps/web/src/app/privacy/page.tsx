@@ -3,6 +3,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { UserMenu } from "@/components/UserMenu";
 import doc from "../doc.module.css";
+import { LegalLangNote } from "@/components/LegalLangNote";
 
 export const metadata: Metadata = { title: "Политика конфиденциальности — ZanNote" };
 
@@ -10,7 +11,8 @@ export default function Privacy() {
   return (
     <>
       <SiteHeader right={<UserMenu />} />
-      <main id="main" className={`wrap ${doc.doc}`}>
+      <main id="main" lang="ru" className={`wrap ${doc.doc}`}>
+        <LegalLangNote />
         <h1>Политика конфиденциальности</h1>
         <p className={doc.updated}>Редакция от 16 декабря 2026 года</p>
         <h2>Какие данные мы храним</h2>

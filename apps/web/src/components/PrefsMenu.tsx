@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useT } from "@/lib/i18n/client";
 import { PrefsPanel } from "./PrefsPanel";
 import styles from "./Prefs.module.css";
 
 /** ⚙ button in the header that opens the display preferences. */
 export function PrefsMenu() {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -20,7 +22,7 @@ export function PrefsMenu() {
 
   return (
     <div className={styles.menu} ref={ref}>
-      <button type="button" className={styles.gear} aria-label="Настройки оформления" aria-haspopup="dialog"
+      <button type="button" className={styles.gear} aria-label={t("prefs.open")} aria-haspopup="dialog"
         aria-expanded={open} onClick={() => setOpen((o) => !o)} data-testid="prefs-button">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8">
           <circle cx="12" cy="12" r="3" />
@@ -28,7 +30,7 @@ export function PrefsMenu() {
         </svg>
       </button>
       {open && (
-        <div className={styles.popover} role="dialog" aria-label="Настройки оформления">
+        <div className={styles.popover} role="dialog" aria-label={t("prefs.open")}>
           <PrefsPanel />
         </div>
       )}

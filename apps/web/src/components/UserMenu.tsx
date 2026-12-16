@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { PLAN_RU, type User } from "@/lib/api/client";
+import { type User } from "@/lib/api/client";
+import { useT } from "@/lib/i18n/client";
 import { logout, useSession } from "@/lib/useMe";
 import { Skeleton } from "./Skeleton";
 import styles from "./ui.module.css";
 
 /** Header right side: "Войти / Регистрация" for guests, an account menu for signed-in users. */
 export function UserMenu({ me: given, extra }: { me?: User | null; extra?: React.ReactNode }) {
+  const { t } = useT();
   const session = useSession();
   const me = given !== undefined ? given : session.me;
   const loading = given === undefined && session.loading;
@@ -31,9 +33,9 @@ export function UserMenu({ me: given, extra }: { me?: User | null; extra?: React
     return (
       <>
         {extra}
-        <Link href="/login" data-testid="nav-login">Войти</Link>
+        <Link href="/login" data-testid="nav-login">{t("nav.login")}</Link>
         {/* on a phone the hero CTA already leads to sign-up; the header keeps «Войти» and the gear */}
-        <Link href="/register" className="btn btn-quiet hide-xs" data-testid="nav-register">Регистрация</Link>
+        <Link href="/register" className="btn btn-quiet hide-xs" data-testid="nav-register">{t("nav.register")}</Link>
       </>
     );
   }
@@ -46,6 +48,7 @@ export function UserMenu({ me: given, extra }: { me?: User | null; extra?: React
 }
 
 function AccountDropdown({ me }: { me: User }) {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -70,14 +73,15 @@ function AccountDropdown({ me }: { me: User }) {
           <div className={styles.menuWho}>
             <strong>{me.display_name}</strong>
             <span>{me.email}</span>
-            <span>Тариф: {PLAN_RU[me.plan]}</span>
+            <span>{t("menu.plan", { plan: t(`plan.${me.plan}`) })}</span>
           </div>
-          <Link href="/app" role="menuitem" onClick={() => setOpen(false)}>Мои блокноты</Link>
-          <Link href="/app/account" role="menuitem" onClick={() => setOpen(false)}>Профиль и безопасность</Link>
-          <Link href="/app/account#billing" role="menuitem" onClick={() => setOpen(false)}>Тариф и оплата</Link>
-          <Link href="/library" role="menuitem" onClick={() => setOpen(false)}>Библиотека законов</Link>
-          <Link href="/pricing" role="menuitem" onClick={() => setOpen(false)}>Тарифы</Link>
-          <button type="button" role="menuitem" onClick={() => void logout()} data-testid="logout">Выйти</button>
+          <Link href="/app" role="menuitem" onClick={() => setOpen(false)}>{t("nav.myNotebooks")}</Link>
+          <Link href="/app/account" role="menuitem" onClick={() => setOpen(false)}>{t("menu.profile")}</Link>
+          <Link href="/app/account#billing" role="menuitem" onClick={() => setOpen(false)}>{t("menu.billing")}</Link>
+          <Link href="/library" role="menuitem" onClick={() => setOpen(false)}>{t("menu.library")}</Link>
+          <Link href="/library/saved" role="menuitem" onClick={() => setOpen(false)}>{t("menu.saved")}</Link>
+          <Link href="/pricing" role="menuitem" onClick={() => setOpen(false)}>{t("nav.pricing")}</Link>
+          <button type="button" role="menuitem" onClick={() => void logout()} data-testid="logout">{t("menu.logout")}</button>
         </div>
       )}
     </div>

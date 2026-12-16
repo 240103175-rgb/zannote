@@ -683,6 +683,71 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/trash:
+    get:
+      tags:
+      - notebooks
+      summary: List Trash
+      description: Notebooks this user owns and deleted in the last 30 days, newest first (#317).
+      operationId: listTrash
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrashList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/restore:
+    post:
+      tags:
+      - notebooks
+      summary: Restore Notebook
+      description: 'Undo a delete: only the owner, only within 30 days; counts toward the notebook limit.'
+      operationId: restoreNotebook
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotebookOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/notebooks/{notebook_id}:
     get:
       tags:
@@ -3328,6 +3393,15 @@ components:
             - kk
           - type: 'null'
           title: Locale
+        ui_lang:
+          anyOf:
+          - type: string
+            enum:
+            - ru
+            - kk
+            - en
+          - type: 'null'
+          title: Ui Lang
       type: object
       title: ProfileIn
     PublishOut:
@@ -3944,6 +4018,42 @@ components:
       required:
       - deep_link
       title: TelegramLinkOut
+    TrashList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/TrashedNotebookOut'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: TrashList
+    TrashedNotebookOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        title:
+          type: string
+          title: Title
+        deleted_at:
+          type: string
+          format: date-time
+          title: Deleted At
+        restore_until:
+          type: string
+          format: date-time
+          title: Restore Until
+      type: object
+      required:
+      - id
+      - title
+      - deleted_at
+      - restore_until
+      title: TrashedNotebookOut
+      description: A notebook its owner deleted (#317); restorable until `restore_until`.
     UsageOut:
       properties:
         plan:
@@ -3995,6 +4105,11 @@ components:
         locale:
           type: string
           title: Locale
+        ui_lang:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Ui Lang
         plan:
           $ref: '#/components/schemas/Plan'
           default: free

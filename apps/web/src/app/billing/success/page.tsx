@@ -3,13 +3,16 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { SiteHeader } from "@/components/SiteHeader";
-import { PLAN_RU, api, formatDate, type Subscription } from "@/lib/api/client";
+import { api, formatDate, type Subscription } from "@/lib/api/client";
+import { useT } from "@/lib/i18n/client";
+import type { T } from "@/lib/i18n/core";
 import { Spinner } from "@/components/Skeleton";
 import styles from "../checkout/checkout.module.css";
 
 const MAX_TRIES = 10;
 
 export default function Success() {
+  const { t, tag } = useT();
   const [sub, setSub] = useState<Subscription | null>(null);
   const [tries, setTries] = useState(0);
 
@@ -17,7 +20,7 @@ export default function Success() {
   useEffect(() => {
     api.GET("/v1/billing/subscription").then(({ data }) => {
       setSub(data ?? null);
-      if (data?.plan === "free" && tries < MAX_TRIES) setTimeout(() => setTries((t) => t + 1), 2000);
+      if (data?.plan === "free" && tries < MAX_TRIES) setTimeout(() => setTries((n) => n + 1), 2000);
     });
   }, [tries]);
 
@@ -31,17 +34,15 @@ export default function Success() {
           <div style={{ fontSize: 48, lineHeight: 1, color: "var(--sky)" }} aria-hidden="true">
             {active ? "✅" : gaveUp ? "🕓" : <Spinner size={44} />}
           </div>
-          <h1 data-testid="success-title" role="status">{title(sub, gaveUp)}</h1>
+          <h1 data-testid="success-title" role="status">{title(sub, gaveUp, t)}</h1>
           <p className="muted">
             {active
-              ? `Новые лимиты уже действуют. Следующее списание — ${formatDate(sub.current_period_end)}. Квитанция — в разделе «Тариф и оплата».`
-              : gaveUp
-                ? "Платёжная система ещё не прислала подтверждение. Если деньги списались, тариф включится сам в течение нескольких минут — обновите страницу позже или напишите в поддержку."
-                : "Обычно это занимает несколько секунд. Страница обновится сама."}
+              ? t("paid.active", { date: formatDate(sub.current_period_end, tag) })
+              : gaveUp ? t("paid.gaveUp") : t("paid.waiting")}
           </p>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", justifyContent: "center" }}>
-            <Link className="btn" href="/app" data-testid="to-notebooks">Перейти к блокнотам</Link>
-            <Link className="btn btn-quiet" href="/app/account#billing">Тариф и оплата</Link>
+            <Link className="btn" href="/app" data-testid="to-notebooks">{t("paid.toNotebooks")}</Link>
+            <Link className="btn btn-quiet" href="/app/account#billing">{t("acc.billing")}</Link>
           </div>
         </div>
       </main>
@@ -49,7 +50,7 @@ export default function Success() {
   );
 }
 
-function title(sub: Subscription | null, gaveUp: boolean): string {
-  if (sub && sub.plan !== "free") return `Тариф ${PLAN_RU[sub.plan]} подключён`;
-  return gaveUp ? "Оплата ещё обрабатывается" : "Подтверждаем оплату…";
+function title(sub: Subscription | null, gaveUp: boolean, t: T): string {
+  if (sub && sub.plan !== "free") return t("paid.on", { plan: t(`plan.${sub.plan}`) });
+  return gaveUp ? t("paid.processing") : t("paid.confirming");
 }
