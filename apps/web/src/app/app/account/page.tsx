@@ -143,8 +143,8 @@ function Profile({ me, onSaved }: { me: User; onSaved: () => Promise<void> }) {
         <div className={ui.field}>
           <label htmlFor="p-locale">{t("acc.answerLang")}</label>
           <select id="p-locale" value={locale} onChange={(e) => setLocale(e.target.value as "ru" | "kk")} aria-describedby="p-locale-hint">
-            <option value="ru">Русский</option>
-            <option value="kk">Қазақша</option>
+            <option value="ru" lang="ru">Русский</option>
+            <option value="kk" lang="kk">Қазақша</option>
           </select>
           <p className={ui.hint} id="p-locale-hint">{t("acc.answerLangHint")}</p>
         </div>

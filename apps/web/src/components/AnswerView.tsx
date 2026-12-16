@@ -31,14 +31,14 @@ function AnswerViewImpl({ answer, selected, onSelect, readOnly = false }: {
 
   return (
     <article className={styles.answer} data-testid="answer" data-status={answer.status} data-answer-id={answer.id}>
-      <p className={styles.question}>{answer.question}</p>
+      <p className={styles.question} data-content>{answer.question}</p>
       {answer.status !== "ok" ? (
         <p className={styles.refusal} data-testid="answer-refusal">
           {t(REFUSAL[answer.status] ?? "ans.llmDown")}
           {answer.quota_refunded && <> {t("ans.refunded")}</>}
         </p>
       ) : (
-        <p className={styles.body}>
+        <p className={styles.body} data-content>
           {answer.sentences.map((s, i) => (
             <span key={i}>
               {s.text}
@@ -98,7 +98,7 @@ export function PendingAnswer({ question }: { question: string }) {
   const stage = STAGES.filter(([at]) => elapsed >= at).length - 1;
   return (
     <article className={`${styles.answer} ${styles.pending} rise`} data-testid="answer-pending" aria-busy="true">
-      <p className={styles.question}>{question}</p>
+      <p className={styles.question} data-content>{question}</p>
       <span className="sr-only">{t("ans.searching")}</span>
       <ol className={styles.stages} aria-hidden="true">
         {STAGES.map(([, text], i) => {

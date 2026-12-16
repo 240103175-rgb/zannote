@@ -52,12 +52,12 @@ export default async function LawPage({ params, searchParams }: Props) {
       <SiteHeader right={<UserMenu />} />
       <main id="main" className={`wrap ${styles.page}`}>
         <nav className={styles.crumbs} aria-label={t("lib.crumbs")}>
-          <Link href="/library">{t("lib.library")}</Link><span>›</span><span>{law.title}</span>
+          <Link href="/library">{t("lib.library")}</Link><span>›</span><span data-content>{law.title}</span>
         </nav>
         <Link href={back} className={styles.back} data-testid="law-back">← {backLabel(back, t)}</Link>
         <header className={styles.lawHead}>
-          <h1 data-testid="law-title" className="selectable">{law.title}</h1>
-          {law.summary && <p className={styles.lede}>{law.summary}</p>}
+          <h1 data-testid="law-title" className="selectable" data-content>{law.title}</h1>
+          {law.summary && <p className={styles.lede} data-content>{law.summary}</p>}
           <p className={styles.meta}>
             {t("law.meta", { n: formatNumber(lang, law.articles.length), date: formatDate(law.loaded_at, LANG_TAG[lang]) })}
             {law.url && <> · <a href={law.url} target="_blank" rel="noreferrer">{t("law.original")}</a></>}
@@ -68,7 +68,7 @@ export default async function LawPage({ params, searchParams }: Props) {
           <div className={styles.actions}><AddLawToNotebook slug={law.slug} title={law.title} /><SavedLink /></div>
         </header>
         <div className={styles.reader}>
-          <nav className={styles.toc} aria-label={t("law.toc")}>
+          <nav className={styles.toc} aria-label={t("law.toc")} data-content>
             {toc.map((ch, i) => (
               <details key={`${ch.label}-${i}`} open={toc.length <= 12}>
                 <summary>{ch.label || t("law.articles")}</summary>
@@ -82,10 +82,10 @@ export default async function LawPage({ params, searchParams }: Props) {
             {law.articles.map((a) => (
               <article key={a.ord} id={`c-${a.ord}`} className={styles.article} data-article data-testid="law-article">
                 <div className={styles.articlePath}>
-                  <span>{a.path}</span>
+                  <span data-content>{a.path}</span>
                   <ArticleTools ord={a.ord} path={a.path} title={law.title} url={`${SITE}/library/${law.slug}?article=${a.ord}`} />
                 </div>
-                <p className={styles.articleText} data-text>{a.text.trim()}</p>
+                <p className={styles.articleText} data-text data-content>{a.text.trim()}</p>
               </article>
             ))}
           </div>

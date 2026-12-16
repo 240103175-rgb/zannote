@@ -261,7 +261,7 @@ function StartForm({ ready, pick, setPick, busy, running, onSubmit }: {
         <select id="review-source" value={pick} onChange={(e) => setPick(e.target.value)}
           disabled={ready.length === 0} data-testid="review-source">
           {ready.length === 0 && <option value="">{t("rv.addFirst")}</option>}
-          {ready.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
+          {ready.map((s) => <option key={s.id} value={s.id} data-content>{s.title}</option>)}
         </select>
       </div>
       <button className="btn" type="submit" disabled={busy || running || !pick || ready.length < 2} aria-busy={busy || running}
@@ -277,7 +277,7 @@ function Summary({ review }: { review: ReviewDetail }) {
   const running = review.status === "queued" || review.status === "running";
   return (
     <header className={styles.summary}>
-      <p className={styles.doc}>{review.source_title}</p>
+      <p className={styles.doc} data-content>{review.source_title}</p>
       {running && <Progress review={review} />}
       {review.status === "failed" && (
         <h2 className={styles.headline}>{t("rv.failedHead", { reason: failReason(review.error, t) })}</h2>
@@ -354,15 +354,15 @@ function FindingItem({ f, selected, onSelect, children }: {
   return (
     <li className={styles.finding} data-verdict={f.verdict} data-decision={f.decision} data-finding-id={f.id} data-testid="finding">
       <div className={styles.meta}>
-        <span className={styles.clauseNo}>{f.path.split(" > ").at(-1)}</span>
+        <span className={styles.clauseNo} data-content>{f.path.split(" > ").at(-1)}</span>
         <span className={styles.verdict}>{t(VERDICT[f.verdict])}</span>
       </div>
-      <p className={styles.clause}>
+      <p className={styles.clause} data-content>
         {splitQuote(body, f.quote).map((s, i) =>
           s.hit ? <mark key={i} className={styles.breach}>{s.text}</mark> : <span key={i}>{s.text}</span>)}
       </p>
       {f.explanation.length > 0 && (
-        <p className={styles.why}>
+        <p className={styles.why} data-content>
           {f.explanation.map((s, i) => (
             <span key={i}>
               {s.text}
@@ -396,7 +396,7 @@ function Suggestion({ text, clause }: { text: string; clause: string }) {
           {t("ans.copy")}
         </button>
       </div>
-      <p className={styles.suggestionText}>{text}</p>
+      <p className={styles.suggestionText} data-content>{text}</p>
       <p className={styles.suggestionNote}>{t("rv.rewriteNote")}</p>
     </div>
   );

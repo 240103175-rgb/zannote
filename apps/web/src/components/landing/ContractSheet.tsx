@@ -60,7 +60,7 @@ function Stamp() {
         <circle cx="100" cy="100" r="94" strokeWidth="4" />
         <circle cx="100" cy="100" r="58" strokeWidth="2" />
         <text fill="currentColor" stroke="none" fontSize="17" fontWeight="700" letterSpacing="2.2">
-          <textPath href="#stamp-ring">ТЕКСЕРІЛДІ ★ ПРОВЕРЕНО ★ ZANNOTE ★</textPath>
+          <textPath href="#stamp-ring">{t("cs.stampRing")}</textPath>
         </text>
         <text x="100" y="104" textAnchor="middle" fill="currentColor" stroke="none" fontSize="46" fontWeight="800">2</text>
         <text x="100" y="128" textAnchor="middle" fill="currentColor" stroke="none" fontSize="14" fontWeight="700">{t("cs.stampWord")}</text>

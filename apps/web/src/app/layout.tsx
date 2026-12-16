@@ -14,21 +14,22 @@ import { CommandPalette } from "@/components/CommandPalette";
 import { VisitPing } from "@/components/VisitPing";
 import { sharePreview } from "@/lib/seo";
 import { I18nProvider } from "@/lib/i18n/client";
-import { getLang } from "@/lib/i18n/server";
+import { getLang, getT } from "@/lib/i18n/server";
 
-const TITLE = "ZanNote — проверка договоров по закону РК со ссылкой на статью";
-const DESCRIPTION =
-  "Загрузите договор и кодекс с adilet.zan.kz: ZanNote проверит каждый пункт, отметит противоречия закону и покажет норму. Вопросы по документам — тоже со ссылками.";
-
-export const metadata: Metadata = {
-  title: TITLE,
-  description: DESCRIPTION,
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
-  applicationName: "ZanNote",
-  // link previews in Telegram / WhatsApp / Instagram
-  ...sharePreview({ title: TITLE, description: DESCRIPTION }),
-  formatDetection: { telephone: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  const title = t("meta.title");
+  const description = t("meta.description");
+  return {
+    title,
+    description,
+    metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+    applicationName: "ZanNote",
+    // link previews in Telegram / WhatsApp / Instagram
+    ...sharePreview({ title, description }),
+    formatDetection: { telephone: false },
+  };
+}
 
 export const viewport: Viewport = { themeColor: "#16302A" };
 

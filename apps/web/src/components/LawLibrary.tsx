@@ -69,8 +69,8 @@ export function LawLibrary({ notebookId, sources, onAdded, onNoneReady }: {
           return (
             <li key={l.slug} data-testid="library-law" data-slug={l.slug}>
               <div className={styles.text}>
-                <span className={styles.title}>{l.title}</span>
-                <span className={styles.summary}>{l.summary}</span>
+                <span className={styles.title} data-content>{l.title}</span>
+                <span className={styles.summary} data-content>{l.summary}</span>
               </div>
               {added ? (
                 <span className={styles.added} data-testid="library-added">{t("ll.added")}</span>
