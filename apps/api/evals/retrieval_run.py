@@ -34,7 +34,7 @@ def load_law(url: str, file: str | None) -> list[dict[str, Any]]:
         r = httpx.get(url, timeout=60)
         r.raise_for_status()
         data = r.json()
-    items: list[dict[str, Any]] = data["items"] if "items" in data else data["chunks"]
+    items: list[dict[str, Any]] = data["articles"]
     return items
 
 
