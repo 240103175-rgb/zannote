@@ -38,3 +38,6 @@
 }
 .secure { font-size: 0.78rem; color: var(--muted); text-align: center; margin: 0; }
 @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+
+/* #321: navigation, not content — no accidental highlight */
+.back { -webkit-user-select: none; user-select: none; }

@@ -15,3 +15,6 @@
 .noteForm textarea { width: 100%; min-height: 72px; resize: vertical; }
 .removed { color: var(--graphite); font-size: var(--t-sm); grid-auto-flow: column; justify-content: start; align-items: center; gap: 12px; }
 .empty { padding: 12px 0 64px; display: grid; gap: 10px; justify-items: start; color: var(--graphite); }
+
+/* #321: navigation, not content — no accidental highlight */
+.title { -webkit-user-select: none; user-select: none; }

@@ -27,3 +27,6 @@
 @keyframes navIn { from { opacity: 0; transform: translateY(-8px); } }
 @media (max-width: 640px) { .header[data-tone="dark"] .nav { padding: 2px 4px 2px 10px; } }
 @media (prefers-reduced-motion: reduce) { .header[data-tone="dark"] { animation: none; } }
+
+/* #321: navigation, not content — no accidental highlight */
+.header { -webkit-user-select: none; user-select: none; }
