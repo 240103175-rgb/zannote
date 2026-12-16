@@ -1901,6 +1901,7 @@ paths:
       tags:
       - billing
       summary: Checkout
+      description: Hosted checkout URL. The plan changes only on a signed Polar webhook, never on return.
       operationId: createCheckout
       parameters:
       - name: authorization
@@ -3582,6 +3583,10 @@ components:
           - sandbox
           - production
           title: Payment Mode
+        payments_ready:
+          type: boolean
+          title: Payments Ready
+          default: true
         payments:
           items:
             $ref: '#/components/schemas/PaymentOut'

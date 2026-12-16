@@ -8,6 +8,7 @@ import { PLAN_RU, api, errorText, formatDate, formatKzt, type Subscription } fro
 import { useTiers } from "@/lib/usePlans";
 import { cardBrand, formatCard, luhnValid, validExpiry } from "@/lib/card";
 import { useMe } from "@/lib/useMe";
+import { PricingButton } from "@/components/PricingButton";
 import styles from "./checkout.module.css";
 
 export default function Checkout() {
@@ -89,7 +90,7 @@ export default function Checkout() {
           <section className={styles.payment} aria-labelledby="pay-h">
             <h2 id="pay-h">Карта</h2>
             {realMode ? (
-              <p>Оплата проходит на защищённой странице платёжной системы. <Link href="/pricing">Вернитесь к тарифам</Link> и нажмите кнопку тарифа ещё раз.</p>
+              <ProviderPay plan={plan} ready={sub.payments_ready ?? true} />
             ) : (
               <>
                 <div className={styles.testBanner} role="note">
@@ -148,4 +149,22 @@ function renewNote(sub: Subscription | null, name: string): string {
     return `Сейчас у вас уже ${name} до ${formatDate(sub.current_period_end)}. Оплата продлит его на 30 дней с сегодняшнего дня.`;
   }
   return "Подписка продлевается каждый месяц. Отменить можно в любой момент в разделе «Тариф и оплата».";
+}
+
+/** Real payment mode (#292): open the provider's secure page from here, no dead end. */
+function ProviderPay({ plan, ready }: { plan: "pro" | "team"; ready: boolean }) {
+  if (!ready) {
+    return (
+      <div className={styles.testBanner} role="note" data-testid="payments-off">
+        <strong>Оплата картой пока не подключена.</strong> Тариф не изменится, деньги не списываются.
+        Нужен платный тариф — напишите на <a href="mailto:support@zannote.kz">support@zannote.kz</a>.
+      </div>
+    );
+  }
+  return (
+    <div style={{ display: "grid", gap: 12 }}>
+      <p>Оплата проходит на защищённой странице платёжной системы Polar. Тариф включится, как только она подтвердит платёж.</p>
+      <PricingButton plan={plan} label="Перейти к оплате" />
+    </div>
+  );
 }

@@ -74,6 +74,7 @@ async def _subscription_out(
         current_period_end=sub.current_period_end if sub and plan != Plan.free else None,
         cancel_at_period_end=bool(sub and plan != Plan.free and sub.cancel_at_period_end),
         payment_mode=settings.polar_mode,
+        payments_ready=polar.ready(settings),
         payments=[PaymentOut.model_validate(p) for p in rows],
     )
 
@@ -154,10 +155,23 @@ async def resume(user: UserDep, session: SessionDep, settings: SettingsDep) -> S
 
 @router.post("/billing/checkout", response_model=CheckoutOut, operation_id="createCheckout")
 async def checkout(body: CheckoutIn, user: UserDep, settings: SettingsDep) -> CheckoutOut:
+    """Hosted checkout URL. The plan changes only on a signed Polar webhook, never on return."""
     log.info("checkout_intent", plan=body.plan.value, utm_source=body.utm_source)
-    url = await polar.create_checkout(
-        settings, plan=body.plan, user_id=str(user.id), email=user.email, utm_source=body.utm_source
-    )
+    if not polar.ready(settings):
+        # say so plainly instead of calling Polar with an empty token and answering 500 (#292)
+        log.warning("checkout_not_configured", mode=settings.polar_mode)
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "payments_not_configured")
+    try:
+        url = await polar.create_checkout(
+            settings,
+            plan=body.plan,
+            user_id=str(user.id),
+            email=user.email,
+            utm_source=body.utm_source,
+        )
+    except polar.PolarRejectedError as exc:
+        log.error("checkout_rejected", status=exc.status, mode=settings.polar_mode)
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "polar_rejected") from exc
     return CheckoutOut(checkout_url=url)
 
 

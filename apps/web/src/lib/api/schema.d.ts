@@ -944,7 +944,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Checkout */
+        /**
+         * Checkout
+         * @description Hosted checkout URL. The plan changes only on a signed Polar webhook, never on return.
+         */
         post: operations["createCheckout"];
         delete?: never;
         options?: never;
@@ -1908,6 +1911,11 @@ export interface components {
              * @enum {string}
              */
             payment_mode: "fake" | "sandbox" | "production";
+            /**
+             * Payments Ready
+             * @default true
+             */
+            payments_ready: boolean;
             /**
              * Payments
              * @default []
