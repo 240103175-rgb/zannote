@@ -42,7 +42,7 @@ uv run python -m orchestrator.cli show <run_id>
 uv run python -m orchestrator.finops > ../docs/agents/FINOPS.md
 ```
 Phone: `DEVBOT_TOKEN=… DEVBOT_ALLOWED_CHATS=<ids> GEMINI_API_KEY=… uv run python -m telegram_devbot.bot`
-(voice → Gemini transcription → same graph).
+(voice → Gemini transcription → same graph). Setup: `docs/agents/TELEGRAM_BOT.ru.md`.
 
 ## Tests
 `agents/tests/test_orchestrator.py` covers every edge, budget escalation (iterations / tokens / $),
