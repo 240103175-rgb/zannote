@@ -11,13 +11,18 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { MetersSkeleton, UsageMeters } from "@/components/UsageMeters";
 import { UserMenu } from "@/components/UserMenu";
 import ui from "@/components/ui.module.css";
-import { PLAN_RU, api, errorText, formatDate, type Dashboard, type Notebook, type Usage } from "@/lib/api/client";
+import { api, errorText, formatDate, type Dashboard, type Notebook, type Usage } from "@/lib/api/client";
 import { summary } from "@/lib/dashboard";
 import { hasSessionHint, useMe } from "@/lib/useMe";
-import { ROLE_RU, plural } from "@/lib/text";
+import { useT } from "@/lib/i18n/client";
+import { toast } from "@/lib/toast";
+import type { components } from "@/lib/api/schema";
 import styles from "./app.module.css";
 
+type Trashed = components["schemas"]["TrashedNotebookOut"];
+
 export default function Notebooks() {
+  const { t, tn } = useT();
   const { me } = useMe();
   const [items, setItems] = useState<Notebook[] | null>(null);
   const [usage, setUsage] = useState<Usage | null>(null);
@@ -27,13 +32,15 @@ export default function Notebooks() {
   const [busy, setBusy] = useState(false);
   const [renaming, setRenaming] = useState<Notebook | null>(null);
   const [removing, setRemoving] = useState<Notebook | null>(null);
+  const [trash, setTrash] = useState<Trashed[]>([]);
 
   const load = useCallback(async () => {
     if (!hasSessionHint()) return; // useMe is already sending the guest to /login
-    const [nb, us, d] = await Promise.all([
-      api.GET("/v1/notebooks"), api.GET("/v1/billing/usage"), api.GET("/v1/dashboard"),
+    const [nb, us, d, tr] = await Promise.all([
+      api.GET("/v1/notebooks"), api.GET("/v1/billing/usage"), api.GET("/v1/dashboard"), api.GET("/v1/notebooks/trash"),
     ]);
     setItems(nb.data?.items ?? []);
+    setTrash(tr.data?.items ?? []);
     setUsage(us.data ?? null);
     // the overview is a bonus: if it fails, the notebooks still work
     setDash(d.data ?? EMPTY_DASH);
@@ -59,29 +66,30 @@ export default function Notebooks() {
       <main id="main" className="wrap">
         <div className={styles.listHead}>
           <div>
-            <h1>Главная</h1>
+            <h1>{t("dash.title")}</h1>
             <p className={styles.usage}>
-              {greeting(me?.display_name)}В блокноте лежат законы и договоры — по ним ZanNote отвечает и проверяет.
+              {me?.display_name ? t("dash.hello", { name: me.display_name }) : ""}{t("dash.lede")}
             </p>
-            {dash && dash.notebooks > 0 && <p className={home.summary} data-testid="home-summary">{summary(dash)}</p>}
+            {dash && dash.notebooks > 0 && <p className={home.summary} data-testid="home-summary">{summary(dash, tn)}</p>}
           </div>
         </div>
 
         <div className={styles.layout}>
           <div>
             <AttentionCard d={dash} />
-            <h2 className={styles.sectionHead}>Блокноты</h2>
+            <h2 className={styles.sectionHead}>{t("dash.notebooks")}</h2>
             <form className={styles.create} onSubmit={create}>
-              <label htmlFor="nb-title" className="sr-only">Название блокнота</label>
+              <label htmlFor="nb-title" className="sr-only">{t("dash.nbName")}</label>
               <input id="nb-title" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)}
-                placeholder="Например: Трудовые споры" data-testid="nb-title" />
+                placeholder={t("dash.nbPlaceholder")} data-testid="nb-title" />
               <button className="btn" type="submit" data-testid="nb-create" disabled={busy} aria-busy={busy}>
-                {busy ? "Создаём…" : "Создать блокнот"}
+                {busy ? t("dash.creating") : t("dash.create")}
               </button>
             </form>
             <ErrorLine text={err} />
 
             <NotebookList items={items} onRename={setRenaming} onRemove={setRemoving} />
+            <TrashList items={trash} onRestored={load} />
           </div>
 
           <div className={home.aside}>
@@ -102,6 +110,7 @@ function RenameDialog({ nb, onClose, onDone }: { nb: Notebook; onClose: () => vo
   const [title, setTitle] = useState(nb.title);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { t } = useT();
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -114,15 +123,15 @@ function RenameDialog({ nb, onClose, onDone }: { nb: Notebook; onClose: () => vo
     onClose();
   }
   return (
-    <Dialog title="Переименовать блокнот" onClose={onClose}>
+    <Dialog title={t("dash.renameTitle")} onClose={onClose}>
       <form onSubmit={save} style={{ display: "grid", gap: 12 }}>
-        <input required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Название" data-testid="rename-input" />
+        <input required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} aria-label={t("dash.name")} data-testid="rename-input" />
         {err && <p className="error" role="alert">{err}</p>}
         <div className={ui.row}>
           <button className="btn" type="submit" disabled={busy} aria-busy={busy} data-testid="rename-save">
-            {busy ? "Сохраняем…" : "Сохранить"}
+            {busy ? t("common.saving") : t("common.save")}
           </button>
-          <button className="btn btn-quiet" type="button" onClick={onClose}>Отмена</button>
+          <button className="btn btn-quiet" type="button" onClick={onClose}>{t("common.cancel")}</button>
         </div>
       </form>
     </Dialog>
@@ -132,6 +141,7 @@ function RenameDialog({ nb, onClose, onDone }: { nb: Notebook; onClose: () => vo
 function RemoveDialog({ nb, meId, onClose, onDone }: { nb: Notebook; meId: string; onClose: () => void; onDone: () => Promise<void> }) {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { t } = useT();
   const owner = nb.role === "owner";
   async function go() {
     setBusy(true);
@@ -142,20 +152,28 @@ function RemoveDialog({ nb, meId, onClose, onDone }: { nb: Notebook; meId: strin
     if (error) return setErr(errorText(error));
     await onDone();
     onClose();
+    if (!owner) return toast(t("dash.left", { title: nb.title }));
+    // #317: a delete is one click away from being undone
+    toast(t("dash.deleted", { title: nb.title }), {
+      label: t("common.undo"),
+      run: async () => {
+        const r = await api.POST("/v1/notebooks/{notebook_id}/restore", { params: { path: { notebook_id: nb.id } } });
+        toast(r.error ? errorText(r.error) : t("dash.restored", { title: nb.title }));
+        await onDone();
+      },
+    });
   }
   return (
-    <Dialog title={owner ? "Удалить блокнот?" : "Покинуть блокнот?"} onClose={onClose}>
+    <Dialog title={owner ? t("dash.deleteTitle") : t("dash.leaveTitle")} onClose={onClose}>
       <p>
-        {owner
-          ? <>Блокнот «{nb.title}» со всеми документами, ответами и проверками будет удалён для всех участников.</>
-          : <>Вы потеряете доступ к «{nb.title}». Вернуться можно только по новому приглашению владельца.</>}
+        {owner ? t("dash.deleteText", { title: nb.title }) : t("dash.leaveText", { title: nb.title })}
       </p>
       {err && <p className="error" role="alert">{err}</p>}
       <div className={ui.row}>
         <button className={`btn ${ui.btnDanger}`} type="button" onClick={() => void go()} disabled={busy} aria-busy={busy} data-testid="remove-confirm">
-          {busy ? (owner ? "Удаляем…" : "Выходим…") : owner ? "Удалить" : "Покинуть"}
+          {busy ? (owner ? t("dash.deleting") : t("dash.leaving")) : owner ? t("dash.delete") : t("dash.leave")}
         </button>
-        <button className="btn btn-quiet" type="button" onClick={onClose}>Отмена</button>
+        <button className="btn btn-quiet" type="button" onClick={onClose}>{t("common.cancel")}</button>
       </div>
     </Dialog>
   );
@@ -165,13 +183,10 @@ const EMPTY_DASH: Dashboard = {
   notebooks: 0, sources: 0, questions: 0, reviews: 0, open_conflicts: 0, open_not_covered: 0, attention: [], activity: [], saved_articles: 0, saved: [],
 };
 
-function greeting(name: string | undefined): string {
-  return name ? `Здравствуйте, ${name}. ` : "";
-}
-
 function NotebookList({ items, onRename, onRemove }: {
   items: Notebook[] | null; onRename: (n: Notebook) => void; onRemove: (n: Notebook) => void;
 }) {
+  const { t } = useT();
   const [filter, setFilter] = useState("");
   const shown = useMemo(
     () => (items ?? []).filter((n) => n.title.toLowerCase().includes(filter.trim().toLowerCase())),
@@ -179,7 +194,7 @@ function NotebookList({ items, onRename, onRemove }: {
   );
   if (items === null) {
     return (
-      <Loading label="Загружаем блокноты…">
+      <Loading label={t("dash.loading")}>
         <ul className={styles.list} aria-hidden="true">
           {[62, 48, 55].map((w) => (
             <li key={w} className={styles.item} style={{ padding: "18px 4px", display: "grid", gap: 10 }}>
@@ -195,10 +210,10 @@ function NotebookList({ items, onRename, onRemove }: {
   return (
     <>
       {items.length > 3 && (
-        <input type="search" className={styles.search} placeholder="Поиск по названию" value={filter}
-          onChange={(e) => setFilter(e.target.value)} aria-label="Поиск по блокнотам" />
+        <input type="search" className={styles.search} placeholder={t("dash.filter")} value={filter}
+          onChange={(e) => setFilter(e.target.value)} aria-label={t("dash.filterLabel")} />
       )}
-      {shown.length === 0 && <p className="muted">Ничего не найдено.</p>}
+      {shown.length === 0 && <p className="muted">{t("dash.nothing")}</p>}
       <ul className={styles.list}>
         {shown.map((n) => <NotebookRow key={n.id} n={n} onRename={onRename} onRemove={onRemove} />)}
       </ul>
@@ -207,20 +222,21 @@ function NotebookList({ items, onRename, onRemove }: {
 }
 
 function NotebookRow({ n, onRename, onRemove }: { n: Notebook; onRename: (n: Notebook) => void; onRemove: (n: Notebook) => void }) {
+  const { t, tn, tag } = useT();
   return (
     <li className={styles.item}>
       <Link href={`/app/n/${n.id}`} className={styles.itemLink}>
         <strong>{n.title}</strong>
         <span className="muted">
-          {plural(n.source_count, "источник", "источника", "источников")} · {ROLE_RU[n.role]} · создан {formatDate(n.created_at)}
+          {tn("cnt.source", n.source_count)} · {t(`role.${n.role}`)} · {t("dash.created", { date: formatDate(n.created_at, tag) })}
         </span>
       </Link>
       <div className={styles.itemActions}>
         {n.role !== "viewer" && (
-          <button type="button" className={ui.linkBtn} onClick={() => onRename(n)} data-testid="nb-rename">Переименовать</button>
+          <button type="button" className={ui.linkBtn} onClick={() => onRename(n)} data-testid="nb-rename">{t("dash.rename")}</button>
         )}
         <button type="button" className={ui.linkDanger} onClick={() => onRemove(n)} data-testid="nb-delete">
-          {n.role === "owner" ? "Удалить" : "Покинуть"}
+          {n.role === "owner" ? t("dash.delete") : t("dash.leave")}
         </button>
       </div>
     </li>
@@ -228,36 +244,72 @@ function NotebookRow({ n, onRename, onRemove }: { n: Notebook; onRename: (n: Not
 }
 
 function EmptyState() {
+  const { t } = useT();
   return (
     <div className={styles.empty}>
-      <p><strong>Блокнотов пока нет.</strong></p>
+      <p><strong>{t("dash.empty")}</strong></p>
       <ol>
-        <li>Создайте блокнот, например «Трудовые договоры».</li>
-        <li>Добавьте закон: ссылку на кодекс с adilet.zan.kz или текст.</li>
-        <li>Добавьте договор (PDF, DOCX или текст) и нажмите «Проверка договора».</li>
+        <li>{t("dash.empty1")}</li>
+        <li>{t("dash.empty2")}</li>
+        <li>{t("dash.empty3")}</li>
       </ol>
     </div>
   );
 }
 
+/** #317: deleted notebooks, restorable for 30 days; folded away so it never crowds the list. */
+function TrashList({ items, onRestored }: { items: Trashed[]; onRestored: () => Promise<void> }) {
+  const { t, tag } = useT();
+  const [busy, setBusy] = useState<string | null>(null);
+  if (items.length === 0) return null;
+  async function restore(nb: Trashed) {
+    setBusy(nb.id);
+    const { error } = await api.POST("/v1/notebooks/{notebook_id}/restore", { params: { path: { notebook_id: nb.id } } });
+    setBusy(null);
+    toast(error ? errorText(error) : t("dash.restored", { title: nb.title }));
+    await onRestored();
+  }
+  return (
+    <details className={styles.trash} data-testid="trash">
+      <summary>{t("dash.trash")} · {items.length}</summary>
+      <p className="muted">{t("dash.trashHint")}</p>
+      <ul className={styles.list}>
+        {items.map((nb) => (
+          <li key={nb.id} className={styles.item}>
+            <div className={styles.itemLink}>
+              <strong>{nb.title}</strong>
+              <span className="muted">{t("dash.deletedOn", { date: formatDate(nb.deleted_at, tag) })}</span>
+            </div>
+            <div className={styles.itemActions}>
+              <button type="button" className={ui.linkBtn} onClick={() => void restore(nb)} disabled={busy === nb.id}
+                aria-busy={busy === nb.id} data-testid="trash-restore">{t("dash.restore")}</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 function PlanAside({ usage }: { usage: Usage | null }) {
+  const { t } = useT();
   const atLimit = usage ? usage.notebooks_used >= usage.notebooks_limit : false;
   return (
-    <aside className={ui.card} aria-label="Тариф и лимиты">
+    <aside className={ui.card} aria-label={t("dash.planCard")}>
       <div className={ui.cardHead}>
-        <h2>Ваш тариф</h2>
-        {usage && <span className={ui.badge} data-plan={usage.plan}>{PLAN_RU[usage.plan]}</span>}
+        <h2>{t("dash.yourPlan")}</h2>
+        {usage && <span className={ui.badge} data-plan={usage.plan}>{t(`plan.${usage.plan}`)}</span>}
       </div>
       {usage ? <UsageMeters usage={usage} /> : <MetersSkeleton />}
       {!usage ? (
         <Skeleton h={46} r={12} />
       ) : usage.plan === "free" ? (
         <>
-          <p className={ui.hint}>{atLimit ? "Лимит блокнотов исчерпан. " : ""}На Pro — 50 блокнотов, 1 000 вопросов и 50 проверок в месяц.</p>
-          <Link href="/billing/checkout?plan=pro" className="btn" data-testid="upgrade">Перейти на Pro</Link>
+          <p className={ui.hint}>{atLimit ? t("dash.limitReached") : ""}{t("dash.proPitch")}</p>
+          <Link href="/billing/checkout?plan=pro" className="btn" data-testid="upgrade">{t("dash.toPro")}</Link>
         </>
       ) : (
-        <Link href="/app/account#billing" className="btn btn-quiet">Управлять подпиской</Link>
+        <Link href="/app/account#billing" className="btn btn-quiet">{t("dash.manage")}</Link>
       )}
     </aside>
   );

@@ -9,6 +9,8 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { MetersSkeleton, UsageMeters } from "@/components/UsageMeters";
 import { Loading, Skeleton, SkeletonText } from "@/components/Skeleton";
 import { UserMenu } from "@/components/UserMenu";
+import { LangSwitch } from "@/components/LangSwitch";
+import { useT } from "@/lib/i18n/client";
 import ui from "@/components/ui.module.css";
 import {
   PLAN_RU, api, errorText, formatDate, formatKzt,
@@ -103,6 +105,7 @@ function useFlash(): [string | null, (m: string) => void] {
 }
 
 function Profile({ me, onSaved }: { me: User; onSaved: () => Promise<void> }) {
+  const { t } = useT();
   const [name, setName] = useState(me.display_name);
   const [locale, setLocale] = useState<"ru" | "kk">(me.locale === "kk" ? "kk" : "ru");
   const [busy, setBusy] = useState(false);
@@ -140,6 +143,11 @@ function Profile({ me, onSaved }: { me: User; onSaved: () => Promise<void> }) {
             <option value="ru">Русский</option>
             <option value="kk">Қазақша</option>
           </select>
+        </div>
+        <div className={ui.field}>
+          <label id="p-ui-lang">{t("lang.label")}</label>
+          <LangSwitch variant="full" />
+          <p className={ui.hint}>{t("lang.note")}</p>
         </div>
         <div className={ui.row}>
           <button className={`btn ${ui.btnSmall}`} type="submit" disabled={busy || !dirty} aria-busy={busy} data-testid="profile-save">

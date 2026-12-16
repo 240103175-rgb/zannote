@@ -3,9 +3,11 @@
 import { useState } from "react";
 import { api, errorText } from "@/lib/api/client";
 import { safeCheckoutUrl } from "@/lib/checkout";
+import { useT } from "@/lib/i18n/client";
 
 /** Starts checkout for a paid plan; guests go through sign-up first and land on checkout after. */
 export function PricingButton({ plan, label, quiet = false }: { plan: "pro" | "team"; label?: string; quiet?: boolean }) {
+  const { t } = useT();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -25,14 +27,14 @@ export function PricingButton({ plan, label, quiet = false }: { plan: "pro" | "t
       window.location.assign(target);
       return;
     }
-    setMsg(data ? "Не удалось открыть оплату: неожиданный адрес" : errorText(error));
+    setMsg(data ? t("tier.badUrl") : errorText(error));
     setBusy(false);
   }
 
   return (
     <>
       <button className={quiet ? "btn btn-quiet" : "btn"} onClick={reserve} disabled={busy} aria-busy={busy} data-testid={`checkout-${plan}`}>
-        {busy ? "Открываем оплату…" : label ?? (plan === "pro" ? "Подключить Pro" : "Подключить для команды")}
+        {busy ? t("tier.opening") : label ?? (plan === "pro" ? t("tier.getPro") : t("tier.getTeam"))}
       </button>
       {msg && <p className="error" role="alert">{msg}</p>}
     </>

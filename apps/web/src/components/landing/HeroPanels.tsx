@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
+import { useT } from "@/lib/i18n/client";
+import type { T } from "@/lib/i18n/core";
 import styles from "./HeroPanels.module.css";
 
 /**
@@ -25,16 +27,16 @@ function Lines({ n, short }: { n: number; short?: number[] }) {
   );
 }
 
-const PANELS: Panel[] = [
+const panels = (t: T): Panel[] => [
   {
     key: "library",
     href: "/library",
-    title: "Законы РК",
-    text: "Кодексы и законы: поиск по статьям",
+    title: t("hp.library"),
+    text: t("hp.libraryText"),
     art: (
       <div className={styles.artLaw}>
-        <span className={styles.search}>Трудовой кодекс</span>
-        {["Статья 33", "Статья 36", "Статья 68", "Статья 87"].map((a, i) => (
+        <span className={styles.search}>{t("hp.labourCode")}</span>
+        {[33, 36, 68, 87].map((n) => t("hp.article", { n })).map((a, i) => (
           <span key={a} className={styles.article} data-on={i === 1 || undefined}>
             <b>{a}</b>
             <i className={styles.line} style={{ width: `${70 - i * 8}%` }} />
@@ -46,8 +48,8 @@ const PANELS: Panel[] = [
   {
     key: "contract",
     href: "/#contract",
-    title: "Анализ договора",
-    text: "Пункты против норм, с цитатой статьи",
+    title: t("hp.contract"),
+    text: t("hp.contractText"),
     art: (
       <div className={styles.artDoc}>
         <Lines n={3} short={[2]} />
@@ -55,31 +57,31 @@ const PANELS: Panel[] = [
         <Lines n={2} />
         <i className={`${styles.line} ${styles.marker}`} />
         <Lines n={2} short={[1]} />
-        <span className={styles.chip}>ст. 36 ТК</span>
+        <span className={styles.chip}>{t("hp.art36")}</span>
       </div>
     ),
   },
   {
     key: "ask",
     href: "/#how",
-    title: "Вопросы к документам",
-    text: "Ответ только с цитатой из источника",
+    title: t("hp.ask"),
+    text: t("hp.askText"),
     art: (
       <div className={styles.artAsk}>
-        <span className={styles.bubble}>Какой срок испытания?</span>
+        <span className={styles.bubble}>{t("hp.askBubble")}</span>
         <div className={styles.answer}>
           <Lines n={3} short={[2]} />
           <span className={styles.cites}><b>1</b><b>2</b></span>
         </div>
-        <span className={styles.source}><i />Источник · ст. 36</span>
+        <span className={styles.source}><i />{t("hp.askSource")}</span>
       </div>
     ),
   },
   {
     key: "saved",
     href: "/library/saved",
-    title: "Сохранённые статьи",
-    text: "Нужные нормы под рукой, с заметками",
+    title: t("hp.saved"),
+    text: t("hp.savedText"),
     art: (
       <div className={styles.artSaved}>
         {[0, 1, 2].map((i) => (
@@ -94,12 +96,12 @@ const PANELS: Panel[] = [
   {
     key: "workspace",
     href: "/app",
-    title: "Рабочий кабинет",
-    text: "Блокноты, замечания и история",
+    title: t("hp.desk"),
+    text: t("hp.deskText"),
     art: (
       <div className={styles.artDesk}>
         <span className={styles.tile} data-wide>
-          <b>Требуют внимания</b>
+          <b>{t("hp.attention")}</b>
           <Lines n={2} short={[1]} />
         </span>
         <span className={styles.tile}><b className={styles.num}>12</b></span>
@@ -111,6 +113,7 @@ const PANELS: Panel[] = [
 ];
 
 export function HeroPanels() {
+  const { t } = useT();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -130,7 +133,7 @@ export function HeroPanels() {
   return (
     <div ref={ref} className={styles.stage} data-testid="hero-panels">
       <ul className={styles.row}>
-        {PANELS.map((p, i) => (
+        {panels(t).map((p, i) => (
           <li key={p.key} className={styles.slot} style={{ "--i": i } as React.CSSProperties}>
             <Link href={p.href} className={styles.panel} data-testid={`hero-panel-${p.key}`}>
               <span className={styles.enter}>

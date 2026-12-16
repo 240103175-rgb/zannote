@@ -1,6 +1,8 @@
 "use client";
 
 import type { Source } from "@/lib/api/client";
+import { useT } from "@/lib/i18n/client";
+import type { Key, T } from "@/lib/i18n/core";
 import { Spinner } from "./Skeleton";
 import ui from "./ui.module.css";
 import styles from "./GettingStarted.module.css";
@@ -8,38 +10,25 @@ import styles from "./GettingStarted.module.css";
 type State = "done" | "active" | "busy" | "todo";
 type Step = { title: string; text: string; state: State };
 
-const STATE_RU: Record<State, string> = { done: "готово", active: "следующий шаг", busy: "идёт", todo: "позже" };
-
 /** Example questions, offered only when a matching code is in the notebook, so they have an answer. */
-const EXAMPLES: [RegExp, string[]][] = [
-  [/трудов/i, [
-    "Можно ли уволить работника в период временной нетрудоспособности?",
-    "Какой максимальный испытательный срок при приёме на работу?",
-    "Сколько дней длится ежегодный оплачиваемый отпуск?",
-  ]],
-  [/гражданск/i, ["Каков общий срок исковой давности?", "Когда договор считается заключённым?"]],
+const EXAMPLES: [RegExp, Key[]][] = [
+  [/трудов|еңбек|labou?r/i, ["gs.q.labour1", "gs.q.labour2", "gs.q.labour3"]],
+  [/гражданск|азаматтық|civil/i, ["gs.q.civil1", "gs.q.civil2"]],
 ];
 
-function stepsFor(canEdit: boolean, hasAny: boolean, hasReady: boolean, busy: boolean): Step[] {
+function stepsFor(t: T, canEdit: boolean, hasAny: boolean, hasReady: boolean, busy: boolean): Step[] {
   const first: Step = canEdit
-    ? { title: "Добавьте документы", text: "Закон — ссылкой на adilet.zan.kz, договор — файлом PDF/DOCX или текстом. Форма — в панели «Документы».", state: hasAny ? "done" : "active" }
-    : { title: "Документы добавит владелец", text: "У вас доступ на чтение: как только документ появится, здесь можно будет задавать вопросы.", state: hasAny ? "done" : "active" };
+    ? { title: t("gs.addDocs"), text: t("gs.addDocsText"), state: hasAny ? "done" : "active" }
+    : { title: t("gs.ownerAdds"), text: t("gs.ownerAddsText"), state: hasAny ? "done" : "active" };
   return [
     first,
-    {
-      title: "Дождитесь обработки",
-      text: "ZanNote делит документ на статьи и пункты: от нескольких секунд для договора до пары минут для большого кодекса.",
-      state: hasReady ? "done" : busy ? "busy" : "todo",
-    },
-    {
-      title: "Задайте вопрос",
-      text: "Ответ придёт со ссылками на статьи. Нажмите на ссылку — откроется текст нормы с выделенным предложением.",
-      state: hasReady ? "active" : "todo",
-    },
+    { title: t("gs.wait"), text: t("gs.waitText"), state: hasReady ? "done" : busy ? "busy" : "todo" },
+    { title: t("gs.ask"), text: t("gs.askText"), state: hasReady ? "active" : "todo" },
   ];
 }
 
 function Steps({ steps }: { steps: Step[] }) {
+  const { t } = useT();
   return (
     <ol className={styles.steps}>
       {steps.map((st, i) => (
@@ -48,7 +37,7 @@ function Steps({ steps }: { steps: Step[] }) {
             {st.state === "done" ? "✓" : st.state === "busy" ? <Spinner /> : i + 1}
           </span>
           <div>
-            <strong>{st.title}</strong> <span className="sr-only">({STATE_RU[st.state]})</span>
+            <strong>{st.title}</strong> <span className="sr-only">({t(`gs.state.${st.state}`)})</span>
             <p>{st.text}</p>
           </div>
         </li>
@@ -61,24 +50,24 @@ function Steps({ steps }: { steps: Step[] }) {
 export function GettingStarted({ sources, canEdit, onExample, onReview }: {
   sources: Source[]; canEdit: boolean; onExample: (q: string) => void; onReview: () => void;
 }) {
+  const { t } = useT();
   const ready = sources.filter((s) => s.status === "ready");
   const busy = sources.some((s) => s.status === "queued" || s.status === "processing");
-  const steps = stepsFor(canEdit, sources.length > 0, ready.length > 0, busy);
-  const examples = EXAMPLES.find(([re]) => ready.some((s) => re.test(s.title)))?.[1] ?? [];
+  const steps = stepsFor(t, canEdit, sources.length > 0, ready.length > 0, busy);
+  const examples = (EXAMPLES.find(([re]) => ready.some((s) => re.test(s.title)))?.[1] ?? []).map((k) => t(k));
   return (
     <section className={styles.box} aria-labelledby="gs-h" data-testid="getting-started">
-      <h2 id="gs-h" className={styles.h}>{ready.length > 0 ? "Всё готово — задайте первый вопрос" : "С чего начать"}</h2>
+      <h2 id="gs-h" className={styles.h}>{ready.length > 0 ? t("gs.ready") : t("gs.start")}</h2>
       {ready.length > 0 ? (
         <p className={styles.lead}>
-          Напишите вопрос в поле внизу. Ответ придёт со ссылками на статьи: нажмите на ссылку — откроется текст нормы,
-          а нужное предложение будет выделено маркером. Если в документах ответа нет, ZanNote так и скажет.
+          {t("gs.readyText")}
         </p>
       ) : (
         <Steps steps={steps} />
       )}
       {examples.length > 0 && (
         <div className={styles.examples}>
-          <p>Например, спросите:</p>
+          <p>{t("gs.forExample")}</p>
           {examples.map((q) => (
             <button type="button" key={q} className={styles.chip} onClick={() => onExample(q)} data-testid="example-q">{q}</button>
           ))}
@@ -86,8 +75,8 @@ export function GettingStarted({ sources, canEdit, onExample, onReview }: {
       )}
       {ready.length >= 2 && (
         <p className={styles.review}>
-          Есть договор? <button type="button" className={ui.linkBtn} onClick={onReview}>Проверьте его целиком</button>
-          {" "}— ZanNote сравнит каждый пункт с законом.
+          {t("gs.haveContract")} <button type="button" className={ui.linkBtn} onClick={onReview}>{t("gs.checkWhole")}</button>
+          {" "}{t("gs.compare")}
         </p>
       )}
     </section>

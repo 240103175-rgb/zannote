@@ -83,6 +83,17 @@ async def test_profile_update(client: Any) -> None:
     assert r.json()["display_name"] == "Ерлан" and r.json()["locale"] == "kk"
 
 
+async def test_interface_language_is_kept_on_the_account(client: Any) -> None:
+    """#323: the selector's choice follows the user to another device; answers keep `locale`."""
+    h = bearer(await register(client))
+    assert (await client.get("/v1/me", headers=h)).json()["ui_lang"] is None
+    r = await client.patch("/v1/me", json={"ui_lang": "en"}, headers=h)
+    assert r.status_code == 200 and r.json()["ui_lang"] == "en"
+    me = (await client.get("/v1/me", headers=h)).json()
+    assert me["ui_lang"] == "en" and me["locale"] == "ru"
+    assert (await client.patch("/v1/me", json={"ui_lang": "de"}, headers=h)).status_code == 422
+
+
 async def test_change_password_revokes_old_sessions(client: Any) -> None:
     email = _email()
     old = bearer(await register(client, email))

@@ -7,6 +7,8 @@ import {
   actions, grouped, hitItems, type Item, lawItems, matchParts, pushRecent, RECENT_KEY, recentItems,
 } from "@/lib/palette";
 import { Spinner } from "./Skeleton";
+import { useT } from "@/lib/i18n/client";
+import type { Key } from "@/lib/i18n/core";
 import styles from "./CommandPalette.module.css";
 
 /** Any component opens the palette with openPalette(); Ctrl+K / ⌘K does it from anywhere. */
@@ -39,6 +41,7 @@ function useWho(open: boolean): Who | null {
 
 /** Results for a query: the user's own data and laws, fetched together, stale answers dropped. */
 function useResults(q: string, who: Who | null): { items: Item[]; loading: boolean; failed: boolean } {
+  const { t: tr } = useT();
   const [state, setState] = useState({ items: [] as Item[], loading: false, failed: false });
   const seq = useRef(0);
   useEffect(() => {
@@ -53,13 +56,13 @@ function useResults(q: string, who: Who | null): { items: Item[]; loading: boole
       ]);
       if (mine !== seq.current) return;
       setState({
-        items: [...hitItems(own.data?.items ?? []), ...lawItems(laws.data?.items ?? [])],
+        items: [...hitItems(own.data?.items ?? [], (title) => tr("pal.inNotebook", { title })), ...lawItems(laws.data?.items ?? [])],
         loading: false,
         failed: Boolean(own.error && laws.error),
       });
     }, 180);
     return () => clearTimeout(t);
-  }, [q, who]);
+  }, [q, who, tr]);
   return state;
 }
 
@@ -83,6 +86,7 @@ export function CommandPalette() {
 }
 
 function Palette({ onClose }: { onClose: () => void }) {
+  const { t } = useT();
   const router = useRouter();
   const [q, setQ] = useState("");
   const [recent, setRecent] = useState<string[]>(readRecent);
@@ -93,10 +97,12 @@ function Palette({ onClose }: { onClose: () => void }) {
   useEffect(() => { input.current?.focus(); }, []);
 
   const items = useMemo(() => {
-    const acts = who ? actions(q, who) : [];
+    const acts = (who ? actions(q, who) : []).map((a) => ({
+      ...a, title: t(`pal.${a.id}` as Key), hint: a.hint ? t(`pal.${a.id}.hint` as Key) : undefined,
+    }));
     const list = q.trim().length < 2 ? [...recentItems(recent), ...acts] : [...acts, ...found];
     return grouped(list).flatMap((g) => g.items);
-  }, [q, who, recent, found]);
+  }, [q, who, recent, found, t]);
   useEffect(() => { setActive(0); }, [q, found.length]);
 
   const choose = useCallback((item: Item | undefined) => {
@@ -121,16 +127,16 @@ function Palette({ onClose }: { onClose: () => void }) {
   const clearRecent = () => { setRecent([]); try { localStorage.removeItem(RECENT_KEY); } catch { /* nothing kept */ } };
   return (
     <div className={styles.backdrop} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={styles.panel} role="dialog" aria-modal="true" aria-label="Поиск по ZanNote" data-testid="palette">
+      <div className={styles.panel} role="dialog" aria-modal="true" aria-label={t("nav.searchLabel")} data-testid="palette">
         <div className={styles.field}>
           <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6" fill="none" stroke="currentColor" strokeWidth="2" /><path d="m13 13 5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
           <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey}
-            placeholder={who?.signedIn ? "Блокноты, документы, вопросы, статьи закона…" : "Статья закона, например «ст. 68», или слова…"}
+            placeholder={who?.signedIn ? t("pal.placeholderUser") : t("pal.placeholderGuest")}
             role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list"
             aria-activedescendant={items[active] ? `pi-${items[active]!.id}` : undefined} data-testid="palette-input" />
           {loading && <Spinner />}
           {/* a phone has no Esc key: the button closes it there, and shows the key on a desktop */}
-          <button type="button" className={styles.closeBtn} onClick={onClose} aria-label="Закрыть поиск" data-testid="palette-close">
+          <button type="button" className={styles.closeBtn} onClick={onClose} aria-label={t("pal.close")} data-testid="palette-close">
             <span className={styles.kbd}>Esc</span>
           </button>
         </div>
@@ -144,15 +150,16 @@ function Palette({ onClose }: { onClose: () => void }) {
 function Results({ items, active, q, onHover, onPick }: {
   items: Item[]; active: number; q: string; onHover: (i: number) => void; onPick: (i: Item) => void;
 }) {
+  const { t } = useT();
   const list = useRef<HTMLUListElement>(null);
   useEffect(() => { list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" }); }, [active]);
   let n = -1;
   return (
-    <ul className={styles.list} id="palette-list" role="listbox" aria-label="Результаты" ref={list}>
+    <ul className={styles.list} id="palette-list" role="listbox" aria-label={t("pal.results")} ref={list}>
       {grouped(items).map((g) => (
         <li key={g.group} role="presentation">
-          <p className={styles.group} aria-hidden="true">{g.group}</p>
-          <ul role="group" aria-label={g.group} className={styles.groupList}>
+          <p className={styles.group} aria-hidden="true">{t(`pal.g.${g.group}`)}</p>
+          <ul role="group" aria-label={t(`pal.g.${g.group}`)} className={styles.groupList}>
             {g.items.map((item) => {
               const i = ++n;
               return (
@@ -174,14 +181,15 @@ function Results({ items, active, q, onHover, onPick }: {
 function Footer({ q, loading, failed, empty, hasRecent, onClear }: {
   q: string; loading: boolean; failed: boolean; empty: boolean; hasRecent: boolean; onClear: () => void;
 }) {
+  const { t } = useT();
   const searching = q.trim().length >= 2;
   return (
     <div className={styles.footer}>
-      {failed && <span role="alert">Поиск сейчас недоступен. Проверьте интернет и попробуйте ещё раз.</span>}
-      {!failed && searching && !loading && empty && <span data-testid="palette-empty">Ничего не нашлось. Попробуйте другое слово или номер статьи.</span>}
-      {!searching && <span>Введите хотя бы 2 буквы. ↑ ↓ — выбрать, Enter — открыть.</span>}
+      {failed && <span role="alert">{t("pal.failed")}</span>}
+      {!failed && searching && !loading && empty && <span data-testid="palette-empty">{t("pal.empty")}</span>}
+      {!searching && <span>{t("pal.hint")}</span>}
       {!searching && hasRecent && (
-        <button type="button" className={styles.clear} onClick={onClear} data-testid="palette-clear-recent">Очистить недавние</button>
+        <button type="button" className={styles.clear} onClick={onClear} data-testid="palette-clear-recent">{t("pal.clearRecent")}</button>
       )}
     </div>
   );
@@ -189,12 +197,13 @@ function Footer({ q, loading, failed, empty, hasRecent, onClear }: {
 
 /** The header button: shows the shortcut, opens the palette. */
 export function SearchButton() {
+  const { t } = useT();
   const [mac, setMac] = useState(false);
   useEffect(() => { setMac(/Mac|iPhone|iPad/.test(navigator.platform)); }, []);
   return (
-    <button type="button" className={styles.trigger} onClick={openPalette} data-testid="nav-search" aria-keyshortcuts="Control+K Meta+K" aria-label="Поиск по ZanNote">
+    <button type="button" className={styles.trigger} onClick={openPalette} data-testid="nav-search" aria-keyshortcuts="Control+K Meta+K" aria-label={t("nav.searchLabel")}>
       <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6" fill="none" stroke="currentColor" strokeWidth="2" /><path d="m13 13 5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
-      <span className="hide-xs">Поиск</span>
+      <span className="hide-xs">{t("nav.search")}</span>
       <kbd className={`${styles.kbd} hide-xs`}>{mac ? "⌘K" : "Ctrl K"}</kbd>
     </button>
   );

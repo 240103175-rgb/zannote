@@ -103,6 +103,8 @@ class AppUser(Base):
     google_sub: Mapped[str | None] = mapped_column(String(64), unique=True)
     display_name: Mapped[str] = mapped_column(String(200))
     locale: Mapped[str] = mapped_column(String(2), default="ru")
+    # interface language from the selector (#323); None = not chosen, the browser decides
+    ui_lang: Mapped[str | None] = mapped_column(String(2), nullable=True)
     telegram_chat_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
     # scrypt hash ("scrypt$n$r$p$salt$hash"); NULL for Google-only accounts
     password_hash: Mapped[str | None] = mapped_column(String(255))

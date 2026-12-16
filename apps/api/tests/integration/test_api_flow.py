@@ -348,6 +348,30 @@ async def test_rename_delete_notebook_and_usage(client: Any) -> None:
     assert (await client.get(f"/v1/notebooks/{nb}", headers=h)).status_code == 404
 
 
+async def test_deleted_notebook_goes_to_trash_and_comes_back(client: Any) -> None:
+    """#317: delete is undoable for 30 days by the owner only; restore keeps the documents."""
+    h = await login(client)
+    nb = (await client.post("/v1/notebooks", json={"title": "в корзину"}, headers=h)).json()["id"]
+    await client.post(
+        f"/v1/notebooks/{nb}/sources/text", json={"title": "Закон", "text": LABOR_CODE}, headers=h
+    )
+    assert (await client.get("/v1/notebooks/trash", headers=h)).json()["items"] == []
+    assert (await client.delete(f"/v1/notebooks/{nb}", headers=h)).status_code == 204
+    trash = (await client.get("/v1/notebooks/trash", headers=h)).json()["items"]
+    assert [t["id"] for t in trash] == [nb] and trash[0]["title"] == "в корзину"
+    assert (await client.get("/v1/notebooks", headers=h)).json()["items"] == []
+
+    other = await login(client)
+    assert (await client.post(f"/v1/notebooks/{nb}/restore", headers=other)).status_code == 404
+    assert (await client.get("/v1/notebooks/trash", headers=other)).json()["items"] == []
+
+    r = await client.post(f"/v1/notebooks/{nb}/restore", headers=h)
+    assert r.status_code == 200, r.text
+    assert r.json()["title"] == "в корзину" and r.json()["source_count"] == 1
+    assert (await client.get("/v1/notebooks/trash", headers=h)).json()["items"] == []
+    assert (await client.post(f"/v1/notebooks/{nb}/restore", headers=h)).status_code == 404
+
+
 async def test_provider_refusal_is_llm_unavailable_not_500(client: Any, monkeypatch: Any) -> None:
     """Regression #218: a Gemini 4xx on generation crashed POST /questions with a 500."""
     import httpx

@@ -1,3 +1,5 @@
+import type { T, TN } from "./i18n/core";
+
 export type PlanId = "free" | "pro" | "team";
 
 export const TIERS: { plan: PlanId; name: string; price: string; priceKzt: number; note: string; items: string[] }[] = [
@@ -42,8 +44,23 @@ export function plural(n: number, [one, few, many]: [string, string, string]): s
 
 const num = (n: number) => n.toLocaleString("ru-RU").replace(/ /g, " ");
 
+/** The same tiers in the visitor's language (#323); numbers stay those of TIERS until applyPlans. */
+export function localTiers(t: T): Tier[] {
+  const extras: Record<PlanId, string[]> = {
+    free: [t("tier.sources")], pro: [t("tier.telegram")], team: [t("tier.roles"), t("tier.invoice")],
+  };
+  return TIERS.map((tier) => ({
+    ...tier,
+    name: t(`tier.${tier.plan}`),
+    note: t(`tier.${tier.plan}Note`),
+    items: [...tier.items.slice(0, 3), ...extras[tier.plan]],
+  }));
+}
+
+type Words = { t: T; tn: TN };
+
 /** Tiers with the price and limits the admin set (#265); marketing extras stay as written. */
-export function applyPlans(tiers: Tier[], plans: PlanNumbers[] | null | undefined): Tier[] {
+export function applyPlans(tiers: Tier[], plans: PlanNumbers[] | null | undefined, words?: Words): Tier[] {
   if (!plans?.length) return tiers;
   return tiers.map((t) => {
     const p = plans.find((x) => x.plan === t.plan);
@@ -51,8 +68,13 @@ export function applyPlans(tiers: Tier[], plans: PlanNumbers[] | null | undefine
     return {
       ...t,
       priceKzt: p.price_kzt,
-      price: p.price_kzt === 0 ? "0 ₸" : `${num(p.price_kzt)} ₸ / мес`,
-      items: [
+      price: p.price_kzt === 0 ? "0 ₸" : words ? words.t("tier.perMonth", { price: num(p.price_kzt) }) : `${num(p.price_kzt)} ₸ / мес`,
+      items: words ? [
+        words.t("tier.reviewsMonth", { count: words.tn("cnt.contractReview", p.reviews) }),
+        words.tn("cnt.question", p.questions),
+        words.tn("cnt.notebook", p.notebooks),
+        ...t.items.slice(3),
+      ] : [
         `${num(p.reviews)} ${plural(p.reviews, ["проверка договора", "проверки договоров", "проверок договоров"])} в месяц`,
         `${num(p.questions)} ${plural(p.questions, ["вопрос", "вопроса", "вопросов"])}`,
         `${num(p.notebooks)} ${plural(p.notebooks, ["блокнот", "блокнота", "блокнотов"])}`,

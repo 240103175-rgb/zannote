@@ -1,8 +1,12 @@
 /** Fire-and-forget toast: any component calls toast("…"), the <Toaster/> in the layout shows it. */
 export const TOAST_EVENT = "zn-toast";
 
-export function toast(message: string): void {
-  window.dispatchEvent(new CustomEvent<string>(TOAST_EVENT, { detail: message }));
+export type ToastAction = { label: string; run: () => void | Promise<void> };
+export type ToastDetail = { message: string; action?: ToastAction };
+
+/** A short message; with `action` it stays longer and carries one button (e.g. «Отменить»). */
+export function toast(message: string, action?: ToastAction): void {
+  window.dispatchEvent(new CustomEvent<ToastDetail>(TOAST_EVENT, { detail: { message, action } }));
 }
 
 /** Old-school copy for browsers/iframes where the async Clipboard API is not allowed. */

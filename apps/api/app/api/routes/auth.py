@@ -322,6 +322,8 @@ async def update_me(body: ProfileIn, user: UserDep, session: SessionDep) -> User
         user.display_name = body.display_name.strip()
     if body.locale is not None:
         user.locale = body.locale
+    if body.ui_lang is not None:
+        user.ui_lang = body.ui_lang
     await session.commit()
     return await _user_out(session, user)
 
