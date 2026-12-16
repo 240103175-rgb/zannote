@@ -170,7 +170,9 @@ async def checkout(body: CheckoutIn, user: UserDep, settings: SettingsDep) -> Ch
             utm_source=body.utm_source,
         )
     except polar.PolarRejectedError as exc:
-        log.error("checkout_rejected", status=exc.status, mode=settings.polar_mode)
+        log.error(
+            "checkout_rejected", status=exc.status, mode=settings.polar_mode, reasons=exc.reasons
+        )
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "polar_rejected") from exc
     return CheckoutOut(checkout_url=url)
 
