@@ -308,6 +308,10 @@ class ClauseFinding(Base):
     explanation: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
     quote: Mapped[str | None] = mapped_column(Text)
     suggestion: Mapped[str | None] = mapped_column(Text)
+    # the user's call (#273): "accepted" (will fix) / "dismissed" (not relevant); NULL = open
+    decision: Mapped[str | None] = mapped_column(String(16))
+    note: Mapped[str | None] = mapped_column(Text)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class SiteSetting(Base):

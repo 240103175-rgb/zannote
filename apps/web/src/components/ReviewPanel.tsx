@@ -6,11 +6,14 @@ import { api, errorText, type Finding, type Review, type ReviewDetail, type Sour
 type Law = { slug: string; title: string; url: string; ready: boolean };
 import { plural, shortTitle, splitQuote } from "@/lib/text";
 import { isLawSource, lawUri } from "@/lib/law";
+import { applyFilters, type Filters, NO_FILTERS, readFilters, writeFilters } from "@/lib/findings";
+import { DECISION_RU, FindingDecision, FindingFilters } from "./FindingControls";
 import type { Selected } from "./SourceViewer";
 import { copyText } from "@/lib/toast";
 import { ErrorLine } from "./ErrorLine";
 import { Loading, Skeleton, SkeletonText } from "./Skeleton";
 import styles from "./ReviewPanel.module.css";
+import ui from "./ui.module.css";
 
 const VERDICT: Record<Finding["verdict"], string> = {
   conflict: "Противоречит закону",
@@ -40,7 +43,13 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
   const [pick, setPick] = useState<string>("");
   const [reviews, setReviews] = useState<Review[] | null>(null);
   const [current, setCurrent] = useState<ReviewDetail | null>(null);
-  const [onlyConflicts, setOnlyConflicts] = useState(false);
+  // filters live in the URL (?show=…&status=…), so a reload or «Назад» keeps them (#273)
+  const [filters, setFiltersState] = useState<Filters>(NO_FILTERS);
+  useEffect(() => { setFiltersState(readFilters(window.location.search)); }, []);
+  const setFilters = useCallback((f: Filters) => {
+    setFiltersState(f);
+    window.history.replaceState(null, "", `${window.location.pathname}${writeFilters(window.location.search, f)}`);
+  }, []);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const path = { notebook_id: notebookId };
@@ -97,13 +106,10 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
     setBusy(false);
     if (error) return setErr(errorText(error));
     setCurrent(data);
-    setOnlyConflicts(false);
+    setFiltersState(NO_FILTERS);
     onReviewChange(data.id);
     void loadList();
   }
-
-  const findings = current?.findings ?? [];
-  const shown = onlyConflicts ? findings.filter((f) => f.verdict === "conflict") : findings;
 
   return (
     <div className={styles.panel}>
@@ -115,19 +121,45 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
       )}
       <ErrorLine text={err} />
       {current && (
-        <section className={styles.report} data-testid="review" data-status={current.status} aria-live="polite" data-print="report">
-          <p className="print-only">Отчёт о проверке договора · ZanNote · {new Date().toLocaleDateString("ru-RU")}</p>
-          <Summary review={current} onlyConflicts={onlyConflicts} setOnlyConflicts={setOnlyConflicts} />
-          <ReportActions review={current} />
-          <ol className={styles.findings}>
-            {shown.map((f) => <FindingItem key={f.id} f={f} selected={selected} onSelect={onSelect} />)}
-          </ol>
-          <p className="muted">Проверка помогает найти риски, но не заменяет юриста. Проверяйте актуальную редакцию закона на adilet.zan.kz.</p>
-        </section>
+        <Report review={current} filters={filters} setFilters={setFilters} selected={selected} onSelect={onSelect}
+          notebookId={notebookId} canEdit={canEdit} onSaved={setCurrent} />
       )}
       <History reviews={reviews ?? []} currentId={current?.id}
         onOpen={(id) => { void open(id); onReviewChange(id); }} />
     </div>
+  );
+}
+
+/** The report: summary, export, filters, the findings with the user's decisions (#273). */
+function Report({ review, filters, setFilters, selected, onSelect, notebookId, canEdit, onSaved }: {
+  review: ReviewDetail; filters: Filters; setFilters: (f: Filters) => void;
+  selected: Selected | null; onSelect: (s: Selected) => void;
+  notebookId: string; canEdit: boolean; onSaved: (r: ReviewDetail) => void;
+}) {
+  const findings = review.findings;
+  const shown = applyFilters(findings, filters);
+  const filterable = review.status === "done" && findings.length > 0;
+  return (
+    <section className={styles.report} data-testid="review" data-status={review.status} aria-live="polite" data-print="report">
+      <p className="print-only">Отчёт о проверке договора · ZanNote · {new Date().toLocaleDateString("ru-RU")}</p>
+      <Summary review={review} />
+      <ReportActions review={review} />
+      {filterable && <FindingFilters findings={findings} filters={filters} onChange={setFilters} />}
+      <ol className={styles.findings}>
+        {shown.map((f) => (
+          <FindingItem key={f.id} f={f} selected={selected} onSelect={onSelect}>
+            <FindingDecision f={f} path={{ notebook_id: notebookId, review_id: review.id }} canEdit={canEdit} onSaved={onSaved} />
+          </FindingItem>
+        ))}
+      </ol>
+      {filterable && shown.length === 0 && (
+        <p className={styles.noMatch} data-testid="findings-none">
+          Под этот фильтр пунктов нет.{" "}
+          <button type="button" className={ui.linkBtn} onClick={() => setFilters(NO_FILTERS)}>Показать все пункты</button>
+        </p>
+      )}
+      <p className="muted">Проверка помогает найти риски, но не заменяет юриста. Проверяйте актуальную редакцию закона на adilet.zan.kz.</p>
+    </section>
   );
 }
 
@@ -220,9 +252,7 @@ function StartForm({ ready, pick, setPick, busy, running, onSubmit }: {
   );
 }
 
-function Summary({ review, onlyConflicts, setOnlyConflicts }: {
-  review: ReviewDetail; onlyConflicts: boolean; setOnlyConflicts: (v: boolean) => void;
-}) {
+function Summary({ review }: { review: ReviewDetail }) {
   const running = review.status === "queued" || review.status === "running";
   return (
     <header className={styles.summary}>
@@ -241,12 +271,6 @@ function Summary({ review, onlyConflicts, setOnlyConflicts }: {
             {review.unchecked > 0 && <> · не проверены: {review.unchecked}</>}
           </p>
           {review.truncated && <p className="muted">Документ длинный: проверены первые {review.clause_total} пунктов.</p>}
-          {review.conflicts > 0 && (
-            <label className={styles.filter}>
-              <input type="checkbox" checked={onlyConflicts} onChange={(e) => setOnlyConflicts(e.target.checked)} />
-              Показать только нарушения
-            </label>
-          )}
         </>
       )}
     </header>
@@ -299,10 +323,12 @@ function ReportSkeleton() {
   );
 }
 
-function FindingItem({ f, selected, onSelect }: { f: Finding; selected: Selected | null; onSelect: (s: Selected) => void }) {
+function FindingItem({ f, selected, onSelect, children }: {
+  f: Finding; selected: Selected | null; onSelect: (s: Selected) => void; children?: React.ReactNode;
+}) {
   const body = f.clause_text.replace(/^\s*\d+(\.\d+)*\.?\s*/, "");
   return (
-    <li className={styles.finding} data-verdict={f.verdict} data-testid="finding">
+    <li className={styles.finding} data-verdict={f.verdict} data-decision={f.decision} data-testid="finding">
       <div className={styles.meta}>
         <span className={styles.clauseNo}>{f.path.split(" > ").at(-1)}</span>
         <span className={styles.verdict}>{VERDICT[f.verdict]}</span>
@@ -328,6 +354,7 @@ function FindingItem({ f, selected, onSelect }: { f: Finding; selected: Selected
         </p>
       )}
       {f.suggestion && <Suggestion text={f.suggestion} clause={f.path.split(" > ").at(-1) ?? ""} />}
+      {children}
     </li>
   );
 }
@@ -411,7 +438,9 @@ function reviewToText(r: ReviewDetail): string {
   const items = r.findings.map((f) => {
     const why = f.explanation.map((s) => s.text + (s.citations.length ? ` [${s.citations.map((c) => `${c.source_title}, ${c.path}`).join("; ")}]` : "")).join(" ");
     const fix = f.suggestion ? `\n  Как переписать: «${f.suggestion}»` : "";
-    return `${f.path}: ${VERDICT[f.verdict]}\n  «${f.clause_text.trim()}»${why ? `\n  ${why}` : ""}${fix}`;
+    const mine = f.decision !== "open" ? `\n  Решение: ${DECISION_RU[f.decision]}` : "";
+    const note = f.note ? `\n  Заметка: ${f.note}` : "";
+    return `${f.path}: ${VERDICT[f.verdict]}\n  «${f.clause_text.trim()}»${why ? `\n  ${why}` : ""}${fix}${mine}${note}`;
   });
   return [`Проверка: ${r.source_title}`, headline(r.conflicts), "", ...items, "", "ZanNote — не является юридической консультацией."].join("\n");
 }

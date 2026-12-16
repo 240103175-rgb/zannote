@@ -12,8 +12,6 @@
 .doc { margin: 0; font-size: var(--t-sm); color: var(--graphite); }
 .headline { font-size: var(--t-lg); margin: 0; }
 .counts { margin: 0; color: var(--graphite); font-size: var(--t-sm); }
-.filter { display: inline-flex; gap: 8px; align-items: center; color: var(--ink); font-size: var(--t-sm); cursor: pointer; width: fit-content; }
-.filter input { width: auto; }
 .progress { height: 6px; background: var(--track); border-radius: 999px; overflow: hidden; }
 /* the filled part carries a moving sheen, so a long clause still looks alive between counts */
 .progress span {
@@ -74,3 +72,41 @@
   justify-items: start;
   padding: var(--space-4, 16px) 0;
 }
+
+/* #273 — filters by verdict and by the user's decision, and the decision on each finding */
+.filters { display: grid; gap: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px;
+  border: 1px solid var(--rule); border-radius: 999px; background: var(--paper, #fff); color: var(--ink);
+  font: 500 var(--t-sm) var(--sans); cursor: pointer; transition: background 150ms ease, border-color 150ms ease;
+}
+.chip:hover { border-color: var(--ink); }
+.chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper, #fff); }
+.chipCount { font-variant-numeric: tabular-nums; opacity: 0.7; }
+.noMatch { margin: 0; color: var(--graphite); font-size: var(--t-sm); }
+
+.decision { display: grid; gap: 6px; margin-top: 4px; }
+.decisionRow { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: var(--t-sm); }
+.decisionBadge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px;
+  font-weight: 600; font-size: var(--t-xs, 12px); background: var(--track); color: var(--ink);
+}
+.decision[data-decision="accepted"] .decisionBadge { background: var(--ok-soft); color: var(--ok); }
+.decisionBtn {
+  background: none; border: 0; padding: 2px 0; min-height: 24px; font: inherit; color: var(--sky-ink);
+  cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
+}
+.decisionBtn:hover { color: var(--ink); }
+.decisionBtn[disabled] { cursor: progress; color: var(--muted); }
+.note {
+  margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--track); font-size: var(--t-sm);
+  white-space: pre-wrap; max-width: 64ch;
+}
+.note::before { content: "Ваша заметка: "; font-weight: 600; }
+.noteForm { display: grid; gap: 8px; max-width: 64ch; }
+.noteActions { display: flex; gap: 8px; flex-wrap: wrap; }
+/* a dismissed finding steps back, but stays readable */
+.finding[data-decision="dismissed"] { opacity: 0.62; }
+.finding[data-decision="dismissed"]:hover, .finding[data-decision="dismissed"]:focus-within { opacity: 1; }
+@media print { .decisionBtn { display: none; } }

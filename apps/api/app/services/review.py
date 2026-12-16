@@ -38,7 +38,14 @@ from app.models import (
     SourceStatus,
     Verdict,
 )
-from app.schemas import CitationOut, FindingOut, ReviewDetailOut, ReviewOut, SentenceOut
+from app.schemas import (
+    CitationOut,
+    FindingOut,
+    FindingPatch,
+    ReviewDetailOut,
+    ReviewOut,
+    SentenceOut,
+)
 from app.services import quota
 from app.services.answering import validate_citations
 from app.services.clauses import Clause, split_contract
@@ -447,6 +454,9 @@ async def render_review(session: AsyncSession, review: ContractReview) -> Review
                 verdict=f.verdict,
                 quote=f.quote,
                 suggestion=f.suggestion,
+                decision=f.decision or "open",
+                note=f.note,
+                decided_at=f.decided_at,
                 explanation=[
                     SentenceOut(
                         text=s["text"],
@@ -468,3 +478,38 @@ async def render_review(session: AsyncSession, review: ContractReview) -> Review
             for f in findings
         ],
     )
+
+
+class FindingNotFoundError(LookupError):
+    """No such finding in this review of this notebook."""
+
+
+async def decide_finding(
+    session: AsyncSession,
+    notebook_id: uuid.UUID,
+    review_id: uuid.UUID,
+    finding_id: uuid.UUID,
+    patch: FindingPatch,
+) -> ContractReview:
+    """Record the user's call on a finding and/or their note (#273). The caller checks the role."""
+    row = (
+        await session.execute(
+            select(ClauseFinding, ContractReview)
+            .join(ContractReview, ContractReview.id == ClauseFinding.review_id)
+            .where(
+                ClauseFinding.id == finding_id,
+                ClauseFinding.review_id == review_id,
+                ContractReview.notebook_id == notebook_id,
+            )
+        )
+    ).one_or_none()
+    if row is None:
+        raise FindingNotFoundError(finding_id)
+    finding, review = row
+    if patch.decision is not None:
+        finding.decision = None if patch.decision == "open" else patch.decision
+        finding.decided_at = None if patch.decision == "open" else datetime.now(UTC)
+    if patch.note is not None:
+        finding.note = patch.note.strip() or None
+    await session.commit()
+    return review

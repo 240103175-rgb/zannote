@@ -231,3 +231,55 @@ async def test_review_stuck_after_worker_death_is_failed_and_refunded(client: An
     assert await _usage(client, h) == 0
     listed = (await client.get(f"/v1/notebooks/{nb}/reviews", headers=h)).json()["items"]
     assert next(r for r in listed if r["id"] == review["id"])["status"] == "failed"
+
+
+async def test_finding_decisions_and_notes_persist(client: Any) -> None:
+    """#273: accept / dismiss / reopen a finding and keep a note; editors only; no IDOR."""
+    h, viewer, other = await login(client), await login(client), await login(client)
+    nb, contract = await setup(client, h)
+    review = (
+        await client.post(f"/v1/notebooks/{nb}/reviews", json={"source_id": contract}, headers=h)
+    ).json()
+    f = next(x for x in review["findings"] if x["verdict"] == "conflict")
+    assert f["decision"] == "open" and f["note"] is None
+    url = f"/v1/notebooks/{nb}/reviews/{review['id']}/findings/{f['id']}"
+
+    r = await client.patch(
+        url, json={"decision": "accepted", "note": "  Исправить до 20.12  "}, headers=h
+    )
+    assert r.status_code == 200, r.text
+    got = next(x for x in r.json()["findings"] if x["id"] == f["id"])
+    assert (got["decision"], got["note"]) == ("accepted", "Исправить до 20.12")
+    assert got["decided_at"] is not None
+    # a note alone keeps the decision; reading again shows what was saved
+    await client.patch(url, json={"note": "Юрист согласен"}, headers=h)
+    again = (await client.get(f"/v1/notebooks/{nb}/reviews/{review['id']}", headers=h)).json()
+    got = next(x for x in again["findings"] if x["id"] == f["id"])
+    assert (got["decision"], got["note"]) == ("accepted", "Юрист согласен")
+    # reopen clears the decision; "" clears the note
+    r = await client.patch(url, json={"decision": "open", "note": ""}, headers=h)
+    got = next(x for x in r.json()["findings"] if x["id"] == f["id"])
+    assert (got["decision"], got["note"], got["decided_at"]) == ("open", None, None)
+    bad = await client.patch(url, json={"decision": "maybe"}, headers=h)
+    assert bad.status_code == 422
+
+    # a viewer sees decisions but cannot change them; a stranger cannot even find the finding
+    link = (
+        await client.post(f"/v1/notebooks/{nb}/share-links", json={"role": "viewer"}, headers=h)
+    ).json()
+    await client.post(f"/v1/share-links/{link['token']}/accept", headers=viewer)
+    assert (
+        await client.patch(url, json={"decision": "dismissed"}, headers=viewer)
+    ).status_code == 403
+    assert (
+        await client.patch(url, json={"decision": "dismissed"}, headers=other)
+    ).status_code == 404
+    # the finding id cannot be reached through another notebook or another review
+    nb2, _ = await setup(client, other)
+    foreign = f"/v1/notebooks/{nb2}/reviews/{review['id']}/findings/{f['id']}"
+    assert (
+        await client.patch(foreign, json={"decision": "dismissed"}, headers=other)
+    ).status_code == 404
+    wrong_review = f"/v1/notebooks/{nb}/reviews/{uuid.uuid4()}/findings/{f['id']}"
+    r = await client.patch(wrong_review, json={"decision": "dismissed"}, headers=h)
+    assert r.status_code == 404 and r.json()["detail"] == "finding_not_found"

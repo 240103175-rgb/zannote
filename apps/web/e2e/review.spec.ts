@@ -41,6 +41,39 @@ test("contract review flags violating clauses and opens the article", async ({ p
   await expect(viewer).toContainText("Статья 68");
   await expect(viewer.locator("mark.cited")).toContainText("40 часов в неделю");
   await page.screenshot({ path: info.outputPath("contract-review.png"), fullPage: true });
+
+  // #273: accept a finding with a note, dismiss another; both survive a reload, filters live in the URL
+  const total = await page.getByTestId("finding").count();
+  const hours = conflicts.filter({ hasText: "48 часов" });
+  await hours.getByTestId("finding-accept").click();
+  await expect(hours).toHaveAttribute("data-decision", "accepted");
+  await hours.getByTestId("finding-note-edit").click();
+  await hours.getByTestId("finding-note-input").fill("Попросить 40 часов до подписания");
+  await hours.getByTestId("finding-note-save").click();
+  await expect(hours.getByTestId("finding-note")).toContainText("Попросить 40 часов");
+  await page.locator('[data-testid="finding"][data-verdict="compliant"]').getByTestId("finding-dismiss").click();
+  await expect(page.locator('[data-testid="finding"][data-decision="dismissed"]')).toHaveCount(1);
+
+  await page.getByTestId("filter-status-accepted").click();
+  await expect(page).toHaveURL(/status=accepted/);
+  await expect(page.getByTestId("finding")).toHaveCount(1);
+  await page.reload();
+  await expect(page.getByTestId("review")).toHaveAttribute("data-status", "done");
+  await expect(page.getByTestId("filter-status-accepted")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("finding")).toHaveCount(1);
+  const saved = page.getByTestId("finding").first();
+  await expect(saved).toHaveAttribute("data-decision", "accepted");
+  await expect(saved.getByTestId("finding-note")).toContainText("Попросить 40 часов до подписания");
+  await page.screenshot({ path: info.outputPath("review-decisions.png"), fullPage: true });
+
+  // a verdict filter with nothing to show offers the way back
+  await page.getByTestId("filter-compliant").click();
+  await expect(page.getByTestId("findings-none")).toBeVisible();
+  await page.getByTestId("findings-none").getByRole("button").click();
+  await expect(page.getByTestId("finding")).toHaveCount(total);
+  await expect(page).not.toHaveURL(/status=|show=/);
+  await hours.getByTestId("finding-reopen").click();
+  await expect(page.locator('[data-testid="finding"][data-decision="accepted"]')).toHaveCount(0);
 });
 
 /** #242: a new user with only a contract gets the core laws in one click, no link hunting. */
