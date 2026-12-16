@@ -1,0 +1,27 @@
+# Does the right article reach the model when the embedding quota is out (#286)? Runs the search
+# over the whole Labour Code, read from our own public library endpoint. Not a merge gate in ci.yml:
+# it needs the live site, so it only runs when the search itself changes, or by hand.
+name: retrieval-eval
+on:
+  workflow_dispatch: {}
+  push:
+    branches-ignore: [main]
+    paths: ["apps/api/app/services/retrieval.py", "apps/api/evals/retrieval_*", ".github/workflows/retrieval-eval.yml"]
+permissions: { contents: read }
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.0-pg16
+        env: { POSTGRES_USER: zannote, POSTGRES_PASSWORD: zannote, POSTGRES_DB: zannote_test }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U zannote" --health-interval 5s --health-retries 10
+    env: { ZN_ENV: test, ZN_LLM_MODE: fake, ZN_DATABASE_URL: "postgresql+asyncpg://zannote:zannote@localhost:5432/zannote_test" }
+    defaults: { run: { working-directory: apps/api } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4.2.0
+      - run: uv sync --frozen && uv run alembic upgrade head
+      - run: uv run python -m evals.retrieval_run --show-titles
