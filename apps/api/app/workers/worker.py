@@ -22,6 +22,7 @@ from app.integrations.gemini import get_llm
 from app.models import SourceStatus
 from app.services.ingestion import backfill_embeddings, ingest_source
 from app.services.library import seed_library, seed_slugs
+from app.services.retention import purge_deleted_notebooks
 from app.services.review import run_review
 
 
@@ -61,6 +62,12 @@ async def library(ctx: dict[Any, Any], *_: Any, **__: Any) -> dict[str, str]:
         )
 
 
+async def purge(ctx: dict[Any, Any], *_: Any, **__: Any) -> int:
+    """Cron: erase notebooks past the 30-day trash and those of deleted accounts (#339)."""
+    async with get_sessionmaker()() as session:
+        return await purge_deleted_notebooks(session)
+
+
 SEED_JOB = "library-seed"
 SEED_KEY_PREFIXES = (job_key_prefix, in_progress_key_prefix, retry_key_prefix, result_key_prefix)
 
@@ -88,7 +95,9 @@ class WorkerSettings:
     # Every 10 minutes, one 100-text batch. When the quota is out each attempt is a 429 that opens
     # the worker's embedding circuit for user work too, so it must stay rare (#246).
     cron_jobs: ClassVar[list[Any]] = [
-        cron(backfill, minute=set(range(0, 60, 10)), timeout=300, keep_result=0)
+        cron(backfill, minute=set(range(0, 60, 10)), timeout=300, keep_result=0),
+        # hourly: a deleted account's notebooks are gone within an hour; an idle run is one SELECT
+        cron(purge, minute={17}, timeout=600, keep_result=0, unique=True),
     ]
     on_startup = startup
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url)

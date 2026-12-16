@@ -24,6 +24,7 @@ from app.schemas import (
     TrashList,
 )
 from app.services.quota import check_notebook_quota
+from app.services.retention import TRASH_DAYS
 
 router = APIRouter(prefix="/v1", tags=["notebooks"])
 
@@ -70,9 +71,6 @@ async def create_notebook(body: NotebookIn, user: UserDep, session: SessionDep) 
     session.add(NotebookMember(notebook_id=nb.id, user_id=user.id, role=Role.owner))
     await session.commit()
     return await _out(session, nb, Role.owner)
-
-
-TRASH_DAYS = 30
 
 
 @router.get("/notebooks/trash", response_model=TrashList, operation_id="listTrash")
