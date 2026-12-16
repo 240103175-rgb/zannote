@@ -8,7 +8,7 @@ import structlog
 from fastapi import APIRouter, Cookie, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 
 from app.api.deps import ADMIN_COOKIE, AdminDep, SessionDep, SettingsDep, UserDep
 from app.core.config import Settings, get_settings
@@ -20,7 +20,7 @@ from app.core.security import (
     verify_password,
 )
 from app.integrations import google_oauth
-from app.models import AppUser, Notebook, Subscription
+from app.models import AppUser, Notebook, NotebookMember, SavedArticle, Subscription
 from app.schemas import (
     AuthProvidersOut,
     DeleteAccountIn,
@@ -366,6 +366,10 @@ async def delete_account(
         .where(Notebook.owner_id == user.id, Notebook.deleted_at.is_(None))
         .values(deleted_at=now)
     )
+    # personal data with no notebook to wait in the trash: gone now (#339); the account's own
+    # notebooks are erased by the next retention run, since nobody can restore them
+    await session.execute(delete(SavedArticle).where(SavedArticle.user_id == user.id))
+    await session.execute(delete(NotebookMember).where(NotebookMember.user_id == user.id))
     sub = await session.get(Subscription, user.id)
     if sub is not None:
         sub.status = "canceled"
