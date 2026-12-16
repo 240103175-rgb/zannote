@@ -35,6 +35,6 @@
   .mark span { font-size: 1.05rem; }
 }
 /* the language switch on the dark landing capsule */
-.header[data-tone="dark"] .nav [role="radiogroup"] { background: rgba(221, 237, 229, 0.08); border-color: rgba(221, 237, 229, 0.18); }
-.header[data-tone="dark"] .nav [role="radiogroup"] button { color: #cfe3d9; }
-.header[data-tone="dark"] .nav [role="radiogroup"] button[aria-checked="true"] { background: #ddede5; color: #071c15; }
+.header[data-tone="dark"] .nav [data-testid="lang-switch"] { background: rgba(221, 237, 229, 0.08); border-color: rgba(221, 237, 229, 0.18); }
+.header[data-tone="dark"] .nav [data-testid="lang-switch"] button { color: #cfe3d9; }
+.header[data-tone="dark"] .nav [data-testid="lang-switch"] button[aria-checked="true"] { background: #ddede5; color: #071c15; }
