@@ -85,6 +85,13 @@ async def consume_review(session: AsyncSession, user_id: uuid.UUID) -> None:
     await _consume(session, user_id, "reviews")
 
 
+async def refund_question(session: AsyncSession, user_id: uuid.UUID, period: str) -> None:
+    """Give back a question the model never answered."""
+    counter = await session.get(UsageCounter, (user_id, period), with_for_update=True)
+    if counter is not None and counter.questions > 0:
+        counter.questions -= 1
+
+
 async def refund_review(session: AsyncSession, user_id: uuid.UUID, period: str) -> None:
     """Give back the unit of a review that produced no result (LLM outage, dead worker)."""
     counter = await session.get(UsageCounter, (user_id, period), with_for_update=True)

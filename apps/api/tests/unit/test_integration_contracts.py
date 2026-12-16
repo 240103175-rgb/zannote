@@ -119,6 +119,7 @@ def test_gemini_worst_case_fits_the_ingress_and_the_review_job() -> None:
     assert longest(EMBED_POLICY) + generate < 60  # ingress proxy-read-timeout
     s = settings()
     assert s.review_max_clauses / s.review_concurrency * generate < 600  # arq job_timeout
+    assert s.answer_budget_s < 60  # repeated calls for a question are cut at this budget (#307)
     # a retry round (#303) starts no call after the budget, so the last one ends inside the job
     assert s.review_retry_budget_s + generate < 600
 

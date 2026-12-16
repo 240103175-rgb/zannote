@@ -10,7 +10,7 @@ import styles from "./AnswerView.module.css";
 
 const REFUSAL: Record<string, string> = {
   insufficient_context: "В источниках этого блокнота нет ответа. Добавьте нужный закон или уточните вопрос.",
-  llm_unavailable: "Модель сейчас недоступна. Ниже нет ответа, повторите вопрос через минуту.",
+  llm_unavailable: "ИИ сейчас перегружен и не ответил. Повторите вопрос через минуту: этот не списан с лимита.",
 };
 
 function AnswerViewImpl({ answer, selected, onSelect, readOnly = false }: {

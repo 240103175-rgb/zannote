@@ -370,3 +370,60 @@ async def test_provider_refusal_is_llm_unavailable_not_500(client: Any, monkeypa
     )
     assert r.status_code == 201, r.text
     assert r.json()["status"] == "llm_unavailable"
+
+
+async def _questions_used(client: Any, h: dict[str, str]) -> int:
+    return int((await client.get("/v1/billing/usage", headers=h)).json()["questions_used"])
+
+
+async def test_question_is_asked_again_after_a_short_overload(
+    client: Any, monkeypatch: Any
+) -> None:
+    """#307: Gemini answered 503 for seconds and the question got no answer."""
+    from app.core.resilience import RetryableError
+    from app.integrations.gemini import FakeLLM
+
+    real, calls = FakeLLM.answer, 0
+
+    async def overloaded_once(self: Any, system: str, prompt: str, n_sources: int) -> Any:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RetryableError("gemini 503")
+        return await real(self, system, prompt, n_sources)
+
+    monkeypatch.setattr(FakeLLM, "answer", overloaded_once)
+    h = await login(client)
+    nb = await notebook_with_code(client, h)
+    r = await client.post(
+        f"/v1/notebooks/{nb}/questions",
+        json={"text": "Можно ли расторгнуть договор в период нетрудоспособности работника?"},
+        headers=h,
+    )
+    assert (r.status_code, r.json()["status"], calls) == (201, "ok", 2), r.text
+    assert await _questions_used(client, h) == 1
+
+
+async def test_question_without_an_answer_is_given_back(client: Any, monkeypatch: Any) -> None:
+    """#307: the retry is bounded; a dropped connection is no 500 and costs no question."""
+    import httpx
+
+    from app.integrations.gemini import FakeLLM
+
+    calls = 0
+
+    async def down(*_: Any, **__: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        raise httpx.ReadError("connection reset")
+
+    monkeypatch.setattr(FakeLLM, "answer", down)
+    h = await login(client)
+    nb = await notebook_with_code(client, h)
+    r = await client.post(
+        f"/v1/notebooks/{nb}/questions",
+        json={"text": "Можно ли расторгнуть договор в период нетрудоспособности работника?"},
+        headers=h,
+    )
+    assert (r.status_code, r.json()["status"], calls) == (201, "llm_unavailable", 3), r.text
+    assert await _questions_used(client, h) == 0

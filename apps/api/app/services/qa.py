@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 import secrets
 import time
 import uuid
 from typing import Any
 
+import httpx
 import structlog
 from opentelemetry import trace
 from prometheus_client import Counter, Histogram
@@ -15,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.resilience import CircuitOpenError, RetryableError
-from app.integrations.gemini import LLM, LLMRejectedError
+from app.integrations.gemini import LLM, Generation, LLMRejectedError
 from app.models import Answer, AnswerStatus, Channel, Chunk, Citation, Question, Source
 from app.schemas import AnswerOut, CitationOut, SentenceOut
 from app.services import quota
@@ -31,6 +33,7 @@ ANSWER_LATENCY = Histogram(
     buckets=(0.25, 0.5, 1, 2, 4, 6, 8, 12, 20),
 )
 LLM_TOKENS = Counter("zn_llm_tokens_total", "LLM tokens", ["kind"])
+MIN_RETRY_S = 5.0  # with less time left a repeated call would only be cut off
 
 
 def detect_lang(text: str) -> str:
@@ -56,6 +59,7 @@ async def ask(
     channel: Channel = Channel.web,
 ) -> AnswerOut:
     started = time.perf_counter()
+    period = quota.period_now()
     await quota.consume_question(session, user_id)
     q = Question(
         notebook_id=notebook_id, user_id=user_id, text=text, lang=detect_lang(text), channel=channel
@@ -70,6 +74,9 @@ async def ask(
         log.info("answer_reused", question_id=str(q.id))
     else:
         status, payload, model, pt, ct, scores = await _generate(session, llm, settings, q)
+
+    if status == AnswerStatus.llm_unavailable:
+        await quota.refund_question(session, user_id, period)  # no answer, no charge (#307)
 
     latency_ms = int((time.perf_counter() - started) * 1000)
     ans = Answer(
@@ -147,10 +154,32 @@ async def _reuse(
     return None
 
 
+async def _ask_model(
+    llm: LLM, settings: Settings, prompt: str, n_sources: int, started: float
+) -> Generation:
+    """Ask the model; after an overload ask again while the answer still fits the request (#307)."""
+    deadline = started + settings.answer_budget_s
+    attempt = 0
+    while True:
+        try:
+            # The first call has its own limits (RetryPolicy); a repeated one gets what is left.
+            left = deadline - time.perf_counter() if attempt else None
+            return await asyncio.wait_for(llm.answer(SYSTEM_PROMPT, prompt, n_sources), left)
+        except (RetryableError, CircuitOpenError, TimeoutError, httpx.TransportError) as exc:
+            attempt += 1
+            wait = settings.answer_retry_wait_s
+            left_after_wait = deadline - time.perf_counter() - wait
+            if attempt > settings.answer_retry_rounds or left_after_wait < MIN_RETRY_S:
+                raise
+            log.warning("answer_retry", attempt=attempt, error=type(exc).__name__)
+            await asyncio.sleep(wait)
+
+
 async def _generate(
     session: AsyncSession, llm: LLM, settings: Settings, q: Question
 ) -> tuple[AnswerStatus, list[dict[str, Any]], str, int, int, dict[str, float]]:
     """Retrieve → generate → validate. Returns status, sentences, model, tokens, chunk scores."""
+    started = time.perf_counter()
     qvec: list[float] | None
     try:
         qvec = (await llm.embed([q.text]))[0]
@@ -177,7 +206,8 @@ async def _generate(
         )
     else:
         try:
-            gen = await llm.answer(SYSTEM_PROMPT, build_prompt(q.text, chunks), len(chunks))
+            prompt = build_prompt(q.text, chunks)
+            gen = await _ask_model(llm, settings, prompt, len(chunks), started)
             model, pt, ct = gen.model, gen.prompt_tokens, gen.completion_tokens
             v = validate_citations(gen.sentences, chunks, settings.max_dropped_sentence_ratio)
             if v.refused:
@@ -193,7 +223,7 @@ async def _generate(
             else:
                 status = AnswerStatus.ok
                 payload = _sentences_payload(v.sentences, {str(c.chunk_id): c for c in chunks})
-        except (RetryableError, CircuitOpenError, TimeoutError) as exc:
+        except (RetryableError, CircuitOpenError, TimeoutError, httpx.TransportError) as exc:
             log.warning("llm_unavailable", question_id=str(q.id), error=type(exc).__name__)
             status = AnswerStatus.llm_unavailable
         except LLMRejectedError as exc:

@@ -79,6 +79,12 @@ class Settings(BaseSettings):
     review_retry_wait_s: float = 35.0
     review_retry_budget_s: float = 240.0
 
+    # A question the model did not answer is asked again (#307) while the whole answer fits the
+    # budget; the ingress cuts the request at 60 s.
+    answer_retry_rounds: int = 2
+    answer_retry_wait_s: float = 8.0
+    answer_budget_s: float = 50.0
+
     rate_limit_per_minute: int = 30
     otel_endpoint: str = ""  # e.g. http://otel-collector.observability:4317
     log_level: str = "INFO"
