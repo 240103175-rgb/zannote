@@ -57,3 +57,6 @@
   .articleTools { opacity: 1; }
 }
 @media (hover: none) { .articleTools { opacity: 1; } }
+
+/* #321: navigation, not content — no accidental highlight */
+.card, .back { -webkit-user-select: none; user-select: none; }

@@ -19,3 +19,6 @@
 .tag[data-verdict="conflict"] { background: var(--breach-soft); color: var(--breach); }
 .summary { font-size: var(--t-sm); color: var(--graphite); margin: 4px 0 0; }
 .aside { display: grid; gap: 20px; align-content: start; }
+
+/* #321: navigation, not content — no accidental highlight */
+.row { -webkit-user-select: none; user-select: none; }

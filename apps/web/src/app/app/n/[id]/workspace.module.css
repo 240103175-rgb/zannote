@@ -24,3 +24,6 @@
 .nbSkeleton { display: grid; gap: 10px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
 .ask { display: grid; gap: 6px; padding: 14px 32px 10px; }
 @media (max-width: 640px) { .ask, .thread, .modes { padding-left: 16px; padding-right: 16px; } }
+
+/* #321: navigation, not content — no accidental highlight */
+.crumb { -webkit-user-select: none; user-select: none; }

@@ -133,3 +133,6 @@
   .row:has(.panel:hover) .panel:not(:hover) { opacity: 1; }
 }
 
+
+/* #321: navigation, not content — no accidental highlight */
+.panel { -webkit-user-select: none; user-select: none; }

@@ -22,3 +22,6 @@
 }
 .usage { font-size: var(--t-sm); color: var(--graphite); }
 .sectionHead { font-size: var(--t-md); margin: 0 0 12px; }
+
+/* #321: navigation, not content — no accidental highlight */
+.itemLink, .itemActions, .listHead { -webkit-user-select: none; user-select: none; }
