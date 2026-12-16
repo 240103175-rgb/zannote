@@ -51,7 +51,17 @@ jobs:
           # First sync: Argo CD creates the namespace and the Rollout a bit later; `wait` alone
           # fails at once with NotFound, so wait for the object to exist first.
           for i in $(seq 1 60); do kubectl -n zannote-prod get rollout/zannote-prod-api >/dev/null 2>&1 && break; sleep 5; done
+          # The old version is already Healthy, so `wait` alone passed before Argo CD had applied
+          # this commit (#277). Wait for the rollout to carry this image tag first, then for Healthy.
+          for i in $(seq 1 120); do
+            img=$(kubectl -n zannote-prod get rollout/zannote-prod-api -o jsonpath='{.spec.template.spec.containers[0].image}')
+            [ "${img##*:}" = "$SHA" ] && break
+            [ "$i" = 120 ] && { echo "::error::rollout still runs ${img##*:}, not $SHA"; \
+              kubectl -n argocd get application zannote-prod -o jsonpath='op: {.status.operationState.phase} {.status.operationState.message}{"\n"}'; exit 1; }
+            sleep 10
+          done
           kubectl -n zannote-prod wait --for=jsonpath='{.status.phase}'=Healthy rollout/zannote-prod-api --timeout=15m
+          kubectl -n zannote-prod get rs -l app=api -o jsonpath='{range .items[?(@.status.readyReplicas>0)]}{.spec.template.spec.containers[0].image}{"\n"}{end}'
       - name: Public endpoint status (informational)
         # Runs on success and failure: is the domain delegated, are the TLS certificates issued,
         # is ingress-nginx up, and does the site answer at the ingress IP? Never fails the job.
