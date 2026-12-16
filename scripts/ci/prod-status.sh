@@ -44,7 +44,9 @@ echo "--- worker: law library progress"
 kubectl -n "$NS" logs -l app=worker --tail=2000 --max-log-requests=10 2>&1 | grep -E "library|source_ingested" | tail -10 | cut -c1-300 || true
 echo "--- api: why answers were refused (counts only)"
 echo "--- api: payment provider settings (set / empty only, never values) (#292)"
-kubectl -n "$NS" exec deploy/zannote-prod-api -- sh -c 'for k in ZN_POLAR_MODE ZN_POLAR_ACCESS_TOKEN ZN_POLAR_WEBHOOK_SECRET ZN_POLAR_PRODUCT_PRO ZN_POLAR_PRODUCT_TEAM; do v=$(printenv $k); if [ "$k" = ZN_POLAR_MODE ]; then echo "$k=$v"; elif [ -n "$v" ]; then echo "$k: set"; else echo "$k: EMPTY"; fi; done' 2>&1 | cut -c1-120 || true
+API_POD=$(kubectl -n "$NS" get pod -l app=api --field-selector=status.phase=Running -o name 2>/dev/null | head -1)
+# the api is an Argo Rollout, not a Deployment, so pick one of its running pods
+[ -n "$API_POD" ] && kubectl -n "$NS" exec "$API_POD" -- sh -c 'for k in ZN_POLAR_MODE ZN_POLAR_ACCESS_TOKEN ZN_POLAR_WEBHOOK_SECRET ZN_POLAR_PRODUCT_PRO ZN_POLAR_PRODUCT_TEAM; do v=$(printenv $k); if [ "$k" = ZN_POLAR_MODE ]; then echo "$k=$v"; elif [ -n "$v" ]; then echo "$k: set"; else echo "$k: EMPTY"; fi; done' 2>&1 | cut -c1-120 || true
 kubectl -n "$NS" logs -l app=api --tail=2000 --max-log-requests=10 2>&1 | grep -E "checkout_|polar" | tail -8 | cut -c1-300 || true
 kubectl -n "$NS" logs -l app=api --tail=2000 --max-log-requests=10 2>&1 | grep -E "answer_refused|retrieval_insufficient|llm_unavailable|llm_rejected" | tail -10 | cut -c1-300 || true
 
