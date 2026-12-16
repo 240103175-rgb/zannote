@@ -801,6 +801,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/saved-articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Saved
+         * @description The user's saved articles, newest first; `slug` narrows to one law.
+         */
+        get: operations["listSavedArticles"];
+        put?: never;
+        /**
+         * Save Article
+         * @description Keep a library article. Saving the same article again returns the saved one.
+         */
+        post: operations["saveArticle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/saved-articles/{saved_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Saved */
+        delete: operations["deleteSavedArticle"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Saved
+         * @description Change the note; an empty note removes it.
+         */
+        patch: operations["updateSavedArticle"];
+        trace?: never;
+    };
     "/v1/dashboard": {
         parameters: {
             query?: never;
@@ -1293,6 +1338,16 @@ export interface components {
             attention: components["schemas"]["AttentionOut"][];
             /** Activity */
             activity: components["schemas"]["ActivityOut"][];
+            /**
+             * Saved Articles
+             * @default 0
+             */
+            saved_articles: number;
+            /**
+             * Saved
+             * @default []
+             */
+            saved: components["schemas"]["SavedArticleOut"][];
         };
         /** DeleteAccountIn */
         DeleteAccountIn: {
@@ -1755,6 +1810,52 @@ export interface components {
          * @enum {string}
          */
         Role: "owner" | "editor" | "viewer";
+        /** SaveArticleIn */
+        SaveArticleIn: {
+            /** Slug */
+            slug: string;
+            /** Ord */
+            ord: number;
+            /** Note */
+            note?: string | null;
+        };
+        /** SavedArticleList */
+        SavedArticleList: {
+            /** Items */
+            items: components["schemas"]["SavedArticleOut"][];
+        };
+        /** SavedArticleOut */
+        SavedArticleOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Law Slug */
+            law_slug: string;
+            /** Law Title */
+            law_title: string;
+            /** Path */
+            path: string;
+            /** Ord */
+            ord: number;
+            /** Excerpt */
+            excerpt: string;
+            /** Note */
+            note: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** SavedNoteIn */
+        SavedNoteIn: {
+            /** Note */
+            note: string;
+        };
         /** SearchHitOut */
         SearchHitOut: {
             /**
@@ -3686,6 +3787,156 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SearchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listSavedArticles: {
+        parameters: {
+            query?: {
+                slug?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedArticleList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    saveArticle: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveArticleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedArticleOut"];
+                };
+            };
+            /** @description article_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description saved_limit */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteSavedArticle: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                saved_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateSavedArticle: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                saved_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavedNoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedArticleOut"];
                 };
             };
             /** @description Validation Error */

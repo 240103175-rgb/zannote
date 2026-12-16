@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Dialog } from "@/components/Dialog";
-import { ActivityCard, AttentionCard } from "@/components/HomeOverview";
+import { ActivityCard, AttentionCard, SavedCard } from "@/components/HomeOverview";
 import home from "@/components/HomeOverview.module.css";
 import { ErrorLine } from "@/components/ErrorLine";
 import { Loading, Skeleton } from "@/components/Skeleton";
@@ -87,6 +87,7 @@ export default function Notebooks() {
           <div className={home.aside}>
             <PlanAside usage={usage} />
             <ActivityCard d={dash} />
+            <SavedCard d={dash} />
           </div>
         </div>
       </main>
@@ -161,7 +162,7 @@ function RemoveDialog({ nb, meId, onClose, onDone }: { nb: Notebook; meId: strin
 }
 
 const EMPTY_DASH: Dashboard = {
-  notebooks: 0, sources: 0, questions: 0, reviews: 0, open_conflicts: 0, open_not_covered: 0, attention: [], activity: [],
+  notebooks: 0, sources: 0, questions: 0, reviews: 0, open_conflicts: 0, open_not_covered: 0, attention: [], activity: [], saved_articles: 0, saved: [],
 };
 
 function greeting(name: string | undefined): string {

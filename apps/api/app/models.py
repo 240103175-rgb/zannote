@@ -339,6 +339,30 @@ class SiteSetting(Base):
     )
 
 
+class SavedArticle(Base):
+    """A law article a user keeps, with their own note (#294).
+
+    `law_title`, `path` and `excerpt` are a snapshot taken from the library at save time, so the
+    list still reads well if the law is reloaded; `ord` is the article's position for the link.
+    """
+
+    __tablename__ = "saved_article"
+    __table_args__ = (
+        UniqueConstraint("user_id", "law_slug", "path", name="uq_saved_article_user_law_path"),
+        Index("ix_saved_article_user_created", "user_id", "created_at"),
+    )
+    id: Mapped[uuid.UUID] = _uuid()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"))
+    law_slug: Mapped[str] = mapped_column(String(60))
+    law_title: Mapped[str] = mapped_column(Text)
+    path: Mapped[str] = mapped_column(Text)
+    ord: Mapped[int] = mapped_column(Integer)
+    excerpt: Mapped[str] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _now()
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class LibraryLaw(Base):
     """Admin overrides of the built-in law catalog, and laws the admin added (#265).
 

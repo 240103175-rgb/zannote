@@ -6,7 +6,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { UserMenu } from "@/components/UserMenu";
 import { buildToc, type LawArticle } from "@/lib/law";
 import { formatDate } from "@/lib/api/client";
-import { AddLawToNotebook, ArticleTools, FindInLaw, ScrollToArticle } from "../LawTools";
+import { AddLawToNotebook, ArticleTools, FindInLaw, SavedLink, SavedProvider, ScrollToArticle } from "../LawTools";
 import styles from "../library.module.css";
 
 const API = process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -30,6 +30,11 @@ function backHref(from: string | undefined): string {
   return from && from.startsWith("/library") && !from.startsWith("//") ? from : "/library";
 }
 
+function backLabel(back: string): string {
+  if (back === "/library") return "Все законы";
+  return back.startsWith("/library/saved") ? "К сохранённым статьям" : "К результатам поиска";
+}
+
 /** A law read article by article from ZanNote's own database (#270). */
 export default async function LawPage({ params, searchParams }: Props) {
   const { slug } = await params;
@@ -45,7 +50,7 @@ export default async function LawPage({ params, searchParams }: Props) {
         <nav className={styles.crumbs} aria-label="Навигация">
           <Link href="/library">Библиотека</Link><span>›</span><span>{law.title}</span>
         </nav>
-        <Link href={back} className={styles.back} data-testid="law-back">← {back === "/library" ? "Все законы" : "К результатам поиска"}</Link>
+        <Link href={back} className={styles.back} data-testid="law-back">← {backLabel(back)}</Link>
         <header className={styles.lawHead}>
           <h1 data-testid="law-title">{law.title}</h1>
           {law.summary && <p className={styles.lede}>{law.summary}</p>}
@@ -56,7 +61,7 @@ export default async function LawPage({ params, searchParams }: Props) {
           <p className={styles.meta}>
             Текст хранится в ZanNote и может отставать от последней редакции. Для суда и сделок сверяйте с оригиналом.
           </p>
-          <div className={styles.actions}><AddLawToNotebook slug={law.slug} title={law.title} /></div>
+          <div className={styles.actions}><AddLawToNotebook slug={law.slug} title={law.title} /><SavedLink /></div>
         </header>
         <div className={styles.reader}>
           <nav className={styles.toc} aria-label="Оглавление">
@@ -67,6 +72,7 @@ export default async function LawPage({ params, searchParams }: Props) {
               </details>
             ))}
           </nav>
+          <SavedProvider slug={law.slug}>
           <div className={styles.text}>
             <FindInLaw />
             {law.articles.map((a) => (
@@ -79,6 +85,7 @@ export default async function LawPage({ params, searchParams }: Props) {
               </article>
             ))}
           </div>
+          </SavedProvider>
         </div>
         <ScrollToArticle ord={article} />
       </main>

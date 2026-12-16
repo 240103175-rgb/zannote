@@ -6,6 +6,7 @@ import ui from "@/components/ui.module.css";
 import { Loading, Skeleton } from "@/components/Skeleton";
 import type { Dashboard } from "@/lib/api/client";
 import { ACTIVITY_RU, ATTENTION_RU, activityHref, attentionHref, attentionLead, when } from "@/lib/dashboard";
+import { SAVED_PAGE, articleLabel, savedHref } from "@/lib/saved";
 import styles from "./HomeOverview.module.css";
 
 export function AttentionCard({ d }: { d: Dashboard | null }) {
@@ -76,4 +77,35 @@ export function ActivityCard({ d }: { d: Dashboard | null }) {
 function section(path: string): string {
   const parent = path.split(" > ").slice(0, -1).join(" › ");
   return parent ? `${parent} · ` : "";
+}
+
+/** The latest saved law articles (#294); the full list lives in the library. */
+export function SavedCard({ d }: { d: Dashboard | null }) {
+  if (!d) return null;
+  return (
+    <section className={ui.card} aria-labelledby="saved-h" data-testid="home-saved">
+      <div className={ui.cardHead}>
+        <h2 id="saved-h">Сохранённые статьи</h2>
+        {d.saved_articles > 0 && <Link href={SAVED_PAGE} className={ui.linkBtn} data-testid="home-saved-all">Все · {d.saved_articles}</Link>}
+      </div>
+      {d.saved.length === 0 ? (
+        <p className={ui.hint}>
+          Нажмите «☆ Сохранить» у статьи в <Link href="/library">библиотеке законов</Link> — она появится здесь.
+        </p>
+      ) : (
+        <ul className={styles.list}>
+          {d.saved.map((s) => (
+            <li key={s.id}>
+              <Link href={savedHref(s)} className={styles.row} data-testid="home-saved-item">
+                <span className={styles.main}>
+                  <strong className={styles.clamp}>{articleLabel(s.path)}</strong>
+                  <span className={styles.sub}>{s.law_title}{s.note ? ` · ${s.note}` : ""}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
 }

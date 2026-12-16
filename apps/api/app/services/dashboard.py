@@ -24,13 +24,16 @@ from app.models import (
     NotebookMember,
     Question,
     ReviewStatus,
+    SavedArticle,
     Source,
     Verdict,
 )
+from app.services import saved
 from app.services.library import LIBRARY_NOTEBOOK_ID
 
 ATTENTION = 6
 ACTIVITY = 8
+SAVED = 3
 ActivityKind = Literal["question", "source", "review"]
 
 
@@ -64,8 +67,10 @@ class Dashboard:
     reviews: int = 0
     open_conflicts: int = 0
     open_not_covered: int = 0
+    saved_articles: int = 0
     attention: list[Attention] = field(default_factory=list)
     activity: list[Activity] = field(default_factory=list)
+    saved: list[SavedArticle] = field(default_factory=list)
 
 
 def _mine[*Ts](stmt: Select[*Ts], user_id: uuid.UUID) -> Select[*Ts]:
@@ -178,4 +183,6 @@ async def dashboard(session: AsyncSession, user_id: uuid.UUID) -> Dashboard:
     d.reviews = await _count(session, user_id, ContractReview, ContractReview.notebook_id)
     await _attention(session, user_id, d)
     d.activity = await _activity(session, user_id)
+    d.saved = await saved.list_saved(session, user_id, limit=SAVED)
+    d.saved_articles = await saved.count_saved(session, user_id)
     return d

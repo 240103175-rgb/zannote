@@ -1704,6 +1704,154 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/saved-articles:
+    get:
+      tags:
+      - saved
+      summary: List Saved
+      description: The user's saved articles, newest first; `slug` narrows to one law.
+      operationId: listSavedArticles
+      parameters:
+      - name: slug
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 60
+          - type: 'null'
+          title: Slug
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedArticleList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - saved
+      summary: Save Article
+      description: Keep a library article. Saving the same article again returns the saved one.
+      operationId: saveArticle
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveArticleIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedArticleOut'
+        '404':
+          description: article_not_found
+        '409':
+          description: saved_limit
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/saved-articles/{saved_id}:
+    patch:
+      tags:
+      - saved
+      summary: Update Saved
+      description: Change the note; an empty note removes it.
+      operationId: updateSavedArticle
+      parameters:
+      - name: saved_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Saved Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SavedNoteIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedArticleOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - saved
+      summary: Delete Saved
+      operationId: deleteSavedArticle
+      parameters:
+      - name: saved_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Saved Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/dashboard:
     get:
       tags:
@@ -2486,6 +2634,16 @@ components:
             $ref: '#/components/schemas/ActivityOut'
           type: array
           title: Activity
+        saved_articles:
+          type: integer
+          title: Saved Articles
+          default: 0
+        saved:
+          items:
+            $ref: '#/components/schemas/SavedArticleOut'
+          type: array
+          title: Saved
+          default: []
       type: object
       required:
       - notebooks
@@ -3316,6 +3474,99 @@ components:
       - editor
       - viewer
       title: Role
+    SaveArticleIn:
+      properties:
+        slug:
+          type: string
+          maxLength: 60
+          minLength: 1
+          title: Slug
+        ord:
+          type: integer
+          minimum: 0.0
+          title: Ord
+        note:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Note
+      additionalProperties: false
+      type: object
+      required:
+      - slug
+      - ord
+      title: SaveArticleIn
+    SavedArticleList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/SavedArticleOut'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: SavedArticleList
+    SavedArticleOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        law_slug:
+          type: string
+          title: Law Slug
+        law_title:
+          type: string
+          title: Law Title
+        path:
+          type: string
+          title: Path
+        ord:
+          type: integer
+          title: Ord
+        excerpt:
+          type: string
+          title: Excerpt
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Note
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Updated At
+      type: object
+      required:
+      - id
+      - law_slug
+      - law_title
+      - path
+      - ord
+      - excerpt
+      - note
+      - created_at
+      - updated_at
+      title: SavedArticleOut
+    SavedNoteIn:
+      properties:
+        note:
+          type: string
+          maxLength: 2000
+          title: Note
+      additionalProperties: false
+      type: object
+      required:
+      - note
+      title: SavedNoteIn
     SearchHitOut:
       properties:
         kind:

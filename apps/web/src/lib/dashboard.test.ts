@@ -4,7 +4,7 @@ import { activityHref, attentionHref, attentionLead, summary, when } from "./das
 
 const base: Dashboard = {
   notebooks: 1, sources: 2, questions: 1, reviews: 0,
-  open_conflicts: 0, open_not_covered: 0, attention: [], activity: [],
+  open_conflicts: 0, open_not_covered: 0, attention: [], activity: [], saved_articles: 0, saved: [],
 };
 const act = (kind: ActivityItem["kind"], answer_id: string | null = null): ActivityItem => ({
   kind, id: "x1", notebook_id: "nb", notebook_title: "Кадры", title: "t", created_at: "2026-12-16T10:00:00Z", answer_id,
