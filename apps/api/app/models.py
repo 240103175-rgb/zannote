@@ -20,6 +20,7 @@ from sqlalchemy import (
     UniqueConstraint,
     func,
 )
+from sqlalchemy import text as sa_text
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -306,6 +307,18 @@ class ContractReview(Base):
     error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = _now()
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Contract Intelligence Studio (#346): how the review was asked for and what it found out
+    mode: Mapped[str] = mapped_column(
+        String(16), default="comprehensive", server_default="comprehensive"
+    )
+    perspective: Mapped[str] = mapped_column(
+        String(16), default="neutral", server_default="neutral"
+    )
+    focus: Mapped[str | None] = mapped_column(Text)
+    contract_type: Mapped[str | None] = mapped_column(String(24))
+    type_confidence: Mapped[str | None] = mapped_column(String(8))  # high | low
+    type_set_by_user: Mapped[bool] = mapped_column(default=False, server_default=sa_text("false"))
+    stage: Mapped[str] = mapped_column(String(24), default="queued", server_default="queued")
 
 
 class ClauseFinding(Base):
@@ -329,6 +342,87 @@ class ClauseFinding(Base):
     decision: Mapped[str | None] = mapped_column(String(16))
     note: Mapped[str | None] = mapped_column(Text)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # #346: "clause" (a clause of the contract) or "missing" (a provision the contract lacks)
+    kind: Mapped[str] = mapped_column(String(16), default="clause", server_default="clause")
+    severity: Mapped[str | None] = mapped_column(String(16))
+    category: Mapped[str | None] = mapped_column(String(24))
+    confidence: Mapped[str | None] = mapped_column(String(8))
+    consequences: Mapped[str | None] = mapped_column(Text)
+    needs_info: Mapped[str | None] = mapped_column(Text)
+    # deterministic arithmetic shown with the finding: [{"key", "expr", "value", "unit", ...}]
+    calculations: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, default=list, server_default="[]"
+    )
+    edited_text: Mapped[str | None] = mapped_column(Text)  # the user's own wording, AI's kept
+    reject_reason: Mapped[str | None] = mapped_column(Text)
+
+
+class ReviewComment(Base):
+    """A comment on a review: on a finding, on a quoted piece of the contract, or on the whole."""
+
+    __tablename__ = "review_comment"
+    __table_args__ = (Index("ix_review_comment_review", "review_id", "created_at"),)
+    id: Mapped[uuid.UUID] = _uuid()
+    review_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("contract_review.id", ondelete="CASCADE")
+    )
+    finding_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("clause_finding.id", ondelete="CASCADE")
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("app_user.id", ondelete="CASCADE"))
+    body: Mapped[str] = mapped_column(Text)
+    quote: Mapped[str | None] = mapped_column(Text)
+    char_start: Mapped[int | None] = mapped_column(Integer)
+    char_end: Mapped[int | None] = mapped_column(Integer)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _now()
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ReviewVersion(Base):
+    """A snapshot of the working draft: its text and the decisions that produced it.
+
+    The uploaded contract is never changed; a version is the original plus accepted or edited
+    wording. Restoring an old version re-applies its decisions and creates a new version.
+    """
+
+    __tablename__ = "review_version"
+    __table_args__ = (UniqueConstraint("review_id", "n"),)
+    id: Mapped[uuid.UUID] = _uuid()
+    review_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("contract_review.id", ondelete="CASCADE")
+    )
+    n: Mapped[int] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(
+        String(16)
+    )  # initial | accept | edit | bulk | manual | restore
+    label: Mapped[str] = mapped_column(String(200))
+    text: Mapped[str] = mapped_column(Text)
+    decisions: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("app_user.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = _now()
+
+
+class ReviewEvent(Base):
+    """Activity history of a review: who decided, edited, commented, restored, and when."""
+
+    __tablename__ = "review_event"
+    __table_args__ = (Index("ix_review_event_review", "review_id", "created_at"),)
+    id: Mapped[uuid.UUID] = _uuid()
+    review_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("contract_review.id", ondelete="CASCADE")
+    )
+    finding_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("clause_finding.id", ondelete="SET NULL")
+    )
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("app_user.id", ondelete="SET NULL")
+    )
+    action: Mapped[str] = mapped_column(String(24))
+    detail: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    created_at: Mapped[datetime] = _now()
 
 
 class SiteSetting(Base):

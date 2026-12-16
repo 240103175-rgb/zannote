@@ -27,6 +27,7 @@ from app.api.routes import (
     library,
     notebooks,
     questions,
+    review_studio,
     reviews,
     saved,
     search,
@@ -154,6 +155,7 @@ def create_app() -> FastAPI:
         library,
         questions,
         reviews,
+        review_studio,
         search,
         saved,
         dashboard,
@@ -162,6 +164,7 @@ def create_app() -> FastAPI:
         visits,
     ):
         app.include_router(module.router)
+    app.include_router(review_studio.mine)
 
     FastAPIInstrumentor.instrument_app(app, excluded_urls="healthz,readyz,metrics")
     SQLAlchemyInstrumentor().instrument(  # type: ignore[no-untyped-call]

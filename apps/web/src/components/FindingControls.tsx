@@ -14,6 +14,9 @@ export const DECISION_KEY: Record<Finding["decision"], Key> = {
   open: "fd.decOpen",
   accepted: "fd.decAccepted",
   dismissed: "fd.decDismissed",
+  edited: "fd.decEdited",
+  deferred: "fd.decDeferred",
+  verify: "fd.decVerify",
 };
 
 /** Two rows of chips: what the law says about a clause, and what the user decided about it. */
@@ -23,6 +26,8 @@ export function FindingFilters({ findings, filters, onChange }: {
   const { t } = useT();
   const counts = filterCounts(findings, filters);
   // offer the verdicts this review has; a count of 0 under the other filter still shows the chip
+  // the newer statuses (edited, deferred, verify) appear once some finding has one
+  const decisions = DECISION_OPTIONS.filter((d) => ["all", "open", "accepted", "dismissed"].includes(d) || d === filters.decision || findings.some((f) => f.decision === d));
   const verdicts = VERDICT_OPTIONS.filter((v) => v === "all" || v === filters.verdict || findings.some((f) => f.verdict === v));
   return (
     <div className={styles.filters} data-print="hide" data-testid="finding-filters">
@@ -35,7 +40,7 @@ export function FindingFilters({ findings, filters, onChange }: {
         ))}
       </div>
       <div className={styles.chips} role="group" aria-label={t("fd.yourCall")}>
-        {DECISION_OPTIONS.map((d) => (
+        {decisions.map((d) => (
           <button key={d} type="button" className={styles.chip} aria-pressed={filters.decision === d}
             onClick={() => onChange({ ...filters, decision: d })} data-testid={`filter-status-${d}`}>
             {t(DECISION_FILTER_KEY[d])} <span className={styles.chipCount}>{counts.decision[d]}</span>

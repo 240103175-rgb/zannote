@@ -845,7 +845,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Patch Review
+         * @description Correct the contract type the review detected.
+         */
+        patch: operations["patchReview"];
         trace?: never;
     };
     "/v1/notebooks/{notebook_id}/reviews/{review_id}/findings/{finding_id}": {
@@ -863,9 +867,188 @@ export interface paths {
         head?: never;
         /**
          * Decide Finding
-         * @description Accept or dismiss a finding, or reopen it, and keep a personal note on it (#273).
+         * @description Accept, dismiss, edit, defer or flag a finding, or reopen it; keep a note on it.
          */
         patch: operations["decideFinding"];
+        trace?: never;
+    };
+    "/v1/notebooks/{notebook_id}/reviews/{review_id}/findings/bulk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Findings
+         * @description Apply one decision to many findings at once (one activity entry, one version).
+         */
+        post: operations["decideFindings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notebooks/{notebook_id}/reviews/{review_id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Draft */
+        get: operations["getReviewDraft"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notebooks/{notebook_id}/reviews/{review_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Versions */
+        get: operations["listReviewVersions"];
+        put?: never;
+        /**
+         * Create Version
+         * @description Save the current draft as a named version.
+         */
+        post: operations["createReviewVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notebooks/{notebook_id}/reviews/{review_id}/versions/{n}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Version */
+        get: operations["getReviewVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rename Version */
+        patch: operations["renameReviewVersion"];
+        trace?: never;
+    };
+    "/v1/notebooks/{notebook_id}/reviews/{review_id}/versions/{n}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Version
+         * @description Re-apply that version's decisions; the result is saved as a new version.
+         */
+        post: operations["restoreReviewVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notebooks/{notebook_id}/reviews/{review_id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Comments */
+        get: operations["listReviewComments"];
+        put?: never;
+        /**
+         * Add Comment
+         * @description Comment on the review, on a finding, or on a quoted piece of the contract.
+         */
+        post: operations["addReviewComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notebooks/{notebook_id}/reviews/{review_id}/comments/{comment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Comment */
+        delete: operations["deleteReviewComment"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Comment
+         * @description Edit or resolve your own comment.
+         */
+        patch: operations["updateReviewComment"];
+        trace?: never;
+    };
+    "/v1/notebooks/{notebook_id}/reviews/{review_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Events
+         * @description Who decided, edited, commented or restored what, newest first.
+         */
+        get: operations["listReviewEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notebooks/{notebook_id}/reviews/{review_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Review
+         * @description docx — the corrected contract (current draft or a version); report — the review report;
+         *     csv — the findings table.
+         */
+        get: operations["exportReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/search": {
@@ -1159,6 +1342,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List My Reviews
+         * @description Contract reviews from every notebook the user belongs to (the contracts dashboard).
+         */
+        get: operations["listMyReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1366,6 +1569,44 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** BulkDecisionIn */
+        BulkDecisionIn: {
+            /** Finding Ids */
+            finding_ids: string[];
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "open" | "accepted" | "dismissed" | "deferred" | "verify";
+        };
+        /**
+         * CalculationOut
+         * @description Deterministic arithmetic behind a finding: computed by code, never by the model.
+         */
+        CalculationOut: {
+            /** Key */
+            key: string;
+            /** Expr */
+            expr: string;
+            /** Value */
+            value: number;
+            /** Unit */
+            unit?: string | null;
+            /** Limit */
+            limit?: number | null;
+            /** Limit Kind */
+            limit_kind?: string | null;
+            /** Diff */
+            diff?: number | null;
+            /** Ok */
+            ok?: boolean | null;
+            /** Phrase */
+            phrase?: string | null;
+            /** Limit Chunk Id */
+            limit_chunk_id?: string | null;
+            /** Limit Path */
+            limit_path?: string | null;
+        };
         /** CheckoutIn */
         CheckoutIn: {
             /**
@@ -1420,6 +1661,64 @@ export interface components {
             path: string;
             /** Snippet */
             snippet: string;
+            /** Source Uri */
+            source_uri?: string | null;
+        };
+        /** CommentIn */
+        CommentIn: {
+            /** Body */
+            body: string;
+            /** Finding Id */
+            finding_id?: string | null;
+            /** Quote */
+            quote?: string | null;
+            /** Char Start */
+            char_start?: number | null;
+            /** Char End */
+            char_end?: number | null;
+        };
+        /** CommentList */
+        CommentList: {
+            /** Items */
+            items: components["schemas"]["CommentOut"][];
+        };
+        /** CommentOut */
+        CommentOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Finding Id */
+            finding_id: string | null;
+            /** Author */
+            author: string;
+            /** Mine */
+            mine: boolean;
+            /** Body */
+            body: string;
+            /** Quote */
+            quote: string | null;
+            /** Char Start */
+            char_start: number | null;
+            /** Char End */
+            char_end: number | null;
+            /** Resolved */
+            resolved: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** CommentPatch */
+        CommentPatch: {
+            /** Body */
+            body?: string | null;
+            /** Resolved */
+            resolved?: boolean | null;
         };
         /** DashboardOut */
         DashboardOut: {
@@ -1466,6 +1765,44 @@ export interface components {
             display_name: string;
         };
         /**
+         * DraftOut
+         * @description The working draft: the original text with accepted and edited wording applied.
+         */
+        DraftOut: {
+            /** Original */
+            original: string;
+            /** Draft */
+            draft: string;
+        };
+        /** EventList */
+        EventList: {
+            /** Items */
+            items: components["schemas"]["EventOut"][];
+        };
+        /** EventOut */
+        EventOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Action */
+            action: string;
+            /** Finding Id */
+            finding_id: string | null;
+            /** Actor */
+            actor: string | null;
+            /** Detail */
+            detail: {
+                [key: string]: unknown;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
          * FakePaymentIn
          * @description Test-mode checkout. The card number never reaches the server: only its last 4 digits.
          */
@@ -1507,21 +1844,49 @@ export interface components {
              * @default open
              * @enum {string}
              */
-            decision: "open" | "accepted" | "dismissed";
+            decision: "open" | "accepted" | "dismissed" | "edited" | "deferred" | "verify";
             /** Note */
             note?: string | null;
             /** Decided At */
             decided_at?: string | null;
+            /**
+             * Kind
+             * @default clause
+             * @enum {string}
+             */
+            kind: "clause" | "missing";
+            /** Severity */
+            severity?: string | null;
+            /** Category */
+            category?: string | null;
+            /** Confidence */
+            confidence?: string | null;
+            /** Consequences */
+            consequences?: string | null;
+            /** Needs Info */
+            needs_info?: string | null;
+            /** Calculations */
+            calculations?: components["schemas"]["CalculationOut"][];
+            /** Edited Text */
+            edited_text?: string | null;
+            /** Reject Reason */
+            reject_reason?: string | null;
         };
         /**
          * FindingPatch
          * @description Change the decision and/or the note; a field left out stays as it is, "" clears the note.
+         *
+         *     "edited" needs `edited_text` (in this request or saved before); `reject_reason` is optional.
          */
         FindingPatch: {
             /** Decision */
-            decision?: ("open" | "accepted" | "dismissed") | null;
+            decision?: ("open" | "accepted" | "dismissed" | "edited" | "deferred" | "verify") | null;
             /** Note */
             note?: string | null;
+            /** Edited Text */
+            edited_text?: string | null;
+            /** Reject Reason */
+            reject_reason?: string | null;
         };
         /** FunnelOut */
         FunnelOut: {
@@ -1824,6 +2189,11 @@ export interface components {
              * @default 0
              */
             unchecked: number;
+            /**
+             * Missing
+             * @default 0
+             */
+            missing: number;
             /** Error */
             error?: string | null;
             /**
@@ -1833,16 +2203,75 @@ export interface components {
             created_at: string;
             /** Finished At */
             finished_at?: string | null;
+            /**
+             * Mode
+             * @default comprehensive
+             * @enum {string}
+             */
+            mode: "quick" | "comprehensive" | "compliance" | "negotiation" | "custom";
+            /**
+             * Perspective
+             * @default neutral
+             * @enum {string}
+             */
+            perspective: "neutral" | "employee" | "employer" | "customer" | "provider" | "tenant" | "landlord" | "buyer" | "seller";
+            /** Focus */
+            focus?: string | null;
+            /** Contract Type */
+            contract_type?: ("employment" | "service" | "lease" | "purchase" | "supply" | "loan" | "nda" | "partnership" | "contractor" | "other") | null;
+            /** Type Confidence */
+            type_confidence?: ("high" | "low") | null;
+            /**
+             * Type Set By User
+             * @default false
+             */
+            type_set_by_user: boolean;
+            /**
+             * Stage
+             * @default queued
+             */
+            stage: string;
+            /** By Severity */
+            by_severity?: {
+                [key: string]: number;
+            };
+            /** By Decision */
+            by_decision?: {
+                [key: string]: number;
+            };
+            /** Notebook Id */
+            notebook_id?: string | null;
+            /** Notebook Title */
+            notebook_title?: string | null;
             /** Findings */
             findings: components["schemas"]["FindingOut"][];
         };
-        /** ReviewIn */
+        /**
+         * ReviewIn
+         * @description What to check and how: mode, whose side, an optional focus and a corrected contract type.
+         */
         ReviewIn: {
             /**
              * Source Id
              * Format: uuid
              */
             source_id: string;
+            /**
+             * Mode
+             * @default comprehensive
+             * @enum {string}
+             */
+            mode: "quick" | "comprehensive" | "compliance" | "negotiation" | "custom";
+            /**
+             * Perspective
+             * @default neutral
+             * @enum {string}
+             */
+            perspective: "neutral" | "employee" | "employer" | "customer" | "provider" | "tenant" | "landlord" | "buyer" | "seller";
+            /** Focus */
+            focus?: string | null;
+            /** Contract Type */
+            contract_type?: ("employment" | "service" | "lease" | "purchase" | "supply" | "loan" | "nda" | "partnership" | "contractor" | "other") | null;
         };
         /** ReviewList */
         ReviewList: {
@@ -1893,6 +2322,11 @@ export interface components {
              * @default 0
              */
             unchecked: number;
+            /**
+             * Missing
+             * @default 0
+             */
+            missing: number;
             /** Error */
             error?: string | null;
             /**
@@ -1902,6 +2336,57 @@ export interface components {
             created_at: string;
             /** Finished At */
             finished_at?: string | null;
+            /**
+             * Mode
+             * @default comprehensive
+             * @enum {string}
+             */
+            mode: "quick" | "comprehensive" | "compliance" | "negotiation" | "custom";
+            /**
+             * Perspective
+             * @default neutral
+             * @enum {string}
+             */
+            perspective: "neutral" | "employee" | "employer" | "customer" | "provider" | "tenant" | "landlord" | "buyer" | "seller";
+            /** Focus */
+            focus?: string | null;
+            /** Contract Type */
+            contract_type?: ("employment" | "service" | "lease" | "purchase" | "supply" | "loan" | "nda" | "partnership" | "contractor" | "other") | null;
+            /** Type Confidence */
+            type_confidence?: ("high" | "low") | null;
+            /**
+             * Type Set By User
+             * @default false
+             */
+            type_set_by_user: boolean;
+            /**
+             * Stage
+             * @default queued
+             */
+            stage: string;
+            /** By Severity */
+            by_severity?: {
+                [key: string]: number;
+            };
+            /** By Decision */
+            by_decision?: {
+                [key: string]: number;
+            };
+            /** Notebook Id */
+            notebook_id?: string | null;
+            /** Notebook Title */
+            notebook_title?: string | null;
+        };
+        /**
+         * ReviewPatch
+         * @description Correct the detected contract type (it is used by the next review of this contract).
+         */
+        ReviewPatch: {
+            /**
+             * Contract Type
+             * @enum {string}
+             */
+            contract_type: "employment" | "service" | "lease" | "purchase" | "supply" | "loan" | "nda" | "partnership" | "contractor" | "other";
         };
         /**
          * ReviewStatus
@@ -2241,6 +2726,58 @@ export interface components {
          * @enum {string}
          */
         Verdict: "conflict" | "compliant" | "not_covered" | "unchecked";
+        /** VersionDetailOut */
+        VersionDetailOut: {
+            /** N */
+            n: number;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decisions */
+            decisions: number;
+            /** Text */
+            text: string;
+        };
+        /** VersionIn */
+        VersionIn: {
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+        };
+        /** VersionList */
+        VersionList: {
+            /** Items */
+            items: components["schemas"]["VersionOut"][];
+        };
+        /** VersionOut */
+        VersionOut: {
+            /** N */
+            n: number;
+            /** Kind */
+            kind: string;
+            /** Label */
+            label: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decisions */
+            decisions: number;
+        };
+        /** VersionRename */
+        VersionRename: {
+            /** Label */
+            label: string;
+        };
         /** VisitIn */
         VisitIn: {
             /**
@@ -4007,6 +4544,44 @@ export interface operations {
             };
         };
     };
+    patchReview: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                notebook_id: string;
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     decideFinding: {
         parameters: {
             query?: never;
@@ -4033,6 +4608,477 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decideFindings: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                notebook_id: string;
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkDecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getReviewDraft: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                notebook_id: string;
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listReviewVersions: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                notebook_id: string;
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    createReviewVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                notebook_id: string;
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getReviewVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                notebook_id: string;
+                review_id: string;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    renameReviewVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                notebook_id: string;
+                review_id: string;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionRename"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restoreReviewVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                notebook_id: string;
+                review_id: string;
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listReviewComments: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                notebook_id: string;
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    addReviewComment: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                notebook_id: string;
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deleteReviewComment: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                notebook_id: string;
+                review_id: string;
+                comment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    updateReviewComment: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                notebook_id: string;
+                review_id: string;
+                comment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listReviewEvents: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                notebook_id: string;
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exportReview: {
+        parameters: {
+            query?: {
+                format?: "docx" | "report" | "csv";
+                version?: number | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                notebook_id: string;
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file to download */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": unknown;
+                    "text/csv": unknown;
                 };
             };
             /** @description Validation Error */
@@ -4604,6 +5650,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listMyReviews: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewList"];
+                };
             };
             /** @description Validation Error */
             422: {

@@ -1748,12 +1748,60 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - reviews
+      summary: Patch Review
+      description: Correct the contract type the review detected.
+      operationId: patchReview
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Review Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewPatch'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewDetailOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/notebooks/{notebook_id}/reviews/{review_id}/findings/{finding_id}:
     patch:
       tags:
       - reviews
       summary: Decide Finding
-      description: Accept or dismiss a finding, or reopen it, and keep a personal note on it (#273).
+      description: Accept, dismiss, edit, defer or flag a finding, or reopen it; keep a note on it.
       operationId: decideFinding
       parameters:
       - name: notebook_id
@@ -1798,6 +1846,643 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReviewDetailOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/reviews/{review_id}/findings/bulk:
+    post:
+      tags:
+      - reviews
+      summary: Decide Findings
+      description: Apply one decision to many findings at once (one activity entry, one version).
+      operationId: decideFindings
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Review Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkDecisionIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewDetailOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/reviews/{review_id}/draft:
+    get:
+      tags:
+      - reviews
+      summary: Get Draft
+      operationId: getReviewDraft
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Review Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/reviews/{review_id}/versions:
+    get:
+      tags:
+      - reviews
+      summary: List Versions
+      operationId: listReviewVersions
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Review Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VersionList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - reviews
+      summary: Create Version
+      description: Save the current draft as a named version.
+      operationId: createReviewVersion
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Review Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VersionOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/reviews/{review_id}/versions/{n}:
+    get:
+      tags:
+      - reviews
+      summary: Get Version
+      operationId: getReviewVersion
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Review Id
+      - name: n
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: N
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VersionDetailOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - reviews
+      summary: Rename Version
+      operationId: renameReviewVersion
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Review Id
+      - name: n
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: N
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VersionRename'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VersionOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/reviews/{review_id}/versions/{n}/restore:
+    post:
+      tags:
+      - reviews
+      summary: Restore Version
+      description: Re-apply that version's decisions; the result is saved as a new version.
+      operationId: restoreReviewVersion
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Review Id
+      - name: n
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: N
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewDetailOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/reviews/{review_id}/comments:
+    get:
+      tags:
+      - reviews
+      summary: List Comments
+      operationId: listReviewComments
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Review Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    post:
+      tags:
+      - reviews
+      summary: Add Comment
+      description: Comment on the review, on a finding, or on a quoted piece of the contract.
+      operationId: addReviewComment
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Review Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/reviews/{review_id}/comments/{comment_id}:
+    patch:
+      tags:
+      - reviews
+      summary: Update Comment
+      description: Edit or resolve your own comment.
+      operationId: updateReviewComment
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Review Id
+      - name: comment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Comment Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentPatch'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - reviews
+      summary: Delete Comment
+      operationId: deleteReviewComment
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Review Id
+      - name: comment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Comment Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/reviews/{review_id}/events:
+    get:
+      tags:
+      - reviews
+      summary: List Events
+      description: Who decided, edited, commented or restored what, newest first.
+      operationId: listReviewEvents
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Review Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 100
+          title: Limit
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/reviews/{review_id}/export:
+    get:
+      tags:
+      - reviews
+      summary: Export Review
+      description: 'docx — the corrected contract (current draft or a version); report — the review report;
+
+        csv — the findings table.'
+      operationId: exportReview
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Review Id
+      - name: format
+        in: query
+        required: false
+        schema:
+          enum:
+          - docx
+          - report
+          - csv
+          type: string
+          default: docx
+          title: Format
+      - name: version
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            minimum: 1
+          - type: 'null'
+          title: Version
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: The file to download
+          content:
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document: {}
+            text/csv: {}
         '422':
           description: Validation Error
           content:
@@ -2332,6 +3017,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/reviews:
+    get:
+      tags:
+      - reviews
+      summary: List My Reviews
+      description: Contract reviews from every notebook the user belongs to (the contracts dashboard).
+      operationId: listMyReviews
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
 components:
   schemas:
     ActivityOut:
@@ -2673,6 +3396,90 @@ components:
       required:
       - file
       title: Body_uploadSourceFile
+    BulkDecisionIn:
+      properties:
+        finding_ids:
+          items:
+            type: string
+            format: uuid
+          type: array
+          maxItems: 500
+          minItems: 1
+          title: Finding Ids
+        decision:
+          type: string
+          enum:
+          - open
+          - accepted
+          - dismissed
+          - deferred
+          - verify
+          title: Decision
+      additionalProperties: false
+      type: object
+      required:
+      - finding_ids
+      - decision
+      title: BulkDecisionIn
+    CalculationOut:
+      properties:
+        key:
+          type: string
+          title: Key
+        expr:
+          type: string
+          title: Expr
+        value:
+          type: number
+          title: Value
+        unit:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Unit
+        limit:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Limit
+        limit_kind:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Limit Kind
+        diff:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Diff
+        ok:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Ok
+        phrase:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Phrase
+        limit_chunk_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Limit Chunk Id
+        limit_path:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Limit Path
+      type: object
+      required:
+      - key
+      - expr
+      - value
+      title: CalculationOut
+      description: 'Deterministic arithmetic behind a finding: computed by code, never by the model.'
     CheckoutIn:
       properties:
         plan:
@@ -2750,6 +3557,11 @@ components:
         snippet:
           type: string
           title: Snippet
+        source_uri:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source Uri
       type: object
       required:
       - chunk_id
@@ -2758,6 +3570,133 @@ components:
       - path
       - snippet
       title: CitationOut
+    CommentIn:
+      properties:
+        body:
+          type: string
+          maxLength: 4000
+          minLength: 1
+          title: Body
+        finding_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Finding Id
+        quote:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Quote
+        char_start:
+          anyOf:
+          - type: integer
+            minimum: 0.0
+          - type: 'null'
+          title: Char Start
+        char_end:
+          anyOf:
+          - type: integer
+            minimum: 0.0
+          - type: 'null'
+          title: Char End
+      additionalProperties: false
+      type: object
+      required:
+      - body
+      title: CommentIn
+    CommentList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/CommentOut'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: CommentList
+    CommentOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        finding_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Finding Id
+        author:
+          type: string
+          title: Author
+        mine:
+          type: boolean
+          title: Mine
+        body:
+          type: string
+          title: Body
+        quote:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Quote
+        char_start:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Char Start
+        char_end:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Char End
+        resolved:
+          type: boolean
+          title: Resolved
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Updated At
+      type: object
+      required:
+      - id
+      - finding_id
+      - author
+      - mine
+      - body
+      - quote
+      - char_start
+      - char_end
+      - resolved
+      - created_at
+      - updated_at
+      title: CommentOut
+    CommentPatch:
+      properties:
+        body:
+          anyOf:
+          - type: string
+            maxLength: 4000
+            minLength: 1
+          - type: 'null'
+          title: Body
+        resolved:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Resolved
+      additionalProperties: false
+      type: object
+      title: CommentPatch
     DashboardOut:
       properties:
         notebooks:
@@ -2837,6 +3776,68 @@ components:
       required:
       - email
       title: DevLoginIn
+    DraftOut:
+      properties:
+        original:
+          type: string
+          title: Original
+        draft:
+          type: string
+          title: Draft
+      type: object
+      required:
+      - original
+      - draft
+      title: DraftOut
+      description: 'The working draft: the original text with accepted and edited wording applied.'
+    EventList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/EventOut'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: EventList
+    EventOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        action:
+          type: string
+          title: Action
+        finding_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Finding Id
+        actor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Actor
+        detail:
+          additionalProperties: true
+          type: object
+          title: Detail
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - action
+      - finding_id
+      - actor
+      - detail
+      - created_at
+      title: EventOut
     FakePaymentIn:
       properties:
         plan:
@@ -2899,6 +3900,9 @@ components:
           - open
           - accepted
           - dismissed
+          - edited
+          - deferred
+          - verify
           title: Decision
           default: open
         note:
@@ -2912,6 +3916,53 @@ components:
             format: date-time
           - type: 'null'
           title: Decided At
+        kind:
+          type: string
+          enum:
+          - clause
+          - missing
+          title: Kind
+          default: clause
+        severity:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Severity
+        category:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Category
+        confidence:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Confidence
+        consequences:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Consequences
+        needs_info:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Needs Info
+        calculations:
+          items:
+            $ref: '#/components/schemas/CalculationOut'
+          type: array
+          title: Calculations
+        edited_text:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Edited Text
+        reject_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reject Reason
       type: object
       required:
       - id
@@ -2932,6 +3983,9 @@ components:
             - open
             - accepted
             - dismissed
+            - edited
+            - deferred
+            - verify
           - type: 'null'
           title: Decision
         note:
@@ -2940,11 +3994,26 @@ components:
             maxLength: 2000
           - type: 'null'
           title: Note
+        edited_text:
+          anyOf:
+          - type: string
+            maxLength: 4000
+          - type: 'null'
+          title: Edited Text
+        reject_reason:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Reject Reason
       additionalProperties: false
       type: object
       title: FindingPatch
-      description: Change the decision and/or the note; a field left out stays as it is, "" clears the
+      description: 'Change the decision and/or the note; a field left out stays as it is, "" clears the
         note.
+
+
+        "edited" needs `edited_text` (in this request or saved before); `reject_reason` is optional.'
     FunnelOut:
       properties:
         items:
@@ -3502,6 +4571,10 @@ components:
           type: integer
           title: Unchecked
           default: 0
+        missing:
+          type: integer
+          title: Missing
+          default: 0
         error:
           anyOf:
           - type: string
@@ -3517,6 +4590,88 @@ components:
             format: date-time
           - type: 'null'
           title: Finished At
+        mode:
+          type: string
+          enum:
+          - quick
+          - comprehensive
+          - compliance
+          - negotiation
+          - custom
+          title: Mode
+          default: comprehensive
+        perspective:
+          type: string
+          enum:
+          - neutral
+          - employee
+          - employer
+          - customer
+          - provider
+          - tenant
+          - landlord
+          - buyer
+          - seller
+          title: Perspective
+          default: neutral
+        focus:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Focus
+        contract_type:
+          anyOf:
+          - type: string
+            enum:
+            - employment
+            - service
+            - lease
+            - purchase
+            - supply
+            - loan
+            - nda
+            - partnership
+            - contractor
+            - other
+          - type: 'null'
+          title: Contract Type
+        type_confidence:
+          anyOf:
+          - type: string
+            enum:
+            - high
+            - low
+          - type: 'null'
+          title: Type Confidence
+        type_set_by_user:
+          type: boolean
+          title: Type Set By User
+          default: false
+        stage:
+          type: string
+          title: Stage
+          default: queued
+        by_severity:
+          additionalProperties:
+            type: integer
+          type: object
+          title: By Severity
+        by_decision:
+          additionalProperties:
+            type: integer
+          type: object
+          title: By Decision
+        notebook_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Notebook Id
+        notebook_title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notebook Title
         findings:
           items:
             $ref: '#/components/schemas/FindingOut'
@@ -3540,10 +4695,59 @@ components:
           type: string
           format: uuid
           title: Source Id
+        mode:
+          type: string
+          enum:
+          - quick
+          - comprehensive
+          - compliance
+          - negotiation
+          - custom
+          title: Mode
+          default: comprehensive
+        perspective:
+          type: string
+          enum:
+          - neutral
+          - employee
+          - employer
+          - customer
+          - provider
+          - tenant
+          - landlord
+          - buyer
+          - seller
+          title: Perspective
+          default: neutral
+        focus:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Focus
+        contract_type:
+          anyOf:
+          - type: string
+            enum:
+            - employment
+            - service
+            - lease
+            - purchase
+            - supply
+            - loan
+            - nda
+            - partnership
+            - contractor
+            - other
+          - type: 'null'
+          title: Contract Type
+      additionalProperties: false
       type: object
       required:
       - source_id
       title: ReviewIn
+      description: 'What to check and how: mode, whose side, an optional focus and a corrected contract
+        type.'
     ReviewList:
       properties:
         items:
@@ -3595,6 +4799,10 @@ components:
           type: integer
           title: Unchecked
           default: 0
+        missing:
+          type: integer
+          title: Missing
+          default: 0
         error:
           anyOf:
           - type: string
@@ -3610,6 +4818,88 @@ components:
             format: date-time
           - type: 'null'
           title: Finished At
+        mode:
+          type: string
+          enum:
+          - quick
+          - comprehensive
+          - compliance
+          - negotiation
+          - custom
+          title: Mode
+          default: comprehensive
+        perspective:
+          type: string
+          enum:
+          - neutral
+          - employee
+          - employer
+          - customer
+          - provider
+          - tenant
+          - landlord
+          - buyer
+          - seller
+          title: Perspective
+          default: neutral
+        focus:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Focus
+        contract_type:
+          anyOf:
+          - type: string
+            enum:
+            - employment
+            - service
+            - lease
+            - purchase
+            - supply
+            - loan
+            - nda
+            - partnership
+            - contractor
+            - other
+          - type: 'null'
+          title: Contract Type
+        type_confidence:
+          anyOf:
+          - type: string
+            enum:
+            - high
+            - low
+          - type: 'null'
+          title: Type Confidence
+        type_set_by_user:
+          type: boolean
+          title: Type Set By User
+          default: false
+        stage:
+          type: string
+          title: Stage
+          default: queued
+        by_severity:
+          additionalProperties:
+            type: integer
+          type: object
+          title: By Severity
+        by_decision:
+          additionalProperties:
+            type: integer
+          type: object
+          title: By Decision
+        notebook_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Notebook Id
+        notebook_title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notebook Title
       type: object
       required:
       - id
@@ -3622,6 +4912,28 @@ components:
       - created_at
       title: ReviewOut
       description: Summary of a contract review; `clause_done / clause_total` drives the progress bar.
+    ReviewPatch:
+      properties:
+        contract_type:
+          type: string
+          enum:
+          - employment
+          - service
+          - lease
+          - purchase
+          - supply
+          - loan
+          - nda
+          - partnership
+          - contractor
+          - other
+          title: Contract Type
+      additionalProperties: false
+      type: object
+      required:
+      - contract_type
+      title: ReviewPatch
+      description: Correct the detected contract type (it is used by the next review of this contract).
     ReviewStatus:
       type: string
       enum:
@@ -4180,6 +5492,94 @@ components:
       - not_covered
       - unchecked
       title: Verdict
+    VersionDetailOut:
+      properties:
+        n:
+          type: integer
+          title: N
+        kind:
+          type: string
+          title: Kind
+        label:
+          type: string
+          title: Label
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        decisions:
+          type: integer
+          title: Decisions
+        text:
+          type: string
+          title: Text
+      type: object
+      required:
+      - n
+      - kind
+      - label
+      - created_at
+      - decisions
+      - text
+      title: VersionDetailOut
+    VersionIn:
+      properties:
+        label:
+          type: string
+          maxLength: 200
+          title: Label
+          default: ''
+      additionalProperties: false
+      type: object
+      title: VersionIn
+    VersionList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/VersionOut'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: VersionList
+    VersionOut:
+      properties:
+        n:
+          type: integer
+          title: N
+        kind:
+          type: string
+          title: Kind
+        label:
+          type: string
+          title: Label
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        decisions:
+          type: integer
+          title: Decisions
+      type: object
+      required:
+      - n
+      - kind
+      - label
+      - created_at
+      - decisions
+      title: VersionOut
+    VersionRename:
+      properties:
+        label:
+          type: string
+          maxLength: 200
+          title: Label
+      additionalProperties: false
+      type: object
+      required:
+      - label
+      title: VersionRename
     VisitIn:
       properties:
         visitor_id:

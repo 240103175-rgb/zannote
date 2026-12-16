@@ -18,7 +18,7 @@ describe("finding filters", () => {
 
   it("counts each option against the other filter", () => {
     const c = filterCounts(items, { verdict: "conflict", decision: "all" });
-    expect(c.decision).toEqual({ all: 2, open: 1, accepted: 1, dismissed: 0 });
+    expect(c.decision).toEqual({ all: 2, open: 1, accepted: 1, dismissed: 0, edited: 0, deferred: 0, verify: 0 });
     expect(c.verdict.all).toBe(4);
     expect(c.verdict.compliant).toBe(1);
   });
