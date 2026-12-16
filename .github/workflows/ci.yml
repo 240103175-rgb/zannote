@@ -43,6 +43,8 @@ jobs:
         run: uv run python -m evals.run --min-grounding 0.95 --min-citation-accuracy 0.9
       - name: Contract-review evals (labelled clauses; numeric recall, 0 false conflicts)
         run: uv run python -m evals.review_run
+      - name: Studio benchmark (hand-labelled contracts; deterministic layers)
+        run: uv run python -m evals.studio_run
 
   web:
     runs-on: ubuntu-latest

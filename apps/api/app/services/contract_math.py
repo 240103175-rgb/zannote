@@ -26,9 +26,16 @@ from typing import Any
 
 from app.integrations.fake_judge import Amount, _comparable, amounts, limits, parse_number
 
+HOUR = r"(?:2[0-3]|[01]?\d)"  # "22" before "2": the longer hour wins
 TIME_RANGE = re.compile(
-    r"(?:\bс\s+|\b)(?P<h1>[01]?\d|2[0-3])(?:[:.](?P<m1>[0-5]\d))?\s*(?:ч\.?|час\w*)?\s*"
-    r"(?:до|–|—|-|по)\s*(?P<h2>[01]?\d|2[0-3])(?:[:.](?P<m2>[0-5]\d))?",
+    rf"(?:\bс\s+|\b)(?P<h1>{HOUR})(?:[:.](?P<m1>[0-5]\d))?\s*(?:ч\.?|час\w*)?\s*"
+    rf"(?:до|–|—|-|по)\s*(?P<h2>{HOUR})(?:[:.](?P<m2>[0-5]\d))?(?!\d)",
+    re.I,
+)
+# Kazakh: "сағат 08:00-ден 20:00-ге дейін", "9-дан 18-ге дейін"
+TIME_RANGE_KK = re.compile(
+    rf"\b(?P<h1>{HOUR})(?:[:.](?P<m1>[0-5]\d))?\s*-?\s*(?:ден|тен|дан|тан)\s+"
+    rf"(?P<h2>{HOUR})(?:[:.](?P<m2>[0-5]\d))?\s*-?\s*(?:ге|ке|ға|қа)?\s+дейін",
     re.I,
 )
 BREAK_RX = re.compile(r"перерыв\w*|үзіліс\w*", re.I)
@@ -46,6 +53,9 @@ DAYS_NUM = re.compile(
     r"(?P<n>[1-7]|[а-яё]+)\s*(?:-?ти\s*)?(?:рабоч\w+\s+)?(?:дн\w*|день|күн\w*)\s+(?:в|на)\s+неделю",
     re.I,
 )
+# Kazakh: "аптасына алты күн", "аптасына 5 күн"
+KK_NUM = {"төрт": 4, "бес": 5, "алты": 6, "жеті": 7}
+DAYS_KK = re.compile(r"аптасына\s+(?P<n>[1-7]|төрт|бес|алты|жеті)\s+(?:жұмыс\s+)?күн", re.I)
 WEEKDAYS = ["понедельник", "вторник", "сред", "четверг", "пятниц", "суббот", "воскресен"]
 DAY_SPAN = re.compile(r"с\s+(понедельник\w*)\s+по\s+(\w+)", re.I)
 DATE_RX = re.compile(r"\b(?P<d>[0-3]?\d)\.(?P<m>[01]?\d)\.(?P<y>(?:19|20)\d\d)\b")
@@ -113,6 +123,9 @@ def _days_per_week(text: str) -> int | None:
     for stem, n in DAYS_WORDS.items():
         if stem in low:
             return n
+    if kk := DAYS_KK.search(text):
+        word = kk.group("n").lower()
+        return int(word) if word.isdigit() else KK_NUM[word]
     for m in DAYS_NUM.finditer(text):
         num = parse_number([m.group("n")])
         if num is not None and 1 <= num[0] <= 7:
@@ -131,12 +144,16 @@ def _clock_like(m: re.Match[str]) -> bool:
     if m.group("m1") or m.group("m2") or "час" in m.group(0).lower():
         return True
     h1, h2 = int(m.group("h1")), int(m.group("h2"))
-    return " до " in f" {m.group(0).lower()} " and 5 <= h1 <= 12 and 12 <= h2 <= 23
+    words = f" {m.group(0).lower()} "
+    return (" до " in words or "дейін" in words) and 5 <= h1 <= 12 and 12 <= h2 <= 23
 
 
 def find_schedule(text: str) -> Schedule | None:
     """The working day of the contract: the first plausible time range (2–16 hours long)."""
-    for m in TIME_RANGE.finditer(text):
+    found = sorted(
+        [*TIME_RANGE.finditer(text), *TIME_RANGE_KK.finditer(text)], key=lambda m: m.start()
+    )
+    for m in found:
         start = int(m.group("h1")) * 60 + int(m.group("m1") or 0)
         end = int(m.group("h2")) * 60 + int(m.group("m2") or 0)
         if not _clock_like(m) or not 120 <= end - start <= 16 * 60:

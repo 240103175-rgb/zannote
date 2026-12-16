@@ -53,6 +53,20 @@ def test_schedule_variants_and_false_positives() -> None:
     assert cm.find_schedule("см. п. 3.1 - 3.4 и выплаты с 1 по 5 число") is None
 
 
+def test_kazakh_and_dotted_schedules() -> None:
+    kk = cm.find_schedule(
+        "Жұмыс уақыты сағат 08:00-ден 20:00-ге дейін, түскі үзіліс 1 сағат, аптасына алты күн."
+    )
+    assert kk is not None and (kk.daily_hours, kk.days, kk.weekly_hours) == (11, 6, 66)
+    long_day = cm.find_schedule("Режим работы 10.00–22.00 без перерыва, пять дней в неделю.")
+    assert long_day is not None and long_day.weekly_hours == 60
+
+
+def test_position_named_as_in_the_capacity_of() -> None:
+    text = "ТРУДОВОЙ ДОГОВОР 1. Работник принимается на работу в качестве водителя."
+    assert "position" not in [t.key for t in missing_topics("employment", text)]
+
+
 def test_reversed_term_is_an_internal_contradiction() -> None:
     (calc,) = cm.term_calcs("Договор действует с 01.02.2026 по 31.01.2026.")
     assert calc["value"] == -1 and calc["ok"] is False

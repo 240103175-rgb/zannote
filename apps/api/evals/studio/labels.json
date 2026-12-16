@@ -1,0 +1,82 @@
+{
+  "_doc": "Hand labels, written before the first eval run. weekly: expected weekly hours (null = no schedule); over_limit: schedule exceeds the 40 h norm; internal: a reversed term; missing: employment provisions the contract really lacks (only those Статья 28 requires and the studio covers). emp_minimal_ru states the job as 'в качестве водителя', so position is present.",
+  "contracts": {
+    "emp_overtime_ru.txt": {
+      "type": "employment",
+      "weekly": 57,
+      "over_limit": true,
+      "internal": false,
+      "missing": [
+        "workplace",
+        "term",
+        "start_date",
+        "conditions",
+        "termination"
+      ]
+    },
+    "emp_clean_ru.txt": {
+      "type": "employment",
+      "weekly": 40,
+      "over_limit": false,
+      "internal": false,
+      "missing": []
+    },
+    "emp_overtime_kk.txt": {
+      "type": "employment",
+      "weekly": 66,
+      "over_limit": true,
+      "internal": false,
+      "missing": [
+        "workplace",
+        "term",
+        "start_date",
+        "conditions",
+        "termination",
+        "liability"
+      ]
+    },
+    "emp_minimal_ru.txt": {
+      "type": "employment",
+      "weekly": 40,
+      "over_limit": false,
+      "internal": false,
+      "missing": [
+        "workplace",
+        "term",
+        "start_date",
+        "conditions",
+        "duties",
+        "termination",
+        "liability"
+      ]
+    },
+    "service_reversed.txt": {
+      "type": "service",
+      "weekly": null,
+      "over_limit": false,
+      "internal": true,
+      "missing": []
+    },
+    "lease.txt": {
+      "type": "lease",
+      "weekly": null,
+      "over_limit": false,
+      "internal": false,
+      "missing": []
+    },
+    "nda.txt": {
+      "type": "nda",
+      "weekly": null,
+      "over_limit": false,
+      "internal": false,
+      "missing": []
+    },
+    "supply.txt": {
+      "type": "supply",
+      "weekly": null,
+      "over_limit": false,
+      "internal": false,
+      "missing": []
+    }
+  }
+}
