@@ -37,7 +37,7 @@ NS=observability
 HOOK=$(kubectl -n $NS get secret oncall-webhook -o jsonpath='{.data.token}' | base64 -d)
 kubectl -n $NS create secret generic oncall-responder --dry-run=client -o yaml \
   --from-literal=GEMINI_API_KEY="$GEM" --from-literal=GH_READ_TOKEN="$GH" \
-  --from-literal=ONCALL_TG_TOKEN="$TG" --from-literal=ONCALL_TG_CHAT="<id группы>" \
+  --from-literal=ONCALL_TG_TOKEN="$TG" --from-literal=ONCALL_TG_CHAT="-5373144972" \
   --from-literal=ONCALL_WEBHOOK_TOKEN="$HOOK" | kubectl apply -f -
 kubectl -n $NS create secret generic oncall-telegram --dry-run=client -o yaml \
   --from-literal=token="$TG" | kubectl apply -f -
@@ -46,9 +46,10 @@ kubectl -n $NS rollout restart deploy/oncall-responder
 kubectl -n $NS rollout status deploy/oncall-responder
 ```
 
-Запасной канал без ИИ: вписать id группы вместо `-1000000000000` в
-`infra/observability/kube-prometheus-stack.values.yaml` и применить `helm upgrade` из
-`infra/bootstrap.sh`.
+Запасной канал без ИИ: id группы уже вписан в
+`infra/observability/kube-prometheus-stack.values.yaml`, осталось применить `helm upgrade` для
+`kube-prometheus-stack` из `infra/bootstrap.sh`. Если группа станет супергруппой, id сменится:
+обновить его там и в `ONCALL_TG_CHAT`.
 
 ## 4. Проверить
 - Написать боту небольшую настоящую задачу → в ответ приходят issue, PR и ссылка на dev.

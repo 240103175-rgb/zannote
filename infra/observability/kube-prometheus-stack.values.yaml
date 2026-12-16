@@ -33,7 +33,7 @@ alertmanager:
       - name: telegram-direct
         telegram_configs:
           - bot_token_file: /etc/alertmanager/secrets/oncall-telegram/token
-            chat_id: -1000000000000           # team chat id
+            chat_id: -5373144972              # group "ZanNote Alerts" (an id, not a secret)
             parse_mode: ""
             send_resolved: true
   alertmanagerSpec:
