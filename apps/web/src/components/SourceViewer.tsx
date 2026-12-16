@@ -70,7 +70,7 @@ export function SourceViewer({ notebookId, selected, onClose }: {
       <div className={styles.head}>
         <div>
           <p className={styles.doc}>{selected.citation.source_title}</p>
-          <h2 className={styles.path}>{selected.citation.path.replaceAll(" > ", ", ")}</h2>
+          <h2 className={`${styles.path} selectable`}>{selected.citation.path.replaceAll(" > ", ", ")}</h2>
         </div>
         <button type="button" className="btn btn-quiet" onClick={close}>{t("common.close")}</button>
       </div>

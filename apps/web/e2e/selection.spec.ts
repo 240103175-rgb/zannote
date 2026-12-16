@@ -36,3 +36,21 @@ test("controls and card links are not selectable, content text is", async ({ pag
   await para.click({ clickCount: 3 });
   expect((await page.evaluate(() => window.getSelection()?.toString() ?? "")).trim().length).toBeGreaterThan(10);
 });
+
+/** #321 follow-up: a drag across the landing hero highlights nothing; a law's text still copies. */
+test("the landing page does not highlight on a stray drag", async ({ page }) => {
+  await page.goto("/");
+  const h1 = page.locator("h1").first();
+  const box = (await h1.boundingBox())!;
+  await page.mouse.move(box.x + 4, box.y + 4);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width, box.y + box.height + 200, { steps: 10 });
+  await page.mouse.up();
+  expect(await page.evaluate(() => window.getSelection()?.toString() ?? "")).toBe("");
+  await h1.dblclick();
+  expect(await page.evaluate(() => window.getSelection()?.toString() ?? "")).toBe("");
+
+  await page.goto("/pricing");
+  await page.locator("h1").dblclick();
+  expect(await page.evaluate(() => window.getSelection()?.toString() ?? "")).toBe("");
+});

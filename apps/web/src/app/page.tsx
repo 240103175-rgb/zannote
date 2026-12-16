@@ -36,7 +36,8 @@ export default async function Landing() {
           />
         }
       />
-      <main id="main">
+      {/* #321: a marketing page has nothing to copy — a stray drag highlights nothing */}
+      <main id="main" className="noselect">
         {/* #301: the night band — forest black, an emerald glow, the five panels */}
         <div className={styles.night}>
           <Snowfall rgb="221, 237, 229" count={40} />
