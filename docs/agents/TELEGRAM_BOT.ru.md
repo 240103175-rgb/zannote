@@ -14,19 +14,28 @@
    Личный id покажет @RawDataBot.
 
 ## 2. Задачи с телефона
-На компьютере с репозиторием, `gh auth login` и входом в Claude Code:
+Нужны: права на запись в репозиторий, платный тариф Claude с Claude Code, токен бота, свой id.
 
-```bash
-cd agents && uv sync
-export ORCH_REPO=$(git rev-parse --show-toplevel)
-read -rs DEVBOT_TOKEN && export DEVBOT_TOKEN        # вставить токен, Enter
-read -rs GEMINI_API_KEY && export GEMINI_API_KEY    # нужен только для голосовых
-export DEVBOT_ALLOWED_CHATS=<личный id>             # несколько — через запятую
-uv run python -m telegram_devbot.bot
-```
+1. Репозиторий на GitHub → **Code → Codespaces → Create codespace on main**. Подождать, пока
+   откроется редактор с терминалом внизу.
+2. В терминале:
+   ```bash
+   bash scripts/devbot.sh
+   ```
+3. Скрипт попросит войти в GitHub и Claude Code, затем вставить токен (он не отображается) и id.
+4. Когда появится `@zannote_dev_bot is listening`, написать боту задачу в личный чат.
 
-Компьютер не выключать, пока бот нужен. Команды: текст или голосовое — новая задача,
-`/status <run>`, `/approve <run>` — в прод, `/decline <run>` — отклонить.
+Вкладку не закрывать: без действий Codespace засыпает, и бот останавливается. Увеличить время:
+GitHub → Settings → Codespaces → Default idle timeout → 240 минут. После работы остановить Codespace,
+чтобы не тратить бесплатные часы.
+
+Голосовые: перед запуском выполнить `read -rs GEMINI_API_KEY && export GEMINI_API_KEY` и вставить ключ.
+
+Команды боту: текст или голосовое — новая задача, `/status <run>`, `/approve <run>` — **в прод**,
+`/decline <run>` — отклонить.
+
+Лимиты на задачу: 4 итерации, 400 тыс. токенов (без чтения кэша) и $3. Если бот пишет «Нужен
+человек», причина указана в сообщении, подробности: `cd agents && uv run python -m orchestrator.cli show <run>`.
 
 ## 3. Алерты прода
 Нужен `kubectl` с доступом к кластеру.

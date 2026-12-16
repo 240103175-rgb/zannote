@@ -74,20 +74,20 @@ class ClaudeCodeAgent:
             args += ["--allowedTools", tools]
         if model or self.default_model:
             args += ["--model", str(model or self.default_model)]
-        res = sh(args, cwd, timeout=3600)
         try:
-            data: dict[str, Any] = json.loads(res.out[res.out.find("{") :])
+            p = subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=3600)
+        except subprocess.TimeoutExpired:
+            return AgentResult("timeout after 3600s: claude", 0, 0.0, False)
+        try:
+            # stdout only and uncut: a warning on stderr or a long reply must not break the JSON
+            data: dict[str, Any] = json.loads(p.stdout[p.stdout.find("{") :])
         except ValueError:
-            return AgentResult(res.out, 0, 0.0, False)
+            return AgentResult((p.stdout + p.stderr)[-12_000:], 0, 0.0, False)
         usage = data.get("usage", {})
+        # Cache reads re-count the same context on every turn and cost a tenth: they are left to
+        # the dollar budget, or one normal dev session would spend the whole token budget.
         tokens = sum(
-            int(usage.get(k, 0))
-            for k in (
-                "input_tokens",
-                "output_tokens",
-                "cache_creation_input_tokens",
-                "cache_read_input_tokens",
-            )
+            int(usage.get(k, 0)) for k in ("input_tokens", "output_tokens", "cache_creation_input_tokens")
         )
         return AgentResult(
             str(data.get("result", "")),
@@ -168,36 +168,26 @@ class GitHub:
             out = sh(["gh", "pr", "view", branch, "--json", "url", "-q", ".url"], wt).out.strip()
         return out.splitlines()[-1] if out else ""
 
+    def _last_dev_deploy(self) -> int:
+        cmd = "gh run list --workflow deploy-dev.yml --event workflow_dispatch --limit 1"
+        out = sh([*cmd.split(), "--json", "databaseId", "-q", ".[0].databaseId"], self.repo).out.strip()
+        return int(out) if out.isdigit() else 0
+
     def dispatch_dev_deploy(self, branch: str) -> ShellResult:
+        before = self._last_dev_deploy()
         r = sh(["gh", "workflow", "run", "deploy-dev.yml", "-f", f"ref={branch}"], self.repo)
         if not r.ok:
             return r
-        run_id = ""
+        run_id = before
         for _ in range(20):  # the dispatched run takes a few seconds to appear
             time.sleep(3)
-            run_id = sh(
-                [
-                    "gh",
-                    "run",
-                    "list",
-                    "--workflow",
-                    "deploy-dev.yml",
-                    "--branch",
-                    branch,
-                    "--limit",
-                    "1",
-                    "--json",
-                    "databaseId",
-                    "-q",
-                    ".[0].databaseId",
-                ],
-                self.repo,
-            ).out.strip()
-            if run_id.isdigit():
+            # The run belongs to main (the workflow's ref), not to the branch it deploys.
+            run_id = self._last_dev_deploy()
+            if run_id > before:
                 break
-        if not run_id.isdigit():
+        if run_id <= before:
             return ShellResult(1, "deploy-dev run did not start")
-        return sh(["gh", "run", "watch", run_id, "--exit-status"], self.repo, timeout=1800)
+        return sh(["gh", "run", "watch", str(run_id), "--exit-status"], self.repo, timeout=1800)
 
     def merge(self, branch: str) -> ShellResult:
         return sh(["gh", "pr", "merge", branch, "--squash", "--delete-branch"], self.repo)

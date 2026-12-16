@@ -1,3 +1,4 @@
+import logging
 from typing import Any
 
 import httpx
@@ -63,3 +64,29 @@ def test_failed_transcription_is_answered_and_starts_nothing(devbot: Any) -> Non
 def test_strangers_cannot_start_a_run(devbot: Any) -> None:
     devbot.handle({"message": {"chat": {"id": 8}, "text": "удали всё"}})
     assert devbot.runner.started == []
+
+
+def test_token_never_reaches_the_log_or_the_agents(monkeypatch: pytest.MonkeyPatch) -> None:
+    """httpx logs request URLs at INFO, and Telegram URLs contain the token."""
+    monkeypatch.setenv("DEVBOT_TOKEN", "123:secret")
+    seen: dict[str, Any] = {}
+
+    class Polling:
+        def __init__(self, tg: Any) -> None:
+            seen["env"] = bot.os.environ.get("DEVBOT_TOKEN")
+
+        def poll(self) -> None:
+            seen["polled"] = True
+
+    monkeypatch.setattr(bot, "DevBot", Polling)
+    monkeypatch.setattr(bot.Telegram, "call", lambda self, method, **_: {"username": "zannote_dev_bot"})
+    bot.main()
+    assert seen == {"env": None, "polled": True}  # agents inherit the environment
+    assert not logging.getLogger("httpx").isEnabledFor(logging.INFO)
+
+
+def test_wrong_token_stops_with_a_clear_message(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DEVBOT_TOKEN", "123:wrong")
+    monkeypatch.setattr(bot.Telegram, "call", lambda self, method, **_: None)
+    with pytest.raises(SystemExit, match="BotFather"):
+        bot.main()
