@@ -109,7 +109,7 @@ async def register(
 ) -> SessionOut:
     email = _norm(body.email)
     ip = request.client.host if request.client else "-"
-    await enforce(request.app.state.redis, f"register:{ip}", 20)
+    await enforce(request.app.state.redis, f"register:{ip}", settings.register_limit_per_minute)
     if await _by_email(session, email) is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "email_taken")
     user = AppUser(
