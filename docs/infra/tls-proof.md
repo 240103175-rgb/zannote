@@ -22,4 +22,6 @@ network load balancer (#173, applied with terraform), and certificates stayed pe
 cert-manager's HTTP-01 self-check used public resolvers. The in-cluster resolver answered SERVFAIL
 for the newly delegated zone (#198).
 
-Screenshot for the deck: open the live report links above and save it as `docs/infra/tls-proof.png`.
+Screenshot of the zannote.kz report, assessed 16.12.2026 05:10 UTC (10:10 UTC+5):
+
+![SSL Labs report for zannote.kz: A+](tls-proof.png)
