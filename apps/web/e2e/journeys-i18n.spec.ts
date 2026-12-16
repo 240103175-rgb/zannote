@@ -115,6 +115,23 @@ for (const lang of ["kk", "en"] as const) {
       await page.getByTestId("filter-status-accepted").click();
       await expect(page.getByTestId("finding")).toHaveCount(1);
       await expectNoRussian(page, lang, "review filtered by decision");
+
+      // #348: the studio speaks the same language
+      await page.getByTestId("open-studio").click();
+      await expect(page.getByTestId("studio")).toHaveAttribute("data-status", "done");
+      await expect(page.getByTestId("ov-issues")).toContainText(t("st.ovIssues"));
+      await expectNoRussian(page, lang, "studio");
+      await page.getByTestId("studio-item").first().click();
+      await expect(page.getByTestId("studio-inspector")).toBeVisible();
+      await expectNoRussian(page, lang, "studio inspector");
+      await page.getByTestId("studio-tab-versions").click();
+      await expect(page.getByTestId("version-item").first()).toBeVisible();
+      await page.getByTestId("studio-tab-activity").click();
+      await expect(page.getByTestId("event").first()).toBeVisible();
+      await expectNoRussian(page, lang, "studio activity");
+      await page.goto("/app/contracts");
+      await expect(page.getByTestId("contract-row")).toHaveCount(1);
+      await expectNoRussian(page, lang, "contracts list");
     });
 
     test(`${lang}: library, law page, account, pricing, sign out and in`, async ({ page }) => {

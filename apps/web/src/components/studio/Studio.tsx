@@ -1,0 +1,273 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { SiteHeader } from "@/components/SiteHeader";
+import { UserMenu } from "@/components/UserMenu";
+import { ErrorLine } from "@/components/ErrorLine";
+import { Loading, Skeleton } from "@/components/Skeleton";
+import { api, errorText, type Finding, type Notebook, type ReviewDetail } from "@/lib/api/client";
+import { useT } from "@/lib/i18n/client";
+import type { Key } from "@/lib/i18n/core";
+import { toast } from "@/lib/toast";
+import { ALL, byRisk, matches, step, type StudioFilter } from "@/lib/studio";
+import { NavList } from "./NavList";
+import { DocView, type View } from "./DocView";
+import { Inspector } from "./Inspector";
+import { ActivityPanel, CommentsPanel, VersionsPanel } from "./Panels";
+import { Overview, Toolbar } from "./Toolbar";
+import styles from "./Studio.module.css";
+
+export type Patch = { decision?: Finding["decision"]; edited_text?: string; reject_reason?: string; note?: string };
+export type Ctx = {
+  notebookId: string;
+  review: ReviewDetail;
+  canEdit: boolean;
+  path: { notebook_id: string; review_id: string };
+  decide: (f: Finding, patch: Patch, undoable?: boolean) => Promise<boolean>;
+  bulk: (ids: string[], decision: "accepted" | "dismissed" | "deferred") => Promise<void>;
+  reload: () => Promise<void>;
+  setReview: (r: ReviewDetail) => void;
+};
+
+type Tab = "finding" | "versions" | "activity" | "comments";
+type Pane = "list" | "doc" | "inspect";
+
+const DECISION_STATUS: Record<Finding["decision"], Key> = {
+  open: "fd.decOpen",
+  accepted: "fd.decAccepted",
+  dismissed: "fd.decDismissed",
+  edited: "fd.decEdited",
+  deferred: "fd.decDeferred",
+  verify: "fd.decVerify",
+};
+export const statusKey = (d: Finding["decision"]) => DECISION_STATUS[d];
+const PANE_LABEL: Record<Pane, Key> = { list: "st.mList", doc: "st.mDoc", inspect: "st.mInspect" };
+const TAB_LABEL: Record<Tab, Key> = { finding: "st.tabFinding", versions: "st.tabVersions", comments: "st.tabComments", activity: "st.tabActivity" };
+
+function TabRow<V extends string>({ className, labels, value, onChange, testid }: {
+  className?: string; labels: Record<V, Key>; value: V; onChange: (v: V) => void; testid: string;
+}) {
+  const { t } = useT();
+  return (
+    <div className={className} role="tablist">
+      {(Object.keys(labels) as V[]).map((v) => (
+        <button key={v} type="button" role="tab" aria-selected={value === v} onClick={() => onChange(v)}
+          data-testid={`${testid}-${v}`}>
+          {t(labels[v])}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function RightPanel({ ctx, tab, setTab, selected, rev, original, findings, select }: {
+  ctx: Ctx; tab: Tab; setTab: (t: Tab) => void; selected: Finding | null; rev: number; original: string;
+  findings: Finding[]; select: (id: string) => void;
+}) {
+  const { t } = useT();
+  const body: Record<Tab, () => React.ReactNode> = {
+    finding: () => <Inspector ctx={ctx} f={selected} key={selected?.id ?? "none"} />,
+    versions: () => <VersionsPanel ctx={ctx} rev={rev} original={original} />,
+    comments: () => <CommentsPanel ctx={ctx} rev={rev} findings={findings} onSelect={select} />,
+    activity: () => <ActivityPanel ctx={ctx} rev={rev} findings={findings} />,
+  };
+  return (
+    <aside className={styles.right} aria-label={t("st.inspector")}>
+      <TabRow className={styles.tabs} labels={TAB_LABEL} value={tab} onChange={setTab} testid="studio-tab" />
+      {body[tab]()}
+    </aside>
+  );
+}
+
+function MissingScreen({ notebookId }: { notebookId: string }) {
+  const { t } = useT();
+  return (
+    <>
+      <SiteHeader right={<UserMenu />} />
+      <main id="main" className="wrap" style={{ paddingTop: 64, maxWidth: 560 }}>
+        <h1>{t("st.title")}</h1>
+        <p className="muted" data-testid="studio-missing">{t("st.notFound")}</p>
+        <Link href={`/app/n/${notebookId}?tab=review`}>{t("st.back")}</Link>
+      </main>
+    </>
+  );
+}
+
+function LoadingScreen() {
+  const { t } = useT();
+  return (
+    <>
+      <SiteHeader right={<UserMenu />} />
+      <main id="main" className="wrap" style={{ paddingTop: 40 }}>
+        <Loading label={t("st.loading")} style={{ display: "grid", gap: 14 }}>
+          <Skeleton w="40%" h={28} />
+          <Skeleton w="100%" h={90} />
+          <Skeleton w="100%" h={320} />
+        </Loading>
+      </main>
+    </>
+  );
+}
+
+/**
+ * The Contract Intelligence Studio (#348): navigation on the left, the contract in the middle,
+ * the legal analysis of the selected clause on the right. Every number, status and version on
+ * screen comes from the API; nothing here is simulated.
+ */
+export function Studio({ notebookId, reviewId }: { notebookId: string; reviewId: string }) {
+  const { t } = useT();
+  const path = useMemo(() => ({ notebook_id: notebookId, review_id: reviewId }), [notebookId, reviewId]);
+  const { nb, review, setReview, missing, draft, loadDraft, load, rev, bump } = useReviewData(path, notebookId);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<StudioFilter>(ALL);
+  const [view, setView] = useState<View>("doc");
+  const [tab, setTab] = useState<Tab>("finding");
+  const [pane, setPane] = useState<Pane>("doc");
+  const [err, setErr] = useState<string | null>(null);
+  const { decide, bulk } = useDecisions(path, setReview, bump, loadDraft, setErr);
+  // a deep link (?finding=<id>) from the dashboard or the old report opens that finding
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("finding");
+    if (id) setSelectedId(id);
+  }, []);
+  const select = useCallback((id: string) => {
+    setSelectedId(id);
+    setTab("finding");
+    setPane("inspect");
+    const q = new URLSearchParams(window.location.search);
+    q.set("finding", id);
+    window.history.replaceState(null, "", `?${q}`);
+  }, []);
+
+  const findings = useMemo(() => (review ? byRisk(review.findings) : []), [review]);
+  const shown = useMemo(() => findings.filter((f) => matches(f, filter)), [findings, filter]);
+  const selected = findings.find((f) => f.id === selectedId) ?? null;
+
+  useJK(shown, selectedId, select);
+
+  if (missing) return <MissingScreen notebookId={notebookId} />;
+  if (!review) return <LoadingScreen />;
+
+  const reload = async () => { await Promise.all([load(), loadDraft()]); bump(); };
+  const canEdit = nb?.role === "owner" || nb?.role === "editor";
+  const ctx: Ctx = { notebookId, review, canEdit, path, decide, bulk, reload, setReview };
+  return (
+    <>
+      <SiteHeader right={<UserMenu extra={<Link href="/app/contracts" className="hide-sm">{t("st.contracts")}</Link>} />} />
+      <main id="main" className={styles.studio} data-testid="studio" data-status={review.status}>
+        <Toolbar ctx={ctx} view={view} setView={setView} draft={draft} />
+        <Overview review={review} findings={findings} onPick={(severity) => setFilter({ ...ALL, severity })} />
+        <ErrorLine text={err} />
+        <TabRow className={styles.mobileTabs} labels={PANE_LABEL} value={pane} onChange={setPane} testid="studio-pane" />
+        <div className={styles.columns} data-pane={pane}>
+          <NavList ctx={ctx} all={findings} shown={shown} filter={filter} setFilter={setFilter}
+            selectedId={selectedId} onSelect={select} />
+          <DocView review={review} draft={draft} view={view} selectedId={selectedId} onSelect={select} />
+          <RightPanel ctx={ctx} tab={tab} setTab={setTab} selected={selected} rev={rev}
+            original={draft?.original ?? ""} findings={findings} select={select} />
+        </div>
+        <p className={`muted ${styles.disclaimer}`}>{t("rv.disclaimer")}</p>
+      </main>
+    </>
+  );
+}
+
+type Path = { notebook_id: string; review_id: string };
+
+/** The review, its working draft and the notebook role; polls while the worker runs. */
+function useReviewData(path: Path, notebookId: string) {
+  const [nb, setNb] = useState<Notebook | null>(null);
+  const [review, setReview] = useState<ReviewDetail | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [draft, setDraft] = useState<{ original: string; draft: string } | null>(null);
+  const [rev, setRev] = useState(0); // bumps after every change: panels reload versions and activity
+  const bump = useCallback(() => setRev((n) => n + 1), []);
+  const load = useCallback(async () => {
+    const { data, response } = await api.GET("/v1/notebooks/{notebook_id}/reviews/{review_id}", { params: { path } });
+    if (data) setReview(data);
+    else if (response.status === 404) setMissing(true);
+  }, [path]);
+  const loadDraft = useCallback(async () => {
+    const { data } = await api.GET("/v1/notebooks/{notebook_id}/reviews/{review_id}/draft", { params: { path } });
+    if (data) setDraft(data);
+  }, [path]);
+
+  useEffect(() => {
+    void load();
+    void loadDraft();
+    void api.GET("/v1/notebooks/{notebook_id}", { params: { path: { notebook_id: notebookId } } })
+      .then(({ data }) => { if (data) setNb(data); });
+  }, [load, loadDraft, notebookId]);
+
+  // live stage and progress while the worker runs: real counters from the API, no fake bar
+  const running = review?.status === "queued" || review?.status === "running";
+  useEffect(() => {
+    if (!running) return;
+    const h = setTimeout(() => void load(), 1200);
+    return () => clearTimeout(h);
+  }, [running, review, load]);
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    if (wasRunning.current && review?.status === "done") void loadDraft();
+    wasRunning.current = running;
+  }, [running, review?.status, loadDraft]);
+
+  return { nb, review, setReview, missing, draft, loadDraft, load, rev, bump };
+}
+
+/** Decisions with undo, and bulk decisions; every change reloads the draft and the panels. */
+function useDecisions(
+  path: Path, setReview: (r: ReviewDetail) => void, bump: () => void, loadDraft: () => Promise<void>,
+  setErr: (e: string | null) => void,
+) {
+  const { t } = useT();
+  const decide = useCallback(async (f: Finding, patch: Patch, undoable = true): Promise<boolean> => {
+    setErr(null);
+    const before: Patch = { decision: f.decision };
+    const { data, error } = await api.PATCH("/v1/notebooks/{notebook_id}/reviews/{review_id}/findings/{finding_id}", {
+      params: { path: { ...path, finding_id: f.id } }, body: patch,
+    });
+    if (error) { setErr(errorText(error)); return false; }
+    setReview(data);
+    bump();
+    void loadDraft();
+    if (undoable && patch.decision && patch.decision !== f.decision) {
+      toast(t("st.decided", { status: t(statusKey(patch.decision)) }), {
+        label: t("st.undo"),
+        run: async () => { await decide({ ...f, decision: patch.decision! }, before, false); },
+      });
+    }
+    return true;
+  }, [path, loadDraft, t, bump, setReview, setErr]);
+
+  const bulk = useCallback(async (ids: string[], decision: "accepted" | "dismissed" | "deferred") => {
+    setErr(null);
+    const { data, error } = await api.POST("/v1/notebooks/{notebook_id}/reviews/{review_id}/findings/bulk", {
+      params: { path }, body: { finding_ids: ids, decision },
+    });
+    if (error) return setErr(errorText(error));
+    setReview(data);
+    bump();
+    void loadDraft();
+    toast(t("st.bulkDone", { n: ids.length }));
+  }, [path, loadDraft, t, bump, setReview, setErr]);
+
+  return { decide, bulk };
+}
+
+/** Keyboard: J / K walk through the visible findings (not while typing). */
+function useJK(shown: Finding[], selectedId: string | null, select: (id: string) => void) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey || el?.closest("input, textarea, select, [contenteditable]")) return;
+      const k = e.key.toLowerCase();
+      if (k !== "j" && k !== "k") return;
+      const next = step(shown, selectedId, k === "j" ? 1 : -1);
+      if (next) { e.preventDefault(); select(next.id); }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [shown, selectedId, select]);
+}

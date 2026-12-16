@@ -6,6 +6,7 @@ import { dashboard } from "./messages/dashboard";
 import { errors } from "./messages/errors";
 import { landing } from "./messages/landing";
 import { library } from "./messages/library";
+import { studio } from "./messages/studio";
 import { workspace } from "./messages/workspace";
 
 export type Entry = readonly [ru: string, kk: string, en: string];
@@ -19,4 +20,5 @@ export const MESSAGES = {
   ...account,
   ...library,
   ...workspace,
+  ...studio,
 } as const satisfies Record<string, Entry>;
