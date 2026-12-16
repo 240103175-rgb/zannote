@@ -55,22 +55,28 @@ HYBRID_SQL = text(
         FROM chunk WHERE notebook_id = :nb AND source_id <> ALL(CAST(:excl AS uuid[]))
           AND CAST(:usevec AS boolean) AND embedding IS NOT NULL
         ORDER BY embedding <=> CAST(:qvec AS vector) LIMIT :k
-    ), scope AS MATERIALIZED (
-        SELECT id, tsv,
-               CASE WHEN text ~ '^(Статья [0-9]|[0-9-]+-бап)'
-                    THEN to_tsvector('simple', split_part(text, E'\\n', 1)) END AS heading
-        FROM chunk WHERE notebook_id = :nb AND source_id <> ALL(CAST(:excl AS uuid[]))
-    ), hit AS (
-        SELECT s.id, t.term, ts_rank(s.tsv, t.q, 1) AS tf, coalesce(s.heading @@ t.q, false) AS head
-        FROM (
-            SELECT term, to_tsquery('simple', term) AS q FROM unnest(CAST(:terms AS text[])) term
-        ) t JOIN scope s ON s.tsv @@ t.q
+    ), scope AS MATERIALIZED (  -- `||` unpacks a compressed tsv once instead of once per term
+        SELECT id, tsv || ''::tsvector AS tsv FROM chunk
+        WHERE notebook_id = :nb AND source_id <> ALL(CAST(:excl AS uuid[]))
+    ), term AS (
+        SELECT t AS term, to_tsquery('simple', t) AS q FROM unnest(CAST(:terms AS text[])) t
+    ), hit AS MATERIALIZED (
+        SELECT s.id, t.term, t.q, ts_rank(s.tsv, t.q, 1) AS tf
+        FROM scope s JOIN term t ON s.tsv @@ t.q
     ), idf AS (
         SELECT term, ln(1 + ((SELECT count(*) FROM scope) - count(*) + 0.5) / (count(*) + 0.5)) AS w
         FROM hit GROUP BY term
+    ), body AS (
+        SELECT h.id, sum(i.w * h.tf) AS score
+        FROM hit h JOIN idf i USING (term) GROUP BY h.id ORDER BY score DESC, h.id LIMIT 3 * :k
+    ), head AS MATERIALIZED (  -- headings are parsed for the shortlist only: that is the slow part
+        SELECT b.id, to_tsvector('simple', split_part(c.text, E'\\n', 1)) AS tsv
+        FROM body b JOIN chunk c USING (id) WHERE c.text ~ '^(Статья [0-9]|[0-9-]+-бап)'
     ), scored AS (
-        SELECT h.id, sum(i.w * (h.tf + CASE WHEN h.head THEN :head_bonus ELSE 0 END)) AS score
-        FROM hit h JOIN idf i USING (term) GROUP BY h.id
+        SELECT b.id, b.score + coalesce((
+            SELECT sum(i.w) FROM head d JOIN term t ON d.tsv @@ t.q JOIN idf i USING (term)
+            WHERE d.id = b.id), 0) * :head_bonus AS score
+        FROM body b
     ), fts AS (
         SELECT id, NULL::float AS sim, row_number() OVER (ORDER BY score DESC, id) AS r
         FROM scored ORDER BY score DESC, id LIMIT :k

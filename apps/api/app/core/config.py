@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
     # 2.5-flash is closed to new API keys (Google 404, Dec 2026); this is Google's named successor.
     gemini_model: str = "gemini-3.5-flash-lite"
+    # Asked once when the main model is overloaded or out of quota (limits are per model); empty
+    # turns it off (#286).
+    gemini_fallback_model: str = "gemini-3.5-flash"
     # Library laws the worker embeds (comma-separated slugs, see services/library.py). The free
     # Gemini key has a small embedding quota shared with user uploads and questions, so only
     # laws listed here are seeded; big codes can be added once the key has a paid quota.
