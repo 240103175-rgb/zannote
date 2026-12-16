@@ -26,4 +26,25 @@ describe("resilientFetch", () => {
     vi.useRealTimers();
     expect(errorText(await res.json())).toMatch(/не ответил вовремя/);
   });
+
+  it("#317: a WAF's HTML 403 is not blamed on the connection", async () => {
+    const waf = async () => new Response("<html><center>403 Forbidden</center></html>", { status: 403, headers: { "Content-Type": "text/html" } });
+    const res = await resilientFetch(req("/v1/notebooks/x", "DELETE"), waf);
+    expect(res.status).toBe(403);
+    const text = errorText(await res.json());
+    expect(text).toMatch(/отклонил/);
+    expect(text).not.toMatch(/соединени|связи/);
+  });
+
+  it("#317: JSON answers and successes pass through untouched", async () => {
+    const ok = await resilientFetch(req("/v1/notebooks/x", "DELETE"), async () => new Response(null, { status: 204 }));
+    expect(ok.status).toBe(204);
+    const api = await resilientFetch(req("/v1/notebooks/x", "DELETE"), async () =>
+      new Response(JSON.stringify({ detail: "notebook_not_found" }), { status: 404, headers: { "Content-Type": "application/json" } }));
+    expect(errorText(await api.json())).toMatch(/Блокнот не найден/);
+  });
+
+  it("#317: an unknown error never says 'check your connection'", () => {
+    expect(errorText({})).not.toMatch(/соединени/);
+  });
 });

@@ -59,6 +59,12 @@ metadata:
     nginx.ingress.kubernetes.io/enable-cors: "true"
     nginx.ingress.kubernetes.io/cors-allow-origin: {{ printf "https://%s" (index $.Values.hosts.web 0) | quote }}
     nginx.ingress.kubernetes.io/cors-allow-credentials: "true"
+    # #317: the controller's OWASP CRS allows only GET/HEAD/POST/OPTIONS (rule 911100), which
+    # turned every PATCH/DELETE into an nginx 403 page. The API needs PUT/PATCH/DELETE; the rest
+    # of the CRS stays on.
+    nginx.ingress.kubernetes.io/modsecurity-snippet: |
+      SecRuleRemoveById 911100
+      SecAction "id:1000317,phase:1,pass,nolog,t:none,setvar:'tx.allowed_methods=GET HEAD POST OPTIONS PUT PATCH DELETE'"
     {{- if $prefix }}
     nginx.ingress.kubernetes.io/use-regex: "true"
     nginx.ingress.kubernetes.io/rewrite-target: /$2
