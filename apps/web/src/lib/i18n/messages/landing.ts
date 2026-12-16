@@ -43,7 +43,7 @@ export const landing = {
   ],
 
   "home.how": ["Как работает", "Қалай жұмыс істейді", "How it works"],
-  "home.festive": ["С наступающим {year}! Жаңа жылыңыз құтты болсын!", "{year} жыл құтты болсын! С наступающим!", "Happy New Year {year}! Жаңа жылыңыз құтты болсын!"],
+  "home.festive": ["С наступающим {year}! Жаңа жылыңыз құтты болсын!", "{year} жыл құтты болсын! С наступающим!", "Happy New Year {year}!"],
   "home.festiveText": ["Конец года — время продлевать договоры.", "Жыл соңы — шарттарды ұзарту уақыты.", "The end of the year is when contracts get renewed."],
   "home.festiveLink": ["Проверьте их до 31 декабря", "Оларды 31 желтоқсанға дейін тексеріңіз", "Check them before 31 December"],
   "home.eyebrow": ["Право Казахстана · ответы со ссылкой на статью", "Қазақстан құқығы · бапқа сілтемемен жауаптар", "Kazakhstan law · answers that cite the article"],
@@ -126,6 +126,7 @@ export const landing = {
   "cs.employee": ["Работник", "Қызметкер", "Employee"],
   "cs.stamp": ["Печать: проверено ZanNote, 2 замечания", "Мөр: ZanNote тексерді, 2 ескерту", "Stamp: checked by ZanNote, 2 findings"],
   "cs.stampWord": ["ЗАМЕЧАНИЯ", "ЕСКЕРТУ", "FINDINGS"],
+  "cs.stampRing": ["ТЕКСЕРІЛДІ ★ ПРОВЕРЕНО ★ ZANNOTE ★", "ТЕКСЕРІЛДІ ★ ПРОВЕРЕНО ★ ZANNOTE ★", "CHECKED ★ ZANNOTE ★ CHECKED ★"],
   "lc.src": ["Трудовой кодекс РК", "ҚР Еңбек кодексі", "Labour Code of Kazakhstan"],
   "lc.h36": ["Статья 36, пункт 2", "36-бап, 2-тармақ", "Article 36, paragraph 2"],
   "lc.t36a": ["Испытательный срок включается в трудовой стаж работника и", "Сынақ мерзімі қызметкердің еңбек өтіліне қосылады және", "The probation period counts toward the employee's length of service and"],

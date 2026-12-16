@@ -95,7 +95,7 @@ function SourceItem({ source: s, confirming, onConfirm, onDelete, onReview }: {
     <li data-status={s.status} data-testid="source"
       onContextMenu={items.length ? (e) => { e.preventDefault(); menu.current?.open(); } : undefined}>
       <div className={styles.head}>
-        <span className={styles.name}>{s.title}</span>
+        <span className={styles.name} data-content>{s.title}</span>
         <MoreMenu ref={menu} name={s.title} items={items} testId="src-menu" />
       </div>
       <StatusLine s={s} />

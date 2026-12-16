@@ -54,8 +54,8 @@ export default async function Library() {
             <div className={styles.cards}>
               {ready.map((l) => (
                 <Link key={l.slug} href={`/library/${l.slug}`} className={styles.card} data-testid="library-law">
-                  <h2>{l.title}</h2>
-                  <p>{l.summary}</p>
+                  <h2 data-content>{l.title}</h2>
+                  <p data-content>{l.summary}</p>
                   <span className={styles.meta}>{t("lib.fragments", { n: formatNumber(lang, l.chunk_count) })}</span>
                 </Link>
               ))}
@@ -63,7 +63,7 @@ export default async function Library() {
           </section>
         )}
         {items.some((l) => !l.ready) && (
-          <p className={styles.meta}>{t("lib.preparing", { list: items.filter((l) => !l.ready).map((l) => l.title).join(", ") })}</p>
+          <p className={styles.meta} data-content>{t("lib.preparing", { list: items.filter((l) => !l.ready).map((l) => l.title).join(", ") })}</p>
         )}
       </main>
       <SiteFooter />

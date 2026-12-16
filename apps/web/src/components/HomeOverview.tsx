@@ -32,8 +32,8 @@ export function AttentionCard({ d }: { d: Dashboard | null }) {
               <Link href={attentionHref(a)} className={styles.row} data-testid="attention-item" data-verdict={a.verdict}>
                 <span className={styles.tag} data-verdict={a.verdict}>{t(`att.${a.verdict}` as Key)}</span>
                 <span className={styles.main}>
-                  <strong>{a.path.split(" > ").at(-1)} · {a.source_title}</strong>
-                  <span className={styles.sub}>{section(a.path)}«{a.notebook_title}»</span>
+                  <strong data-content>{a.path.split(" > ").at(-1)} · {a.source_title}</strong>
+                  <span className={styles.sub} data-content>{section(a.path)}«{a.notebook_title}»</span>
                 </span>
               </Link>
             </li>
@@ -65,8 +65,8 @@ export function ActivityCard({ d }: { d: Dashboard | null }) {
               <Link href={activityHref(a)} className={styles.row} data-testid="activity-item" data-kind={a.kind}>
                 <span className={styles.main}>
                   <span className={styles.sub}>{t(`act.${a.kind}`)} · {when(a.created_at, new Date(), t, tag)}</span>
-                  <strong className={styles.clamp}>{a.title}</strong>
-                  <span className={styles.sub}>«{a.notebook_title}»</span>
+                  <strong className={styles.clamp} data-content>{a.title}</strong>
+                  <span className={styles.sub} data-content>«{a.notebook_title}»</span>
                 </span>
               </Link>
             </li>
@@ -103,8 +103,8 @@ export function SavedCard({ d }: { d: Dashboard | null }) {
             <li key={s.id}>
               <Link href={savedHref(s)} className={styles.row} data-testid="home-saved-item">
                 <span className={styles.main}>
-                  <strong className={styles.clamp}>{articleLabel(s.path)}</strong>
-                  <span className={styles.sub}>{s.law_title}{s.note ? ` · ${s.note}` : ""}</span>
+                  <strong className={styles.clamp} data-content>{articleLabel(s.path)}</strong>
+                  <span className={styles.sub} data-content>{s.law_title}{s.note ? ` · ${s.note}` : ""}</span>
                 </span>
               </Link>
             </li>

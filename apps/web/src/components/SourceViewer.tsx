@@ -69,8 +69,8 @@ export function SourceViewer({ notebookId, selected, onClose }: {
     <aside ref={ref} className={styles.viewer} aria-label={t("view.source")} data-testid="viewer">
       <div className={styles.head}>
         <div>
-          <p className={styles.doc}>{selected.citation.source_title}</p>
-          <h2 className={`${styles.path} selectable`}>{selected.citation.path.replaceAll(" > ", ", ")}</h2>
+          <p className={styles.doc} data-content>{selected.citation.source_title}</p>
+          <h2 className={`${styles.path} selectable`} data-content>{selected.citation.path.replaceAll(" > ", ", ")}</h2>
         </div>
         <button type="button" className="btn btn-quiet" onClick={close}>{t("common.close")}</button>
       </div>
@@ -99,7 +99,7 @@ function ChunkBody({ chunk, failed, claim, onRetry }: {
     );
   }
   return (
-    <p className="law rise">
+    <p className="law rise" data-content>
       {highlightSupport(chunk.text, claim).map((s, i) =>
         (s.hit ? <mark key={i} className="cited">{s.text}</mark> : <span key={i}>{s.text}</span>))}
     </p>

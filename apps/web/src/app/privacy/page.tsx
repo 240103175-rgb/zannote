@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
+import { getT } from "@/lib/i18n/server";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { UserMenu } from "@/components/UserMenu";
 import doc from "../doc.module.css";
 import { LegalLangNote } from "@/components/LegalLangNote";
 
-export const metadata: Metadata = { title: "Политика конфиденциальности — ZanNote" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("meta.privacy") };
+}
 
 export default function Privacy() {
   return (

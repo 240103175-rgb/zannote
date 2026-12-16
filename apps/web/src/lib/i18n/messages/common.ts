@@ -102,6 +102,23 @@ export const common = {
   "pal.a-register.hint": ["Бесплатно, без карты", "Тегін, картасыз", "Free, no card needed"],
 
   "common.close": ["Закрыть", "Жабу", "Close"],
+  "meta.title": [
+    "ZanNote — проверка договоров по закону РК со ссылкой на статью",
+    "ZanNote — шарттарды ҚР заңы бойынша бапқа сілтемемен тексеру",
+    "ZanNote — contracts checked against Kazakhstan law, with the article cited",
+  ],
+  "meta.description": [
+    "Загрузите договор и кодекс с adilet.zan.kz: ZanNote проверит каждый пункт, отметит противоречия закону и покажет норму. Вопросы по документам — тоже со ссылками.",
+    "Шарт пен кодексті adilet.zan.kz сайтынан жүктеңіз: ZanNote әр тармақты тексеріп, заңға қайшылықтарды белгілейді және норманы көрсетеді. Құжаттар бойынша сұрақтарға да сілтемемен жауап береді.",
+    "Upload a contract and a code from adilet.zan.kz: ZanNote checks every clause, marks what contradicts the law and shows the article. Questions about your documents are answered with citations too.",
+  ],
+  "meta.notebooks": ["Блокноты — ZanNote", "Блокноттар — ZanNote", "Notebooks — ZanNote"],
+  "meta.notebook": ["Блокнот — ZanNote", "Блокнот — ZanNote", "Notebook — ZanNote"],
+  "meta.account": ["Аккаунт — ZanNote", "Аккаунт — ZanNote", "Account — ZanNote"],
+  "meta.billing": ["Оплата — ZanNote", "Төлем — ZanNote", "Payment — ZanNote"],
+  "meta.join": ["Приглашение в блокнот — ZanNote", "Блокнотқа шақыру — ZanNote", "Notebook invitation — ZanNote"],
+  "meta.terms": ["Условия использования — ZanNote", "Пайдалану шарттары — ZanNote", "Terms of use — ZanNote"],
+  "meta.privacy": ["Политика конфиденциальности — ZanNote", "Құпиялылық саясаты — ZanNote", "Privacy policy — ZanNote"],
   "common.cancel": ["Отмена", "Болдырмау", "Cancel"],
   "common.save": ["Сохранить", "Сақтау", "Save"],
   "common.saving": ["Сохраняем…", "Сақтап жатырмыз…", "Saving…"],
