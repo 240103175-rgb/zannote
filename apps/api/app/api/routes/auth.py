@@ -116,6 +116,7 @@ async def register(
         email=email,
         display_name=body.display_name.strip(),
         password_hash=hash_password(body.password),
+        visitor_id=body.visitor_id,
     )
     session.add(user)
     await session.commit()
@@ -288,6 +289,7 @@ async def delete_account(
     user.password_hash = None
     user.google_sub = None
     user.telegram_chat_id = None
+    user.visitor_id = None
     user.deleted_at = now
     user.token_version += 1
     await session.commit()

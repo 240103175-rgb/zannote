@@ -109,6 +109,19 @@ class AppUser(Base):
     # bumped on password change / "sign out everywhere": older session tokens stop working
     token_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # browser of the signup, see Visit; no FK: the visit may never have reached us
+    visitor_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    created_at: Mapped[datetime] = _now()
+
+
+class Visit(Base):
+    """First visit of one browser (#284): a random client-made id and UTM tags, nothing personal."""
+
+    __tablename__ = "visit"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    utm_source: Mapped[str | None] = mapped_column(String(64))
+    utm_campaign: Mapped[str | None] = mapped_column(String(64))
+    utm_content: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = _now()
 
 

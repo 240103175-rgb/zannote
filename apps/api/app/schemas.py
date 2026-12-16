@@ -40,6 +40,7 @@ class RegisterIn(BaseModel):
     email: str = Field(min_length=5, max_length=320, pattern=EMAIL_PATTERN)
     password: str = Field(min_length=8, max_length=128)
     display_name: str = Field(min_length=1, max_length=200)
+    visitor_id: uuid.UUID | None = None
 
 
 class LoginIn(BaseModel):
