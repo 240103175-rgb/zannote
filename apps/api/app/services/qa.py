@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 import secrets
 import time
 import uuid
 from typing import Any
 
+import httpx
 import structlog
 from opentelemetry import trace
 from prometheus_client import Counter, Histogram
@@ -15,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.resilience import CircuitOpenError, RetryableError
-from app.integrations.gemini import LLM, LLMRejectedError
+from app.integrations.gemini import LLM, Generation, LLMRejectedError
 from app.models import Answer, AnswerStatus, Channel, Chunk, Citation, Question, Source
 from app.schemas import AnswerOut, CitationOut, SentenceOut
 from app.services import quota
@@ -71,6 +73,10 @@ async def ask(
     else:
         status, payload, model, pt, ct, scores = await _generate(session, llm, settings, q)
 
+    # the model never answered: the user got nothing, so the question is not counted (#307)
+    refunded = status == AnswerStatus.llm_unavailable
+    if refunded:
+        await quota.refund_question(session, user_id)
     latency_ms = int((time.perf_counter() - started) * 1000)
     ans = Answer(
         question_id=q.id,
@@ -80,6 +86,7 @@ async def ask(
         prompt_tokens=pt,
         completion_tokens=ct,
         latency_ms=latency_ms,
+        quota_refunded=refunded,
     )
     session.add(ans)
     await session.flush()
@@ -147,6 +154,39 @@ async def _reuse(
     return None
 
 
+# the model did not answer (overload, outage, open breaker, dropped connection): worth asking again
+_UNAVAILABLE = (RetryableError, CircuitOpenError, TimeoutError, httpx.TransportError)
+
+
+def retry_fits(elapsed_s: float, attempt_s: float, wait_s: float, budget_s: float) -> bool:
+    """Ask again only if a second attempt as long as the failed one ends inside the budget."""
+    return elapsed_s + wait_s + attempt_s <= budget_s
+
+
+async def _answer_with_retry(
+    llm: LLM, settings: Settings, q: Question, chunks: list[Retrieved]
+) -> Generation:
+    """Gemini overloads last seconds (#307): one more try after a pause, if it still fits."""
+    prompt = build_prompt(q.text, chunks)
+    started = time.perf_counter()
+    try:
+        return await llm.answer(SYSTEM_PROMPT, prompt, len(chunks))
+    except _UNAVAILABLE as exc:
+        attempt_s = time.perf_counter() - started
+        wait, budget = settings.answer_retry_wait_s, settings.answer_budget_s
+        if not retry_fits(attempt_s, attempt_s, wait, budget):
+            raise
+        log.info(
+            "answer_retry",
+            question_id=str(q.id),
+            error=type(exc).__name__,
+            ms=int(attempt_s * 1000),
+        )
+    await asyncio.sleep(wait)
+    remaining = budget - (time.perf_counter() - started)
+    return await asyncio.wait_for(llm.answer(SYSTEM_PROMPT, prompt, len(chunks)), remaining)
+
+
 async def _generate(
     session: AsyncSession, llm: LLM, settings: Settings, q: Question
 ) -> tuple[AnswerStatus, list[dict[str, Any]], str, int, int, dict[str, float]]:
@@ -177,7 +217,7 @@ async def _generate(
         )
     else:
         try:
-            gen = await llm.answer(SYSTEM_PROMPT, build_prompt(q.text, chunks), len(chunks))
+            gen = await _answer_with_retry(llm, settings, q, chunks)
             model, pt, ct = gen.model, gen.prompt_tokens, gen.completion_tokens
             v = validate_citations(gen.sentences, chunks, settings.max_dropped_sentence_ratio)
             if v.refused:
@@ -193,7 +233,7 @@ async def _generate(
             else:
                 status = AnswerStatus.ok
                 payload = _sentences_payload(v.sentences, {str(c.chunk_id): c for c in chunks})
-        except (RetryableError, CircuitOpenError, TimeoutError) as exc:
+        except _UNAVAILABLE as exc:
             log.warning("llm_unavailable", question_id=str(q.id), error=type(exc).__name__)
             status = AnswerStatus.llm_unavailable
         except LLMRejectedError as exc:
@@ -240,6 +280,7 @@ async def render_answer(session: AsyncSession, ans: Answer, q: Question) -> Answ
         sentences=sentences,
         latency_ms=ans.latency_ms,
         public_slug=ans.public_slug,
+        quota_refunded=ans.quota_refunded,
         created_at=ans.created_at,
     )
 

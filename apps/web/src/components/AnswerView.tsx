@@ -33,7 +33,10 @@ function AnswerViewImpl({ answer, selected, onSelect, readOnly = false }: {
     <article className={styles.answer} data-testid="answer" data-status={answer.status} data-answer-id={answer.id}>
       <p className={styles.question}>{answer.question}</p>
       {answer.status !== "ok" ? (
-        <p className={styles.refusal}>{t(REFUSAL[answer.status] ?? "ans.llmDown")}</p>
+        <p className={styles.refusal} data-testid="answer-refusal">
+          {t(REFUSAL[answer.status] ?? "ans.llmDown")}
+          {answer.quota_refunded && <> {t("ans.refunded")}</>}
+        </p>
       ) : (
         <p className={styles.body}>
           {answer.sentences.map((s, i) => (
