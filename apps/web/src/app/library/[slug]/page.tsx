@@ -56,7 +56,7 @@ export default async function LawPage({ params, searchParams }: Props) {
         </nav>
         <Link href={back} className={styles.back} data-testid="law-back">← {backLabel(back, t)}</Link>
         <header className={styles.lawHead}>
-          <h1 data-testid="law-title">{law.title}</h1>
+          <h1 data-testid="law-title" className="selectable">{law.title}</h1>
           {law.summary && <p className={styles.lede}>{law.summary}</p>}
           <p className={styles.meta}>
             {t("law.meta", { n: formatNumber(lang, law.articles.length), date: formatDate(law.loaded_at, LANG_TAG[lang]) })}

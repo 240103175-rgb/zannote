@@ -24,7 +24,7 @@ export default async function Pricing() {
   return (
     <>
       <SiteHeader right={<UserMenu />} />
-      <main id="main">
+      <main id="main" className="noselect">
         <section className={`wrap ${styles.pricing}`} aria-labelledby="pricing-h" style={{ paddingTop: 56 }}>
           <h1 id="pricing-h">{t("pr.title")}</h1>
           <p className="muted" style={{ maxWidth: "60ch" }}>
