@@ -22,3 +22,12 @@
 .law[data-hidden="true"] { opacity: 0.6; }
 .lawHead { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: baseline; }
 .id { font-family: var(--mono, monospace); background: var(--chip); padding: 4px 8px; border-radius: 6px; word-break: break-all; }
+.funnel { display: grid; gap: 12px; }
+.tableWrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--sheet); }
+.funnel table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.funnel th, .funnel td { padding: 12px 14px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.funnel th:first-child { text-align: left; }
+.funnel thead th { font-size: var(--t-sm); font-weight: 500; color: var(--muted); }
+.funnel tbody th { font-weight: 500; }
+.funnel tbody tr:first-child > * { font-weight: 700; }
+.funnel tbody tr:last-child > * { border-bottom: 0; }

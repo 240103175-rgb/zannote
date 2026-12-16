@@ -45,6 +45,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/admin/funnel:
+    get:
+      tags:
+      - admin
+      summary: Admin Funnel
+      description: Visit -> signup -> activated -> returned after 7 days, per UTM source. Counts only.
+      operationId: adminFunnel
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FunnelOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/admin/site/landing:
     put:
       tags:
@@ -1966,6 +1995,28 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/visits:
+    post:
+      tags:
+      - site
+      summary: Record
+      description: Stores a random browser id and UTM tags. The IP only limits the rate and is not stored.
+      operationId: recordVisit
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VisitIn'
+        required: true
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
 components:
   schemas:
     AdminLawIn:
@@ -2434,6 +2485,46 @@ components:
       title: FindingPatch
       description: Change the decision and/or the note; a field left out stays as it is, "" clears the
         note.
+    FunnelOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/FunnelRow'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: FunnelOut
+    FunnelRow:
+      properties:
+        source:
+          type: string
+          title: Source
+        visits:
+          type: integer
+          title: Visits
+        signups:
+          type: integer
+          title: Signups
+        activated:
+          type: integer
+          title: Activated
+        d7_eligible:
+          type: integer
+          title: D7 Eligible
+        d7_returned:
+          type: integer
+          title: D7 Returned
+      type: object
+      required:
+      - source
+      - visits
+      - signups
+      - activated
+      - d7_eligible
+      - d7_returned
+      title: FunnelRow
     HTTPValidationError:
       properties:
         detail:
@@ -2890,6 +2981,12 @@ components:
           maxLength: 200
           minLength: 1
           title: Display Name
+        visitor_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Visitor Id
       type: object
       required:
       - email
@@ -3476,6 +3573,34 @@ components:
       - not_covered
       - unchecked
       title: Verdict
+    VisitIn:
+      properties:
+        visitor_id:
+          type: string
+          format: uuid
+          title: Visitor Id
+        utm_source:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Utm Source
+        utm_campaign:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Utm Campaign
+        utm_content:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Utm Content
+      type: object
+      required:
+      - visitor_id
+      title: VisitIn
     WebhookAck:
       properties:
         ok:

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { FunnelPanel } from "@/components/admin/FunnelPanel";
 import { LandingEditor, LibraryEditor, PlansEditor, StatsPanel } from "@/components/admin/AdminSections";
 import { SiteHeader } from "@/components/SiteHeader";
 import { Skeleton } from "@/components/Skeleton";
@@ -13,6 +14,7 @@ import styles from "./admin.module.css";
 
 const TABS = [
   { id: "stats", label: "Статистика" },
+  { id: "funnel", label: "Воронка" },
   { id: "landing", label: "Тексты главной" },
   { id: "plans", label: "Тарифы" },
   { id: "library", label: "Библиотека законов" },
@@ -44,6 +46,7 @@ export default function Admin() {
             </div>
             <div role="tabpanel">
               {tab === "stats" && <StatsPanel />}
+              {tab === "funnel" && <FunnelPanel />}
               {tab === "landing" && <LandingEditor />}
               {tab === "plans" && <PlansEditor />}
               {tab === "library" && <LibraryEditor />}

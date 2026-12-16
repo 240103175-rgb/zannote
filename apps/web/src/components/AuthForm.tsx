@@ -6,6 +6,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { API_URL, api, errorText, safeNext, type Providers } from "@/lib/api/client";
 import { hasSessionHint } from "@/lib/useMe";
 import { safeCheckoutUrl } from "@/lib/checkout";
+import { storedVisitor } from "@/lib/visit";
 import styles from "./AuthForm.module.css";
 
 type Mode = "login" | "register";
@@ -103,7 +104,7 @@ function useAuthFlow(mode: Mode) {
     setBusy(true);
     await finish(mode === "login"
       ? await api.POST("/v1/auth/login", { body: { email, password } })
-      : await api.POST("/v1/auth/register", { body: { email, password, display_name: name } }));
+      : await api.POST("/v1/auth/register", { body: { email, password, display_name: name, visitor_id: storedVisitor() } }));
   }
 
   async function devLogin() {

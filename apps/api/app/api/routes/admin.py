@@ -12,11 +12,11 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field, HttpUrl, model_validator
 from sqlalchemy.exc import IntegrityError
 
-from app.api.deps import AdminDep, SessionDep
+from app.api.deps import AdminDep, SessionDep, SettingsDep
 from app.integrations.fetcher import is_adilet
 from app.models import Plan
 from app.schemas import PlanList, PlanOut
-from app.services import admin, library, quota
+from app.services import admin, funnel, library, quota
 from app.workers.queue import enqueue_ingest
 
 router = APIRouter(tags=["admin"])
@@ -43,6 +43,19 @@ class AdminStatsOut(BaseModel):
     reviews: dict[str, int]
     reviews_7d: int
     paid_subscriptions: dict[str, int]
+
+
+class FunnelRow(BaseModel):
+    source: str
+    visits: int
+    signups: int
+    activated: int
+    d7_eligible: int
+    d7_returned: int
+
+
+class FunnelOut(BaseModel):
+    items: list[FunnelRow]
 
 
 class PlanIn(BaseModel):
@@ -101,6 +114,13 @@ async def site_content(session: SessionDep) -> SiteContentOut:
 async def admin_stats(_: AdminDep, session: SessionDep) -> AdminStatsOut:
     data: dict[str, Any] = await admin.stats(session)
     return AdminStatsOut(**data)
+
+
+@router.get("/v1/admin/funnel", response_model=FunnelOut, operation_id="adminFunnel")
+async def admin_funnel(_: AdminDep, session: SessionDep, settings: SettingsDep) -> FunnelOut:
+    """Visit -> signup -> activated -> returned after 7 days, per UTM source. Counts only."""
+    items = await funnel.funnel(session, settings)
+    return FunnelOut(items=[FunnelRow(**row) for row in items])
 
 
 @router.put("/v1/admin/site/landing", response_model=SiteContentOut, operation_id="adminSetLanding")

@@ -30,6 +30,7 @@ from app.api.routes import (
     search,
     sources,
     telegram,
+    visits,
 )
 from app.core.config import get_settings
 from app.core.resilience import CircuitOpenError
@@ -154,6 +155,7 @@ def create_app() -> FastAPI:
         search,
         billing,
         telegram,
+        visits,
     ):
         app.include_router(module.router)
 
