@@ -2579,6 +2579,10 @@ components:
           - type: string
           - type: 'null'
           title: Public Slug
+        quota_refunded:
+          type: boolean
+          title: Quota Refunded
+          default: false
         created_at:
           type: string
           format: date-time

@@ -109,3 +109,11 @@ def test_search_terms_translate_everyday_words() -> None:
     terms = search_terms("Можно ли уволить работника на больничном?")
     assert "расторж:*" in terms and "нетрудосп:*" in terms
     assert search_terms("a; DROP") == ["drop:*"]
+
+
+def test_question_retry_only_when_a_second_attempt_fits_the_budget() -> None:
+    """#307: a quick overload error (19 s) is retried; a slow one would cross the 60 s ingress."""
+    from app.services.qa import retry_fits
+
+    assert retry_fits(elapsed_s=19, attempt_s=19, wait_s=2, budget_s=50)
+    assert not retry_fits(elapsed_s=30, attempt_s=30, wait_s=2, budget_s=50)

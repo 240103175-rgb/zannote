@@ -235,6 +235,8 @@ class Answer(Base):
     completion_tokens: Mapped[int] = mapped_column(Integer, default=0)
     latency_ms: Mapped[int] = mapped_column(Integer, default=0)
     public_slug: Mapped[str | None] = mapped_column(String(32), unique=True)
+    # the model never answered, so the question's unit went back to the monthly limit (#307)
+    quota_refunded: Mapped[bool] = mapped_column(default=False, server_default="false")
     created_at: Mapped[datetime] = _now()
 
 

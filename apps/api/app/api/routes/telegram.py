@@ -38,6 +38,11 @@ async def unlink(user: UserDep, session: SessionDep) -> Response:
 
 
 def _format(answer: Any) -> str:
+    if answer.status == AnswerStatus.llm_unavailable:
+        return (
+            "Модель сейчас перегружена и не ответила. Вопрос не списан с лимита — "
+            "отправьте его ещё раз через минуту."
+        )
     if answer.status != AnswerStatus.ok:
         return "В источниках блокнота нет ответа на этот вопрос. Добавьте нужный закон на сайте."
     lines = []

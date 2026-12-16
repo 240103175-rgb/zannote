@@ -80,6 +80,10 @@ class Settings(BaseSettings):
     review_retry_rounds: int = 2
     review_retry_wait_s: float = 35.0
     review_retry_budget_s: float = 240.0
+    # A question the model did not answer is asked again after a short pause (#307), but only if
+    # another attempt as long as the failed one still fits the budget (ingress limit is 60 s).
+    answer_retry_wait_s: float = 2.0
+    answer_budget_s: float = 50.0
 
     rate_limit_per_minute: int = 30
     # new accounts per IP per minute (#311); CI e2e raises it, its suite registers ~18 accounts

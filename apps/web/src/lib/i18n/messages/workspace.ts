@@ -131,6 +131,8 @@ export const workspace = {
     "Модель қазір қолжетімсіз. Жауап жоқ, сұрақты бір минуттан кейін қайталаңыз.",
     "The model is unavailable right now. There is no answer; ask again in a minute.",
   ],
+  // the model never answered, so the question was not counted against the monthly limit (#307)
+  "ans.refunded": ["Вопрос не списан с лимита.", "Сұрақ лимиттен есептелмеді.", "This question was not counted against your limit."],
   "ans.linkFailed": ["Не удалось создать ссылку. Попробуйте ещё раз.", "Сілтеме жасалмады. Қайталап көріңіз.", "Could not create a link. Try again."],
   "ans.linkCopied": ["Публичная ссылка скопирована", "Жария сілтеме көшірілді", "Public link copied"],
   "ans.linkShown": ["Ссылка скопирована:", "Сілтеме көшірілді:", "Link copied:"],

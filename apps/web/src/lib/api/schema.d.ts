@@ -1304,6 +1304,11 @@ export interface components {
             /** Public Slug */
             public_slug?: string | null;
             /**
+             * Quota Refunded
+             * @default false
+             */
+            quota_refunded: boolean;
+            /**
              * Created At
              * Format: date-time
              */

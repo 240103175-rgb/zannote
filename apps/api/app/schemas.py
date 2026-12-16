@@ -195,6 +195,8 @@ class AnswerOut(BaseModel):
     sentences: list[SentenceOut]
     latency_ms: int
     public_slug: str | None = None
+    # true when the model never answered and the question was not counted against the limit
+    quota_refunded: bool = False
     created_at: datetime
 
 
