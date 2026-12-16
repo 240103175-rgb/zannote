@@ -4,14 +4,21 @@ import secrets
 from datetime import UTC, datetime
 from typing import Annotated
 
+import structlog
 from fastapi import APIRouter, Cookie, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
+from pydantic import BaseModel
 from sqlalchemy import func, select, update
 
-from app.api.deps import SessionDep, SettingsDep, UserDep
+from app.api.deps import ADMIN_COOKIE, AdminDep, SessionDep, SettingsDep, UserDep
 from app.core.config import Settings, get_settings
 from app.core.ratelimit import enforce
-from app.core.security import hash_password, issue_session, verify_password
+from app.core.security import (
+    hash_password,
+    issue_admin_token,
+    issue_session,
+    verify_password,
+)
 from app.integrations import google_oauth
 from app.models import AppUser, Notebook, Subscription
 from app.schemas import (
@@ -32,6 +39,7 @@ router = APIRouter(prefix="/v1", tags=["auth"])
 
 # verified against when the email is unknown, so "no such user" and "wrong password" take
 # the same time (no account enumeration by timing)
+log = structlog.get_logger()
 _DUMMY_HASH = hash_password(secrets.token_urlsafe(16))
 
 
@@ -66,6 +74,7 @@ def _set_cookie(response: Response, token: str, settings: Settings) -> None:
 def _clear_cookies(response: Response, settings: Settings) -> None:
     response.delete_cookie("zn_session")
     response.delete_cookie(HINT_COOKIE, domain=settings.cookie_domain)
+    response.delete_cookie(ADMIN_COOKIE, path=ADMIN_PATH)
 
 
 async def _user_out(session: SessionDep, user: AppUser) -> UserOut:
@@ -139,6 +148,80 @@ async def login(
     if user is None or not ok or user.deleted_at is not None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid_credentials")
     return await _start_session(session, settings, response, user)
+
+
+ADMIN_PATH = "/v1/admin"
+
+
+class AdminSessionOut(BaseModel):
+    """The separate admin login (#319); `expires_in` is how long one admin login lasts, s."""
+
+    user: UserOut
+    expires_in: int
+
+
+@router.post(
+    "/admin/login", response_model=AdminSessionOut, operation_id="adminLogin", tags=["admin"]
+)
+async def admin_login(
+    body: LoginIn,
+    request: Request,
+    response: Response,
+    session: SessionDep,
+    settings: SettingsDep,
+) -> AdminSessionOut:
+    """Admin step-up: password again, every time, on its own short-lived cookie.
+
+    Wrong password: 401 `invalid_credentials`; a correct password of a non-admin: 403
+    `admin_only`. Also starts the ordinary session, so /admin/login works on its own.
+    """
+    email = _norm(body.email)
+    ip = request.client.host if request.client else "unknown"
+    limit = settings.admin_login_limit_per_minute
+    await enforce(request.app.state.redis, f"admin-login:{ip}", limit)
+    await enforce(request.app.state.redis, f"admin-login:{email}", limit)
+    user = await _by_email(session, email)
+    ok = verify_password(body.password, user.password_hash if user else _DUMMY_HASH)
+    if user is None or not ok or user.deleted_at is not None:
+        log.warning("admin_login_failed")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid_credentials")
+    if not is_admin(settings, user):
+        log.warning("admin_login_not_admin", user_id=str(user.id))
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "admin_only")
+    await _start_session(session, settings, response, user)
+    response.set_cookie(
+        ADMIN_COOKIE,
+        issue_admin_token(settings, user.id, user.token_version),
+        httponly=True,
+        secure=settings.env != "local",
+        samesite="strict",
+        max_age=settings.admin_session_ttl_seconds,
+        path=ADMIN_PATH,
+    )
+    log.info("admin_login", user_id=str(user.id))
+    return AdminSessionOut(
+        user=await _user_out(session, user), expires_in=settings.admin_session_ttl_seconds
+    )
+
+
+@router.get(
+    "/admin/session", response_model=AdminSessionOut, operation_id="adminSession", tags=["admin"]
+)
+async def admin_session(
+    user: AdminDep, session: SessionDep, settings: SettingsDep
+) -> AdminSessionOut:
+    """200 while the admin login is valid; 401 `admin_reauth_required` when it is not."""
+    return AdminSessionOut(
+        user=await _user_out(session, user), expires_in=settings.admin_session_ttl_seconds
+    )
+
+
+@router.delete("/admin/session", status_code=204, operation_id="adminLogout", tags=["admin"])
+async def admin_logout(response: Response) -> Response:
+    """Leave the admin area; the ordinary session stays."""
+    response.delete_cookie(ADMIN_COOKIE, path=ADMIN_PATH)
+    response.status_code = 204
+    return response
 
 
 @router.post("/auth/dev-login", response_model=SessionOut, operation_id="devLogin")

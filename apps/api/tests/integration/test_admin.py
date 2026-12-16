@@ -5,6 +5,8 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
+from tests.integration.admin_auth import admin_headers
+
 LAW = """Статья 1. Предмет закона
 1. Настоящий закон регулирует отношения в сфере тестирования админки ZanNote.
 Статья 2. Срок
@@ -35,14 +37,14 @@ async def test_only_admins_reach_the_admin_area(client: Any) -> None:
         assert r.json()["detail"] == "admin_only"
     assert (await client.get("/v1/admin/stats")).status_code == 401
 
-    admin = await login(client, "admin@test.kz")
+    admin = await admin_headers(client)
     assert (await client.get("/v1/me", headers=admin)).json()["is_admin"] is True
     stats = (await client.get("/v1/admin/stats", headers=admin)).json()
     assert stats["users"] >= 2 and "answers" in stats and "paid_subscriptions" in stats
 
 
 async def test_landing_texts_round_trip_and_are_public(client: Any) -> None:
-    admin = await login(client, "admin@test.kz")
+    admin = await admin_headers(client)
     r = await client.put(
         "/v1/admin/site/landing",
         json={"values": {"hero_title": "  Новый заголовок  ", "announcement": ""}},
@@ -66,7 +68,7 @@ async def test_landing_texts_round_trip_and_are_public(client: Any) -> None:
 
 
 async def test_plan_limits_from_the_admin_apply_to_quotas(client: Any) -> None:
-    admin = await login(client, "admin@test.kz")
+    admin = await admin_headers(client)
     default = {"plan": "free", "price_kzt": 0, "questions": 50, "notebooks": 3, "reviews": 3}
     try:
         r = await client.put(
@@ -89,7 +91,7 @@ async def test_plan_limits_from_the_admin_apply_to_quotas(client: Any) -> None:
 
 
 async def test_admin_adds_hides_and_renames_a_library_law(client: Any) -> None:
-    admin = await login(client, "admin@test.kz")
+    admin = await admin_headers(client)
     r = await client.post(
         "/v1/admin/library",
         json={"title": "Закон о тестах", "summary": "Сроки проверки.", "text": LAW},
@@ -143,3 +145,58 @@ async def test_admin_adds_hides_and_renames_a_library_law(client: Any) -> None:
         "/v1/admin/library", json={"title": "Сайт", "url": "https://example.com/law"}, headers=admin
     )
     assert not_adilet.status_code == 422
+
+
+async def test_admin_needs_its_own_login_not_just_a_session(client: Any) -> None:
+    """#319: an admin's ordinary session cannot change the site without the admin login."""
+    admin = await admin_headers(client)
+    session_only = {"Authorization": admin["Authorization"]}
+    r = await client.get("/v1/admin/stats", headers=session_only)
+    assert r.status_code == 401 and r.json()["detail"] == "admin_reauth_required"
+    r = await client.get("/v1/admin/session", headers=session_only)
+    assert r.status_code == 401
+    assert (await client.get("/v1/admin/session", headers=admin)).status_code == 200
+
+    # the admin token is not a user session, and a user session is not an admin token
+    forged = {"Authorization": f"Bearer {admin['X-Admin-Token']}"}
+    assert (await client.get("/v1/me", headers=forged)).status_code == 401
+    swapped = {**session_only, "X-Admin-Token": admin["Authorization"][7:]}
+    assert (await client.get("/v1/admin/stats", headers=swapped)).status_code == 401
+
+    # another user's session with the admin's token: the token is bound to its user
+    other = await login(client)
+    stolen = {**other, "X-Admin-Token": admin["X-Admin-Token"]}
+    assert (await client.get("/v1/admin/stats", headers=stolen)).status_code == 403
+
+
+async def test_admin_login_checks_password_and_admin_list(client: Any) -> None:
+    await admin_headers(client)  # sets the admin's password
+    bad = await client.post(
+        "/v1/admin/login", json={"email": "admin@test.kz", "password": "wrong-password"}
+    )
+    assert bad.status_code == 401 and bad.json()["detail"] == "invalid_credentials"
+    assert "zn_admin" not in bad.cookies
+
+    email = f"u{uuid.uuid4().hex[:8]}@test.kz"
+    body = {"email": email, "password": "user-password-1", "display_name": "U"}
+    assert (await client.post("/v1/auth/register", json=body)).status_code == 201
+    client.cookies.clear()
+    r = await client.post("/v1/admin/login", json={"email": email, "password": body["password"]})
+    assert r.status_code == 403 and r.json()["detail"] == "admin_only"
+    assert "zn_admin" not in r.cookies
+    client.cookies.clear()
+
+
+async def test_sign_out_everywhere_ends_the_admin_login(client: Any) -> None:
+    admin = await admin_headers(client)
+    r = await client.post("/v1/auth/logout-all", headers=admin)
+    assert r.status_code == 200
+    fresh = {
+        "Authorization": f"Bearer {r.json()['token']}",
+        "X-Admin-Token": admin["X-Admin-Token"],
+    }
+    client.cookies.clear()
+    stats = await client.get("/v1/admin/stats", headers=fresh)
+    assert stats.status_code == 401 and stats.json()["detail"] == "admin_reauth_required"
+    r = await client.delete("/v1/admin/session")
+    assert r.status_code == 204

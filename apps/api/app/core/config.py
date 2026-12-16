@@ -22,6 +22,8 @@ class Settings(BaseSettings):
 
     session_secret: SecretStr = SecretStr("dev-only-change-me-dev-only-change-me")
     session_ttl_seconds: int = 60 * 60 * 24 * 14
+    # admin step-up (#319): a separate, short-lived login for /v1/admin
+    admin_session_ttl_seconds: int = 60 * 60 * 2
     # Parent domain for the non-secret "signed in" hint cookie, so the web app on zannote.kz can
     # skip the /v1/me round trip for guests. None = host-only (local dev on localhost).
     cookie_domain: Annotated[str | None, BeforeValidator(lambda v: v or None)] = None
@@ -82,6 +84,7 @@ class Settings(BaseSettings):
     rate_limit_per_minute: int = 30
     # new accounts per IP per minute (#311); CI e2e raises it, its suite registers ~18 accounts
     register_limit_per_minute: int = 20
+    admin_login_limit_per_minute: int = 5
     otel_endpoint: str = ""  # e.g. http://otel-collector.observability:4317
     log_level: str = "INFO"
 

@@ -307,6 +307,78 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/admin/login:
+    post:
+      tags:
+      - auth
+      - admin
+      summary: Admin Login
+      description: 'Admin step-up: password again, every time, on its own short-lived cookie.
+
+
+        Wrong password: 401 `invalid_credentials`; a correct password of a non-admin: 403
+
+        `admin_only`. Also starts the ordinary session, so /admin/login works on its own.'
+      operationId: adminLogin
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginIn'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminSessionOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/admin/session:
+    get:
+      tags:
+      - auth
+      - admin
+      summary: Admin Session
+      description: 200 while the admin login is valid; 401 `admin_reauth_required` when it is not.
+      operationId: adminSession
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminSessionOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - auth
+      - admin
+      summary: Admin Logout
+      description: Leave the admin area; the ordinary session stays.
+      operationId: adminLogout
+      responses:
+        '204':
+          description: Successful Response
   /v1/auth/dev-login:
     post:
       tags:
@@ -2339,6 +2411,19 @@ components:
           title: Hidden
       type: object
       title: AdminLawPatch
+    AdminSessionOut:
+      properties:
+        user:
+          $ref: '#/components/schemas/UserOut'
+        expires_in:
+          type: integer
+          title: Expires In
+      type: object
+      required:
+      - user
+      - expires_in
+      title: AdminSessionOut
+      description: The separate admin login (#319); `expires_in` is how long one admin login lasts, s.
     AdminStatsOut:
       properties:
         users:

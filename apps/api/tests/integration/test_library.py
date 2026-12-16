@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from tests.integration.admin_auth import admin_headers
 from tests.integration.test_api_flow import LABOR_CODE, login
 
 pytestmark = pytest.mark.integration
@@ -126,7 +127,7 @@ async def test_search_by_article_number_and_words(client: Any, monkeypatch: Any)
 
 async def test_hidden_law_cannot_be_read_or_found(client: Any, monkeypatch: Any) -> None:
     await _seed_labor(monkeypatch)
-    admin = await login(client, "admin@test.kz")
+    admin = await admin_headers(client)
     hide = await client.patch("/v1/admin/library/labor-code", json={"hidden": True}, headers=admin)
     assert hide.status_code == 200
     try:

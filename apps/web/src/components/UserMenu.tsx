@@ -77,9 +77,6 @@ function AccountDropdown({ me }: { me: User }) {
           <Link href="/app/account#billing" role="menuitem" onClick={() => setOpen(false)}>Тариф и оплата</Link>
           <Link href="/library" role="menuitem" onClick={() => setOpen(false)}>Библиотека законов</Link>
           <Link href="/pricing" role="menuitem" onClick={() => setOpen(false)}>Тарифы</Link>
-          {me.is_admin && (
-            <Link href="/app/admin" role="menuitem" onClick={() => setOpen(false)} data-testid="nav-admin">Админка</Link>
-          )}
           <button type="button" role="menuitem" onClick={() => void logout()} data-testid="logout">Выйти</button>
         </div>
       )}

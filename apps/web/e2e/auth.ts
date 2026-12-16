@@ -19,7 +19,19 @@ export async function registerNew(page: Page, prefix: string, next = ""): Promis
 // listed in ZN_ADMINS for the e2e stack (.github/workflows/ci.yml)
 export const ADMIN = "e2e-admin@zannote.kz";
 
+/** The admin account (ordinary session) plus the separate admin login (#319) on /admin/login. */
 export async function signInAdmin(page: Page): Promise<void> {
+  await ensureAdminAccount(page);
+  await page.goto("/admin/login");
+  await page.waitForLoadState("networkidle");
+  await page.getByTestId("admin-login-email").fill(ADMIN);
+  await page.getByTestId("admin-login-password").fill(PASSWORD);
+  await page.getByTestId("admin-login-submit").click();
+  await expect(page).toHaveURL(/\/admin$/);
+}
+
+/** Only the ordinary session of the admin account — no admin login yet. */
+export async function ensureAdminAccount(page: Page): Promise<void> {
   await page.goto("/register");
   await page.waitForLoadState("networkidle");
   await page.getByTestId("auth-name").fill("Админ");

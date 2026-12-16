@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from app.db import get_sessionmaker
 from app.models import AppUser, Visit
+from tests.integration.admin_auth import admin_headers
 
 LAW = """Статья 1. Срок отпуска
 1. Отпуск работника составляет двадцать четыре календарных дня.
@@ -33,9 +34,7 @@ async def register(client: Any, visitor_id: str | None, email: str | None = None
 
 
 async def rows(client: Any) -> dict[str, dict[str, int]]:
-    r = await client.post("/v1/auth/dev-login", json={"email": "admin@test.kz"})
-    client.cookies.clear()
-    auth = {"Authorization": f"Bearer {r.json()['token']}"}
+    auth = await admin_headers(client)
     out = await client.get("/v1/admin/funnel", headers=auth)
     assert out.status_code == 200, out.text
     return {i["source"]: i for i in out.json()["items"]}
