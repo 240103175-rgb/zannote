@@ -13,7 +13,7 @@ test("theme and decorations are remembered across pages", async ({ page }) => {
   await page.goto("/login");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark"); // set by the inline boot script
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(bg).toBe("rgb(15, 26, 23)");
+  expect(bg).toBe("rgb(8, 18, 15)"); // #301: forest-black canvas
 
   await page.getByTestId("prefs-button").click();
   await page.getByTestId("theme-light").click();

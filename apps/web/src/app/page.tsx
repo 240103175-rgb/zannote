@@ -5,6 +5,8 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { UserMenu } from "@/components/UserMenu";
 import { Snowfall } from "@/components/Snowfall";
 import { ContractSheet, LawCards } from "@/components/landing/ContractSheet";
+import { HeroPanels } from "@/components/landing/HeroPanels";
+import { Reveal } from "@/components/landing/Reveal";
 import { comingYear, seasonFor } from "@/lib/season";
 import { loadLanding } from "@/lib/siteContent";
 import styles from "./landing.module.css";
@@ -33,9 +35,9 @@ export default async function Landing() {
         }
       />
       <main id="main">
-        {/* the desk: dark lamp-green, a pool of warm light, your contract under the lamp */}
-        <div className={styles.desk}>
-          <Snowfall rgb="246, 241, 228" count={46} />
+        {/* #301: the night band — forest black, an emerald glow, the five panels */}
+        <div className={styles.night}>
+          <Snowfall rgb="221, 237, 229" count={40} />
           {t.announcement && (
             <p className={`wrap ${styles.festive}`} data-testid="announcement" role="status">
               <span>{t.announcement}</span>
@@ -51,29 +53,51 @@ export default async function Landing() {
             </p>
           )}
           <section className={`wrap ${styles.hero}`} aria-labelledby="hero-h">
-            <div className={styles.pitch}>
-              <h1 id="hero-h" className={styles.headline}>
-                {t.hero_title} <em>{t.hero_accent}</em>
-              </h1>
+            <p className={styles.eyebrow}><span className={styles.dot} />Право Казахстана · ответы со ссылкой на статью</p>
+            <h1 id="hero-h" className={styles.headline}>
+              {t.hero_title} <em>{t.hero_accent}</em>
+            </h1>
+            <div className={styles.heroFoot}>
               <p className={styles.lede}>{t.hero_lede}</p>
               <div className={styles.ctaRow}>
                 <Link href="/register?utm_content=hero" className={`btn ${styles.cta}`}>{t.cta_label}</Link>
+                <a href="#contract" className={styles.ctaGhost}>Посмотреть пример ↓</a>
                 <span className={styles.ctaNote}>{t.cta_note}</span>
               </div>
+            </div>
+            <HeroPanels />
+          </section>
+        </div>
+
+        {/* the contract demo: a split screen, the marked-up sheet on the right */}
+        <div className={styles.desk}>
+          <section id="contract" className={`wrap ${styles.split}`} aria-labelledby="proof-h" data-reveal>
+            <div className={styles.splitText}>
+              <p className={styles.kicker}>01 — Анализ договора</p>
+              <h2 id="proof-h" className={styles.proofHead}>У каждой пометки на полях есть статья.</h2>
+              <p className={styles.splitLede}>
+                Загрузите договор — ZanNote сверит пункты с нормами из библиотеки, отметит то, что
+                противоречит закону, и приложит дословную цитату статьи. Решение остаётся за вами:
+                это справочный инструмент, а не юридическая консультация.
+              </p>
+              <ol className={styles.legend}>
+                <li><i data-k="breach" />Красным — пункт противоречит норме</li>
+                <li><i data-k="marker" />Жёлтым — норма, которая это доказывает</li>
+                <li><i data-k="ok" />Зелёным — пункт соответствует закону</li>
+              </ol>
             </div>
             <ContractSheet />
           </section>
 
-          <section className={`wrap ${styles.proof}`} aria-labelledby="proof-h">
-            <h2 id="proof-h" className={styles.proofHead}>
-              У каждой пометки на полях есть статья. <span className={styles.hoverHint}>Наведите на пометку — карточка со статьёй поднимется.</span>
-            </h2>
+          <section className={`wrap ${styles.proof}`} aria-label="Статьи к пометкам" data-reveal>
+            <p className={styles.hoverHint}>Наведите на пометку — карточка со статьёй поднимется.</p>
             <LawCards />
           </section>
         </div>
 
         <div className={styles.below}>
-        <section id="how" className={`wrap ${styles.how}`} aria-labelledby="how-h">
+        <section id="how" className={`wrap ${styles.how}`} aria-labelledby="how-h" data-reveal>
+          <p className={styles.kicker}>02 — Вопросы к документам</p>
           <h2 id="how-h">{t.how_title}</h2>
           <ol className={styles.steps}>
             <li><h3>{t.step1_title}</h3><p>{t.step1_text}</p></li>
@@ -82,7 +106,7 @@ export default async function Landing() {
           </ol>
         </section>
 
-        <section className={`wrap ${styles.trust}`} aria-labelledby="trust-h">
+        <section className={`wrap ${styles.trust}`} aria-labelledby="trust-h" data-reveal>
           <h2 id="trust-h" className={styles.quote}>
             {t.trust_quote}
           </h2>
@@ -93,7 +117,8 @@ export default async function Landing() {
           </ul>
         </section>
 
-        <section className={`wrap ${styles.versus}`} aria-labelledby="versus-h">
+        <section className={`wrap ${styles.versus}`} aria-labelledby="versus-h" data-reveal>
+          <p className={styles.kicker}>03 — Почему не просто чат-бот</p>
           <h2 id="versus-h">{t.versus_title}</h2>
           <div className={styles.versusGrid}>
             <div>
@@ -107,11 +132,23 @@ export default async function Landing() {
           </div>
         </section>
 
-        <section id="pricing" className={`wrap ${styles.pricing}`} aria-labelledby="pricing-h">
+        <section id="pricing" className={`wrap ${styles.pricing}`} aria-labelledby="pricing-h" data-reveal>
+          <p className={styles.kicker}>04 — Тарифы</p>
           <h2 id="pricing-h">Тарифы</h2>
           <PricingTable />
         </section>
+
+        <section className={styles.finale} aria-labelledby="finale-h" data-reveal>
+          <div className="wrap">
+            <h2 id="finale-h" className={styles.finaleHead}>Работать с законом — <em>яснее.</em></h2>
+            <div className={styles.ctaRow}>
+              <Link href="/register?utm_content=final" className={`btn ${styles.cta}`}>{t.cta_label}</Link>
+              <Link href="/library" className={styles.ctaGhost}>Открыть библиотеку законов →</Link>
+            </div>
+          </div>
+        </section>
         </div>
+        <Reveal />
       </main>
       <SiteFooter />
     </>

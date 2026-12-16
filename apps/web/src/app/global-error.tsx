@@ -10,10 +10,10 @@ export default function GlobalError({ reset }: { error: Error & { digest?: strin
           <p style={{ color: "#5a6b7d", lineHeight: 1.5 }}>Мы уже знаем о сбое. Обновите страницу через минуту.</p>
           <p style={{ display: "flex", gap: 12, justifyContent: "center", marginTop: 24 }}>
             <button type="button" onClick={reset}
-              style={{ font: "600 16px system-ui", padding: "12px 20px", borderRadius: 12, border: 0, background: "#16302a", color: "#fff", cursor: "pointer" }}>
+              style={{ font: "600 16px system-ui", padding: "12px 20px", borderRadius: 12, border: 0, background: "#103b2c", color: "#fff", cursor: "pointer" }}>
               Обновить
             </button>
-            <a href="mailto:support@zannote.kz" style={{ alignSelf: "center", color: "#16302a" }}>support@zannote.kz</a>
+            <a href="mailto:support@zannote.kz" style={{ alignSelf: "center", color: "#103b2c" }}>support@zannote.kz</a>
           </p>
         </main>
       </body>

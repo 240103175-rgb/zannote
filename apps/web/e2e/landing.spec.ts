@@ -22,3 +22,23 @@ test("the first Tab offers a skip link to the page content", async ({ page }) =>
   await expect(page).toHaveURL(/#main$/);
   await expect(page.locator("main#main")).toBeInViewport();
 });
+
+/** #301: the five hero panels open real parts of the product, and nothing is hidden without motion. */
+test("hero panels open real features; reduced motion hides nothing", async ({ page }) => {
+  await page.goto("/");
+  const panels = page.locator('[data-testid^="hero-panel-"]');
+  await expect(panels).toHaveCount(5);
+  expect(await panels.evaluateAll((a) => a.map((x) => x.getAttribute("href")))).toEqual([
+    "/library", "/#contract", "/#how", "/library/saved", "/app",
+  ]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.getByTestId("hero-panel-library").click();
+  await expect(page).toHaveURL(/\/library$/);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCSS("opacity", "1");
+  await page.waitForTimeout(300);
+  expect(await page.locator('[data-reveal="waiting"]').count()).toBe(0);
+  await expect(page.locator("#contract")).toHaveCSS("opacity", "1");
+});
