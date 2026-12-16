@@ -39,8 +39,8 @@ for _ in $(seq 1 30); do docker info >/dev/null 2>&1 && break; sleep 2; done
 docker compose up -d --wait postgres >/dev/null 2>&1 || die "не запустилась база: docker compose logs postgres"
 docker compose up -d redis >/dev/null 2>&1
 docker compose stop api worker web >/dev/null 2>&1 || true   # memory for the tests
-docker compose exec -T postgres psql -qU zannote -tc "SELECT 1 FROM pg_database WHERE datname='zannote_test'" | grep -q 1 ||
-  docker compose exec -T postgres createdb -U zannote zannote_test
+has_db=$(docker compose exec -T postgres psql -qAtU zannote -c "SELECT count(*) FROM pg_database WHERE datname='zannote_test'")
+[ "$has_db" = 1 ] || docker compose exec -T postgres createdb -U zannote zannote_test
 echo "ok"
 
 step "5/5 Бот"
