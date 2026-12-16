@@ -138,6 +138,34 @@ async def test_polar_checkout_contract() -> None:
     assert route.calls[0].request.headers["authorization"] == "Bearer tok"
 
 
+@respx.mock
+async def test_polar_rejection_is_not_a_crash_and_readiness_needs_all_keys() -> None:
+    """#292: a 401 from Polar (wrong token) is a typed error the route turns into 502."""
+    respx.post("https://sandbox-api.polar.sh/v1/checkouts/").mock(
+        return_value=httpx.Response(401, json={"detail": "invalid token"})
+    )
+    s = settings(
+        polar_mode="sandbox",
+        polar_product_pro="p",
+        polar_product_team="t",
+        polar_access_token=SecretStr("bad"),
+    )
+    assert polar.ready(s)
+    with pytest.raises(polar.PolarRejectedError) as err:
+        await polar.create_checkout(s, plan=Plan.pro, user_id="u", email="e@x.kz", utm_source=None)
+    assert err.value.status == 401
+    assert polar.ready(settings(polar_mode="fake"))
+    assert not polar.ready(settings(polar_mode="production"))  # no token
+    assert not polar.ready(
+        settings(
+            polar_mode="sandbox",
+            polar_access_token=SecretStr("t"),
+            polar_product_pro="p",
+            polar_product_team="",
+        )
+    )
+
+
 async def test_polar_fake_mode_never_calls_network() -> None:
     url = await polar.create_checkout(
         settings(polar_mode="fake"), plan=Plan.team, user_id="u", email="e@x.kz", utm_source=None

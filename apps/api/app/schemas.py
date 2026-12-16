@@ -236,6 +236,8 @@ class SubscriptionOut(BaseModel):
     current_period_end: datetime | None = None
     cancel_at_period_end: bool = False
     payment_mode: Literal["fake", "sandbox", "production"]
+    # false: the provider is not configured on this server, checkout cannot start (#292)
+    payments_ready: bool = True
     payments: list[PaymentOut] = []
 
 
