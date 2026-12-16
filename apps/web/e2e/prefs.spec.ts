@@ -61,3 +61,14 @@ test("contract review report exports for print and copy", async ({ page }, info)
   await expect(page.getByTestId("nb-share")).toBeHidden(); // nor the rest of the app
   await page.screenshot({ path: info.outputPath("review-print.png"), fullPage: true });
 });
+
+/** #344: on the dark landing header the popover's unselected theme options stay readable. */
+test("theme options in the settings popover are readable on the dark landing header", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Настройки оформления" }).click();
+  const dark = page.getByTestId("theme-dark");
+  await expect(dark).toBeVisible();
+  // not the near-white text the dark header gives its own language switch
+  expect(await dark.evaluate((el) => getComputedStyle(el).color)).not.toBe("rgb(207, 227, 217)");
+  expect(await page.getByTestId("lang-kk").evaluate((el) => getComputedStyle(el).color)).toBe("rgb(207, 227, 217)");
+});
