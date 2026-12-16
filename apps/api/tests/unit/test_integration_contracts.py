@@ -10,7 +10,7 @@ import respx
 from pydantic import SecretStr
 
 from app.core.config import Settings
-from app.core.resilience import CircuitOpenError, RetryableError
+from app.core.resilience import CircuitOpenError, RetryableError, RetryPolicy
 from app.integrations import polar, telegram
 from app.integrations.gemini import BASE, GeminiLLM
 from app.models import Plan
@@ -95,6 +95,30 @@ async def test_gemini_failing_fallback_keeps_the_original_error(status: int) -> 
     )
     with pytest.raises(RetryableError, match="429"):
         await GeminiLLM(settings()).answer("s", "p", 1)
+
+
+@respx.mock
+async def test_gemini_client_does_not_cut_replies_before_the_retry_policy() -> None:
+    """#288: httpx's default 5 s read timeout won over the policy and clauses stayed unchecked."""
+    reply = {"candidates": [{"content": {"parts": [{"text": '{"sentences": []}'}]}}]}
+    route = respx.post(f"{BASE}/models/gemini-3.5-flash-lite:generateContent").mock(
+        return_value=httpx.Response(200, json=reply)
+    )
+    await GeminiLLM(settings()).answer("s", "p", 1)
+    assert route.calls[0].request.extensions["timeout"]["read"] is None
+
+
+def test_gemini_worst_case_fits_the_ingress_and_the_review_job() -> None:
+    from app.integrations.gemini import EMBED_POLICY, FALLBACK_POLICY, MAIN_POLICY
+
+    def longest(p: RetryPolicy) -> float:
+        waits = sum(min(p.max_delay_s, p.base_delay_s * 2**a) for a in range(p.attempts - 1))
+        return p.attempts * p.timeout_s + waits
+
+    generate = longest(MAIN_POLICY) + longest(FALLBACK_POLICY)
+    assert longest(EMBED_POLICY) + generate < 60  # ingress proxy-read-timeout
+    s = settings()
+    assert s.review_max_clauses / s.review_concurrency * generate < 600  # arq job_timeout
 
 
 @respx.mock

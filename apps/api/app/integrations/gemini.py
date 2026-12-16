@@ -28,6 +28,12 @@ from app.core.resilience import (
 
 log = structlog.get_logger()
 
+# How long one Gemini call may take. Worst case together: embedding, main model twice, fallback =
+# under the ingress's 60 s for a question, and a 60-clause review fits the worker's 600 s job.
+EMBED_POLICY = RetryPolicy(attempts=3, timeout_s=5)
+MAIN_POLICY = RetryPolicy(attempts=2, timeout_s=12)
+FALLBACK_POLICY = RetryPolicy(attempts=1, timeout_s=15)
+
 BASE = "https://generativelanguage.googleapis.com/v1beta"
 REASON_RE = re.compile(r"^[A-Z][A-Z0-9_]{2,63}$")
 
@@ -191,6 +197,7 @@ class GeminiLLM:
         self.client = client or httpx.AsyncClient(
             base_url=settings.gemini_base_url.rstrip("/"),
             headers={"x-goog-api-key": settings.gemini_api_key.get_secret_value()},
+            timeout=httpx.Timeout(None, connect=5),  # the policies above set the limit (#288)
         )
         self.gen_breaker = CircuitBreaker("gemini_generate", 5, 30)
         self.fallback_breaker = CircuitBreaker("gemini_fallback", 5, 30)
@@ -231,7 +238,7 @@ class GeminiLLM:
         data = await resilient(
             "gemini_embed",
             lambda: self._post(f"/{model}:batchEmbedContents", body),
-            policy=RetryPolicy(attempts=3, timeout_s=10),
+            policy=EMBED_POLICY,
             breaker=self.embed_breaker,
         )
         # Truncated (non-3072) gemini embeddings are not unit-normalised; normalise for cosine.
@@ -257,7 +264,7 @@ class GeminiLLM:
             return await resilient(
                 name,
                 call(main),
-                policy=RetryPolicy(attempts=2, timeout_s=25),
+                policy=MAIN_POLICY,
                 breaker=self.gen_breaker,
             ), main
         except (RetryableError, CircuitOpenError, TimeoutError, httpx.TransportError) as exc:
@@ -268,7 +275,7 @@ class GeminiLLM:
                 return await resilient(
                     "gemini_fallback",
                     call(fallback),
-                    policy=RetryPolicy(attempts=1, timeout_s=25),
+                    policy=FALLBACK_POLICY,
                     breaker=self.fallback_breaker,
                 ), fallback
             except (
