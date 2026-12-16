@@ -8,7 +8,7 @@ Grounding rules (ADR-0007):
 * no relevant norm retrieved  → `not_covered`, and the LLM is not called at all;
 * the judge's explanation fails citation validation → downgraded to `not_covered`
   (we never show "conflict" or "compliant" without a verifiable norm behind it);
-* LLM unavailable for a clause → `unchecked` (never silently "OK").
+* LLM unavailable for a clause → asked again after a pause, then `unchecked` (never silently "OK").
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import httpx
 import structlog
 from fastapi import HTTPException, status
 from opentelemetry import trace
@@ -162,10 +163,16 @@ async def start_review(
 
 
 async def _judge(
-    llm: LLM, sem: asyncio.Semaphore, clause: Clause, chunks: list[Retrieved]
+    llm: LLM,
+    sem: asyncio.Semaphore,
+    clause: Clause,
+    chunks: list[Retrieved],
+    deadline: float | None = None,
 ) -> tuple[Clause, list[Retrieved], Judgement | None]:
     async with sem:
         t0 = time.perf_counter()
+        if deadline is not None and t0 > deadline:
+            return clause, chunks, None
         try:
             j = await llm.review_clause(
                 SYSTEM_REVIEW,
@@ -173,9 +180,9 @@ async def _judge(
                 clause.text,
                 [(c.path, c.text) for c in chunks],
             )
-        except (RetryableError, CircuitOpenError, TimeoutError) as exc:
+        except (RetryableError, CircuitOpenError, TimeoutError, httpx.TransportError) as exc:
             log.warning(
-                "review_clause_unchecked",
+                "review_clause_unanswered",
                 ord=clause.ord,
                 ms=int((time.perf_counter() - t0) * 1000),
                 error=type(exc).__name__,
@@ -238,6 +245,37 @@ async def _retrieve(
     return to_judge
 
 
+async def _judge_round(
+    session: AsyncSession,
+    llm: LLM,
+    settings: Settings,
+    review: ContractReview,
+    to_judge: list[tuple[Clause, list[Retrieved]]],
+    deadline: float | None,
+) -> list[tuple[Clause, list[Retrieved]]]:
+    """Judge clauses concurrently and store the verdicts; returns the clauses with no answer."""
+    unanswered: list[tuple[Clause, list[Retrieved]]] = []
+    sem = asyncio.Semaphore(settings.review_concurrency)
+    tasks = [asyncio.create_task(_judge(llm, sem, c, ch, deadline)) for c, ch in to_judge]
+    for fut in asyncio.as_completed(tasks):
+        clause, chunks, j = await fut
+        if j is None:
+            unanswered.append((clause, chunks))
+            continue
+        review.model = j.model
+        review.prompt_tokens += j.prompt_tokens
+        review.completion_tokens += j.completion_tokens
+        verdict, payload, quote = validate_judgement(
+            j, clause.text, chunks, settings.max_dropped_sentence_ratio
+        )
+        suggestion = clean_suggestion(verdict, j.suggestion, clause.text)
+        _add(session, review, clause, verdict, payload, quote, suggestion)
+        # every finding is stored as it lands: the user sees progress, a crash loses nothing
+        review.clause_done += 1
+        await session.commit()
+    return unanswered
+
+
 async def _judge_all(
     session: AsyncSession,
     llm: LLM,
@@ -245,28 +283,25 @@ async def _judge_all(
     review: ContractReview,
     to_judge: list[tuple[Clause, list[Retrieved]]],
 ) -> int:
-    """Judge clauses concurrently; returns how many stayed unchecked (model unavailable)."""
-    unchecked = 0
-    sem = asyncio.Semaphore(settings.review_concurrency)
-    tasks = [asyncio.create_task(_judge(llm, sem, c, ch)) for c, ch in to_judge]
-    for fut in asyncio.as_completed(tasks):
-        clause, chunks, j = await fut
-        if j is None:
-            unchecked += 1
-            _add(session, review, clause, Verdict.unchecked, [], None)
-        else:
-            review.model = j.model
-            review.prompt_tokens += j.prompt_tokens
-            review.completion_tokens += j.completion_tokens
-            verdict, payload, quote = validate_judgement(
-                j, clause.text, chunks, settings.max_dropped_sentence_ratio
-            )
-            suggestion = clean_suggestion(verdict, j.suggestion, clause.text)
-            _add(session, review, clause, verdict, payload, quote, suggestion)
-        # every finding is stored as it lands: the user sees progress, a crash loses nothing
-        review.clause_done += 1
-        await session.commit()
-    return unchecked
+    """Judge every clause; returns how many stayed unchecked (model unavailable).
+
+    Gemini overloads last seconds to minutes and a few failures open the circuit breaker, so
+    clauses without an answer are asked again once it can close (#303). No retry starts after
+    the budget, which keeps the review inside the worker's job timeout.
+    """
+    deadline = time.perf_counter() + settings.review_retry_budget_s
+    pending = await _judge_round(session, llm, settings, review, to_judge, None)
+    for attempt in range(1, settings.review_retry_rounds + 1):
+        if not pending or time.perf_counter() + settings.review_retry_wait_s > deadline:
+            break
+        log.info("review_retry", review_id=str(review.id), attempt=attempt, clauses=len(pending))
+        await asyncio.sleep(settings.review_retry_wait_s)
+        pending = await _judge_round(session, llm, settings, review, pending, deadline)
+    for clause, _ in pending:
+        _add(session, review, clause, Verdict.unchecked, [], None)
+    review.clause_done += len(pending)
+    await session.commit()
+    return len(pending)
 
 
 async def run_review(

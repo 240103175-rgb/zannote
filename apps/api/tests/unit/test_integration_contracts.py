@@ -119,6 +119,18 @@ def test_gemini_worst_case_fits_the_ingress_and_the_review_job() -> None:
     assert longest(EMBED_POLICY) + generate < 60  # ingress proxy-read-timeout
     s = settings()
     assert s.review_max_clauses / s.review_concurrency * generate < 600  # arq job_timeout
+    # a retry round (#303) starts no call after the budget, so the last one ends inside the job
+    assert s.review_retry_budget_s + generate < 600
+
+
+def test_review_retry_waits_until_the_circuit_breaker_can_close(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#303: asking again sooner would only meet the open breaker."""
+    monkeypatch.delenv("ZN_REVIEW_RETRY_WAIT_S", raising=False)  # conftest sets 0 for speed
+    llm = GeminiLLM(settings())
+    for breaker in (llm.gen_breaker, llm.fallback_breaker):
+        assert settings().review_retry_wait_s > breaker.reset_after_s
 
 
 @respx.mock

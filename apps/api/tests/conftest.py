@@ -18,6 +18,7 @@ os.environ.setdefault("ZN_TELEGRAM_MODE", "fake")
 os.environ.setdefault("ZN_POLAR_PRODUCT_PRO", "prod_pro")
 os.environ.setdefault("ZN_POLAR_PRODUCT_TEAM", "prod_team")
 os.environ.setdefault("ZN_ADMINS", "admin@test.kz")
+os.environ.setdefault("ZN_REVIEW_RETRY_WAIT_S", "0")  # no real pauses between review retries
 
 API_DIR = Path(__file__).resolve().parents[1]
 

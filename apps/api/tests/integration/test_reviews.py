@@ -5,9 +5,10 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
+import httpx
 import pytest
 
-from app.core.resilience import RetryableError
+from app.core.resilience import CircuitOpenError, RetryableError
 from app.integrations import gemini
 
 pytestmark = pytest.mark.integration
@@ -164,6 +165,57 @@ async def test_llm_outage_marks_clauses_unchecked_not_ok(client: Any, monkeypatc
     # (quota refunded), not a "done" one full of «не проверен» (#246)
     assert review["status"] == "failed" and review["error"] == "llm_unavailable", review
     assert review["conflicts"] == 0 and review["compliant"] == 0
+
+
+async def test_clause_dropped_by_a_short_outage_is_asked_again(
+    client: Any, monkeypatch: Any
+) -> None:
+    """#303: Gemini was overloaded for seconds and violating clauses stayed «не проверен»."""
+    real = gemini.FakeLLM.review_clause
+    asked: dict[str, int] = {}
+
+    async def overloaded_once(self: Any, system: str, prompt: str, clause: str, src: Any) -> Any:
+        asked[clause] = asked.get(clause, 0) + 1
+        if "48 часов" in clause and asked[clause] == 1:
+            raise CircuitOpenError("gemini_generate")
+        return await real(self, system, prompt, clause, src)
+
+    h = await login(client)
+    nb, contract = await setup(client, h)
+    monkeypatch.setattr(gemini.FakeLLM, "review_clause", overloaded_once)
+    review = (
+        await client.post(f"/v1/notebooks/{nb}/reviews", json={"source_id": contract}, headers=h)
+    ).json()
+    assert review["status"] == "done", review
+    assert (review["unchecked"], review["conflicts"]) == (0, 2), review
+    assert review["clause_done"] == review["clause_total"]
+    assert sorted(asked.values())[-1] == 2  # only the dropped clause was asked twice
+    assert sum(asked.values()) == len(asked) + 1
+
+
+async def test_clause_that_never_gets_an_answer_stays_unchecked(
+    client: Any, monkeypatch: Any
+) -> None:
+    """#303: the retries are bounded, and a clause without an answer is never shown as OK."""
+    real = gemini.FakeLLM.review_clause
+    calls = 0
+
+    async def one_clause_down(self: Any, system: str, prompt: str, clause: str, src: Any) -> Any:
+        nonlocal calls
+        if "48 часов" in clause:
+            calls += 1
+            raise httpx.ReadError("connection reset")
+        return await real(self, system, prompt, clause, src)
+
+    h = await login(client)
+    nb, contract = await setup(client, h)
+    monkeypatch.setattr(gemini.FakeLLM, "review_clause", one_clause_down)
+    review = (
+        await client.post(f"/v1/notebooks/{nb}/reviews", json={"source_id": contract}, headers=h)
+    ).json()
+    assert review["status"] == "done", review
+    assert (review["unchecked"], review["conflicts"]) == (1, 1), review
+    assert calls == 3  # the first pass and two retry rounds
 
 
 async def _usage(client: Any, h: dict[str, str]) -> int:
