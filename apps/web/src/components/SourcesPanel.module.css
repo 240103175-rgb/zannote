@@ -38,7 +38,7 @@
 }
 .tabs button { font: 500 var(--t-sm) var(--sans); background: none; border: 1px solid var(--rule); border-radius: 4px; padding: 6px 8px; cursor: pointer; color: var(--graphite); }
 .tabs button[aria-selected="true"] { border-color: var(--ink); color: var(--ink); background: var(--sheet); }
-.del { justify-self: start; background: none; border: 0; padding: 0; font: 500 0.78rem var(--sans); color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.del { justify-self: start; background: none; border: 0; padding: 4px 0; min-height: 24px; font: 500 0.78rem var(--sans); color: var(--muted); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .del:hover { color: var(--danger); }
 .confirm { font-size: 0.8rem; color: var(--danger); display: flex; gap: 8px; align-items: center; }
 .confirm button { background: none; border: 1px solid var(--rule); border-radius: 6px; padding: 2px 8px; font: 600 0.78rem var(--sans); cursor: pointer; }

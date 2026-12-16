@@ -1,8 +1,8 @@
 /* Law library (#270): a reading room. Catalog cards, then a law read like a printed code. */
 .page { padding-top: 32px; padding-bottom: 80px; display: grid; gap: 24px; }
 .crumbs { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: var(--t-sm); color: var(--muted); }
-.crumbs a { color: var(--muted); }
-.back { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-sm); color: var(--seal); text-decoration: none; }
+.crumbs a { color: var(--muted); display: inline-flex; align-items: center; min-height: 32px; }
+.back { display: inline-flex; align-items: center; min-height: 32px; gap: 6px; font-size: var(--t-sm); color: var(--seal); text-decoration: none; }
 .back:hover { text-decoration: underline; }
 .lede { color: var(--muted); max-width: 70ch; margin: 0; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }

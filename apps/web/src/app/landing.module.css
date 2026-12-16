@@ -117,4 +117,4 @@
   letter-spacing: 0.05em; background: var(--desk); color: #fff; padding: 4px 7px; border-radius: 999px;
 }
 .footerNav { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: var(--t-sm); margin: 0 0 12px; }
-.footerNav a { color: var(--muted); }
+.footerNav a { color: var(--muted); display: inline-flex; align-items: center; min-height: 32px; }

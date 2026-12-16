@@ -4,7 +4,7 @@
 }
 .sources { border-right: 1px solid var(--rule); padding: 20px; overflow-y: auto; }
 .title { font-size: var(--t-lg); margin-bottom: 6px; overflow-wrap: anywhere; }
-.crumb { display: inline-block; font-size: var(--t-sm); color: var(--muted); text-decoration: none; margin-bottom: 12px; }
+.crumb { display: inline-flex; align-items: center; min-height: 32px; font-size: var(--t-sm); color: var(--muted); text-decoration: none; margin-bottom: 12px; }
 .crumb:hover { color: var(--ink); }
 .nbMeta { display: grid; gap: 6px; font-size: var(--t-sm); margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
 .nbActions { display: flex; flex-wrap: wrap; gap: 14px; }

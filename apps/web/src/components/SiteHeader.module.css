@@ -1,11 +1,11 @@
 .header { position: relative; border-bottom: 1px solid var(--rule); background: var(--header-bg); backdrop-filter: saturate(1.4) blur(10px); }
 .row { display: flex; align-items: center; justify-content: space-between; height: 64px; }
-.mark { display: inline-flex; align-items: center; gap: 10px; font: 750 1.3rem/1 var(--sans); color: var(--ink); text-decoration: none; letter-spacing: -0.03em; }
+.mark { display: inline-flex; align-items: center; min-height: 40px; gap: 10px; font: 750 1.3rem/1 var(--sans); color: var(--ink); text-decoration: none; letter-spacing: -0.03em; }
 .mark em { font-style: normal; color: var(--sky-ink); }
 .logo { flex: none; }
 .nav { display: flex; gap: 24px; align-items: center; font-size: var(--t-sm); font-weight: 500; }
 /* .btn links keep the button colours: a plain-link colour on them made dark text on a dark button */
-.nav a:not(:global(.btn)) { color: var(--ink); text-decoration: none; }
+.nav a:not(:global(.btn)) { color: var(--ink); text-decoration: none; display: inline-flex; align-items: center; min-height: 40px; }
 .nav a:not(:global(.btn)):hover { text-decoration: underline; }
 .nav :global(.btn) { white-space: nowrap; }
 @media (max-width: 640px) {

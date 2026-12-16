@@ -24,6 +24,11 @@ test("ask a question and open the cited article", async ({ page }, info) => {
   const answer = page.getByTestId("answer").last();
   await expect(answer).toHaveAttribute("data-status", "ok");
   await expect(answer.getByTestId("cite").first()).toContainText("Статья 54");
+  // #269: the actions under an answer are big enough to tap (WCAG 2.2 target size, 24 px)
+  for (const name of ["Поделиться ответом", "Скопировать"]) {
+    const box = await answer.getByRole("button", { name }).boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(24);
+  }
 
   const viewer = page.getByTestId("viewer");
   await expect(viewer.locator("mark.cited")).toContainText("временной нетрудоспособности");
