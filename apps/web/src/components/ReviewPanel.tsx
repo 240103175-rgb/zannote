@@ -97,6 +97,15 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
     }, 1200);
     return () => clearTimeout(t);
   }, [current, open, loadList]);
+  // a link from the home page (#290) names one finding: scroll to it once the report is drawn
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("finding");
+    if (!current || current.status !== "done" || !id) return;
+    const el = document.querySelector<HTMLElement>(`[data-finding-id="${CSS.escape(id)}"]`);
+    if (!el) return;
+    el.scrollIntoView({ block: "center" });
+    el.dataset.found = "true";
+  }, [current]);
 
   async function start(e: React.FormEvent) {
     e.preventDefault();
@@ -328,7 +337,7 @@ function FindingItem({ f, selected, onSelect, children }: {
 }) {
   const body = f.clause_text.replace(/^\s*\d+(\.\d+)*\.?\s*/, "");
   return (
-    <li className={styles.finding} data-verdict={f.verdict} data-decision={f.decision} data-testid="finding">
+    <li className={styles.finding} data-verdict={f.verdict} data-decision={f.decision} data-finding-id={f.id} data-testid="finding">
       <div className={styles.meta}>
         <span className={styles.clauseNo}>{f.path.split(" > ").at(-1)}</span>
         <span className={styles.verdict}>{VERDICT[f.verdict]}</span>

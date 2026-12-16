@@ -1704,6 +1704,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/dashboard:
+    get:
+      tags:
+      - dashboard
+      summary: Get Dashboard
+      description: Counts, unresolved contract findings and recent activity across the user's notebooks.
+      operationId: getDashboard
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/billing/usage:
     get:
       tags:
@@ -2019,6 +2048,48 @@ paths:
                 $ref: '#/components/schemas/HTTPValidationError'
 components:
   schemas:
+    ActivityOut:
+      properties:
+        kind:
+          type: string
+          enum:
+          - question
+          - source
+          - review
+          title: Kind
+        id:
+          type: string
+          format: uuid
+          title: Id
+        notebook_id:
+          type: string
+          format: uuid
+          title: Notebook Id
+        notebook_title:
+          type: string
+          title: Notebook Title
+        title:
+          type: string
+          title: Title
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        answer_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Answer Id
+      type: object
+      required:
+      - kind
+      - id
+      - notebook_id
+      - notebook_title
+      - title
+      - created_at
+      title: ActivityOut
     AdminLawIn:
       properties:
         title:
@@ -2230,6 +2301,41 @@ components:
       - insufficient_context
       - llm_unavailable
       title: AnswerStatus
+    AttentionOut:
+      properties:
+        finding_id:
+          type: string
+          format: uuid
+          title: Finding Id
+        review_id:
+          type: string
+          format: uuid
+          title: Review Id
+        notebook_id:
+          type: string
+          format: uuid
+          title: Notebook Id
+        notebook_title:
+          type: string
+          title: Notebook Title
+        source_title:
+          type: string
+          title: Source Title
+        path:
+          type: string
+          title: Path
+        verdict:
+          $ref: '#/components/schemas/Verdict'
+      type: object
+      required:
+      - finding_id
+      - review_id
+      - notebook_id
+      - notebook_title
+      - source_title
+      - path
+      - verdict
+      title: AttentionOut
     AuthProvidersOut:
       properties:
         password:
@@ -2349,6 +2455,47 @@ components:
       - path
       - snippet
       title: CitationOut
+    DashboardOut:
+      properties:
+        notebooks:
+          type: integer
+          title: Notebooks
+        sources:
+          type: integer
+          title: Sources
+        questions:
+          type: integer
+          title: Questions
+        reviews:
+          type: integer
+          title: Reviews
+        open_conflicts:
+          type: integer
+          title: Open Conflicts
+        open_not_covered:
+          type: integer
+          title: Open Not Covered
+        attention:
+          items:
+            $ref: '#/components/schemas/AttentionOut'
+          type: array
+          title: Attention
+        activity:
+          items:
+            $ref: '#/components/schemas/ActivityOut'
+          type: array
+          title: Activity
+      type: object
+      required:
+      - notebooks
+      - sources
+      - questions
+      - reviews
+      - open_conflicts
+      - open_not_covered
+      - attention
+      - activity
+      title: DashboardOut
     DeleteAccountIn:
       properties:
         confirm_email:

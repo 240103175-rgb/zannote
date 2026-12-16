@@ -801,6 +801,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Dashboard
+         * @description Counts, unresolved contract findings and recent activity across the user's notebooks.
+         */
+        get: operations["getDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/billing/usage": {
         parameters: {
             query?: never;
@@ -1008,6 +1028,35 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActivityOut */
+        ActivityOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "question" | "source" | "review";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Notebook Id
+             * Format: uuid
+             */
+            notebook_id: string;
+            /** Notebook Title */
+            notebook_title: string;
+            /** Title */
+            title: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Answer Id */
+            answer_id?: string | null;
+        };
         /** AdminLawIn */
         AdminLawIn: {
             /** Title */
@@ -1121,6 +1170,31 @@ export interface components {
          * @enum {string}
          */
         AnswerStatus: "ok" | "insufficient_context" | "llm_unavailable";
+        /** AttentionOut */
+        AttentionOut: {
+            /**
+             * Finding Id
+             * Format: uuid
+             */
+            finding_id: string;
+            /**
+             * Review Id
+             * Format: uuid
+             */
+            review_id: string;
+            /**
+             * Notebook Id
+             * Format: uuid
+             */
+            notebook_id: string;
+            /** Notebook Title */
+            notebook_title: string;
+            /** Source Title */
+            source_title: string;
+            /** Path */
+            path: string;
+            verdict: components["schemas"]["Verdict"];
+        };
         /** AuthProvidersOut */
         AuthProvidersOut: {
             /**
@@ -1197,6 +1271,25 @@ export interface components {
             path: string;
             /** Snippet */
             snippet: string;
+        };
+        /** DashboardOut */
+        DashboardOut: {
+            /** Notebooks */
+            notebooks: number;
+            /** Sources */
+            sources: number;
+            /** Questions */
+            questions: number;
+            /** Reviews */
+            reviews: number;
+            /** Open Conflicts */
+            open_conflicts: number;
+            /** Open Not Covered */
+            open_not_covered: number;
+            /** Attention */
+            attention: components["schemas"]["AttentionOut"][];
+            /** Activity */
+            activity: components["schemas"]["ActivityOut"][];
         };
         /** DeleteAccountIn */
         DeleteAccountIn: {
@@ -3585,6 +3678,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SearchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getDashboard: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardOut"];
                 };
             };
             /** @description Validation Error */

@@ -21,3 +21,4 @@
   .item { flex-direction: column; align-items: stretch; gap: 0; padding-bottom: 12px; }
 }
 .usage { font-size: var(--t-sm); color: var(--graphite); }
+.sectionHead { font-size: var(--t-md); margin: 0 0 12px; }
