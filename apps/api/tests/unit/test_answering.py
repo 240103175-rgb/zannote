@@ -1,7 +1,13 @@
 import uuid
 
 from app.services.answering import build_prompt, validate_citations
-from app.services.retrieval import Retrieved, build_tsquery, is_sufficient, rrf_fuse
+from app.services.retrieval import (
+    Retrieved,
+    build_tsquery,
+    is_sufficient,
+    rrf_fuse,
+    search_terms,
+)
 
 
 def _chunk(path: str, text: str) -> Retrieved:
@@ -90,3 +96,16 @@ def test_tsquery_drops_question_words() -> None:
     assert q == "дней:* | ежегод:* | оплачи:* | отпуск:*"
     assert build_tsquery("Можно ли уволить работника?") == "уволит:* | работн:*"
     assert build_tsquery("Еңбек демалысы қанша күн?") == "еңбек:* | демалы:* | күн:*"
+
+
+def test_search_terms_drop_endings_and_contract_values() -> None:
+    terms = search_terms("Испытательный срок устанавливается сроком 6 месяцев")
+    assert "срок:*" in terms and "месяц:*" in terms  # "сроком" must find "срок"
+    assert "6" not in terms  # the clause's own value, not an article number
+    assert "52" in search_terms("Что говорит статья 52?")
+
+
+def test_search_terms_translate_everyday_words() -> None:
+    terms = search_terms("Можно ли уволить работника на больничном?")
+    assert "расторж:*" in terms and "нетрудосп:*" in terms
+    assert search_terms("a; DROP") == ["drop:*"]

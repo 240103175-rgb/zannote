@@ -10,13 +10,23 @@ import hashlib
 import json
 import math
 import re
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
 import httpx
+import structlog
 
 from app.core.config import Settings
-from app.core.resilience import CircuitBreaker, RetryableError, RetryPolicy, resilient
+from app.core.resilience import (
+    CircuitBreaker,
+    CircuitOpenError,
+    RetryableError,
+    RetryPolicy,
+    resilient,
+)
+
+log = structlog.get_logger()
 
 BASE = "https://generativelanguage.googleapis.com/v1beta"
 REASON_RE = re.compile(r"^[A-Z][A-Z0-9_]{2,63}$")
@@ -183,15 +193,17 @@ class GeminiLLM:
             headers={"x-goog-api-key": settings.gemini_api_key.get_secret_value()},
         )
         self.gen_breaker = CircuitBreaker("gemini_generate", 5, 30)
+        self.fallback_breaker = CircuitBreaker("gemini_fallback", 5, 30)
         self.embed_breaker = CircuitBreaker("gemini_embed", 5, 30)
 
-    def _no_thinking(self) -> dict[str, Any]:
+    @staticmethod
+    def _no_thinking(model: str) -> dict[str, Any]:
         """Grounded extraction needs no long reasoning; thinking tokens are billed as output.
 
         `thinkingBudget: 0` is a Gemini 2.x knob; newer models reject or ignore it, so they get
         their default.
         """
-        if self.s.gemini_model.startswith("gemini-2"):
+        if model.startswith("gemini-2"):
             return {"thinkingConfig": {"thinkingBudget": 0}}
         return {}
 
@@ -230,30 +242,63 @@ class GeminiLLM:
             out.append([x / n for x in v])
         return out
 
+    async def _generate(self, name: str, body: dict[str, Any]) -> tuple[dict[str, Any], str]:
+        """Ask the main model; if it is unavailable, ask the fallback once. Returns the reply and
+        the model that wrote it. A failing fallback never hides the original error."""
+
+        def call(model: str) -> Callable[[], Awaitable[dict[str, Any]]]:
+            config = {**body["generationConfig"], **self._no_thinking(model)}
+            return lambda: self._post(
+                f"/models/{model}:generateContent", {**body, "generationConfig": config}
+            )
+
+        main, fallback = self.s.gemini_model, self.s.gemini_fallback_model
+        try:
+            return await resilient(
+                name,
+                call(main),
+                policy=RetryPolicy(attempts=2, timeout_s=25),
+                breaker=self.gen_breaker,
+            ), main
+        except (RetryableError, CircuitOpenError, TimeoutError, httpx.TransportError) as exc:
+            if not fallback or fallback == main:
+                raise
+            log.warning("llm_fallback", call=name, model=fallback, error=type(exc).__name__)
+            try:
+                return await resilient(
+                    "gemini_fallback",
+                    call(fallback),
+                    policy=RetryPolicy(attempts=1, timeout_s=25),
+                    breaker=self.fallback_breaker,
+                ), fallback
+            except (
+                RetryableError,
+                CircuitOpenError,
+                TimeoutError,
+                httpx.TransportError,
+                LLMRejectedError,
+            ) as second:
+                log.warning("llm_fallback_failed", model=fallback, error=type(second).__name__)
+                raise exc from second
+
     async def answer(self, system: str, prompt: str, n_sources: int) -> Generation:
         body = {
             "systemInstruction": {"parts": [{"text": system}]},
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": {
                 "temperature": 0.1,
-                **self._no_thinking(),
                 "responseMimeType": "application/json",
                 "responseSchema": ANSWER_SCHEMA,
             },
         }
-        data = await resilient(
-            "gemini_generate",
-            lambda: self._post(f"/models/{self.s.gemini_model}:generateContent", body),
-            policy=RetryPolicy(attempts=2, timeout_s=25),
-            breaker=self.gen_breaker,
-        )
+        data, model = await self._generate("gemini_generate", body)
         text = data["candidates"][0]["content"]["parts"][0]["text"]
         usage = data.get("usageMetadata", {})
         return Generation(
             json.loads(text)["sentences"],
             int(usage.get("promptTokenCount", 0)),
             int(usage.get("candidatesTokenCount", 0)),
-            self.s.gemini_model,
+            model,
         )
 
     async def review_clause(
@@ -264,17 +309,11 @@ class GeminiLLM:
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": {
                 "temperature": 0.0,
-                **self._no_thinking(),
                 "responseMimeType": "application/json",
                 "responseSchema": REVIEW_SCHEMA,
             },
         }
-        data = await resilient(
-            "gemini_review",
-            lambda: self._post(f"/models/{self.s.gemini_model}:generateContent", body),
-            policy=RetryPolicy(attempts=2, timeout_s=25),
-            breaker=self.gen_breaker,
-        )
+        data, model = await self._generate("gemini_review", body)
         out = json.loads(data["candidates"][0]["content"]["parts"][0]["text"])
         usage = data.get("usageMetadata", {})
         return Judgement(
@@ -283,7 +322,7 @@ class GeminiLLM:
             str(out.get("quote", "")),
             int(usage.get("promptTokenCount", 0)),
             int(usage.get("candidatesTokenCount", 0)),
-            self.s.gemini_model,
+            model,
             str(out.get("suggestion", "")),
         )
 

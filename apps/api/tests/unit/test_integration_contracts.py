@@ -60,12 +60,41 @@ async def test_gemini_circuit_opens_after_repeated_failures() -> None:
     respx.post(f"{BASE}/models/gemini-3.5-flash-lite:generateContent").mock(
         return_value=httpx.Response(500)
     )
-    llm = GeminiLLM(settings())
+    llm = GeminiLLM(settings(gemini_fallback_model=""))
     llm.gen_breaker.failure_threshold = 2
     with pytest.raises(RetryableError):
         await llm.answer("s", "p", 1)
     with pytest.raises(CircuitOpenError):
         await llm.answer("s", "p", 1)
+
+
+@respx.mock
+async def test_gemini_overloaded_main_model_falls_back_to_the_second() -> None:
+    """#286: prod got 503 from the main model and left contract clauses unchecked."""
+    main = respx.post(f"{BASE}/models/gemini-3.5-flash-lite:generateContent").mock(
+        return_value=httpx.Response(503)
+    )
+    verdict = {"verdict": "conflict", "explanation": [], "quote": "6 месяцев"}
+    reply = {"candidates": [{"content": {"parts": [{"text": json.dumps(verdict)}]}}]}
+    second = respx.post(f"{BASE}/models/gemini-3.5-flash:generateContent").mock(
+        return_value=httpx.Response(200, json=reply)
+    )
+    j = await GeminiLLM(settings()).review_clause("s", "p", "clause", [])
+    assert (j.verdict, j.model) == ("conflict", "gemini-3.5-flash")
+    assert (main.call_count, second.call_count) == (2, 1)
+
+
+@pytest.mark.parametrize("status", [404, 503])
+@respx.mock
+async def test_gemini_failing_fallback_keeps_the_original_error(status: int) -> None:
+    respx.post(f"{BASE}/models/gemini-3.5-flash-lite:generateContent").mock(
+        return_value=httpx.Response(429)
+    )
+    respx.post(f"{BASE}/models/gemini-3.5-flash:generateContent").mock(
+        return_value=httpx.Response(status)
+    )
+    with pytest.raises(RetryableError, match="429"):
+        await GeminiLLM(settings()).answer("s", "p", 1)
 
 
 @respx.mock
@@ -159,7 +188,5 @@ async def test_gemini_base_url_is_configurable_for_the_relay() -> None:
 
 
 def test_thinking_budget_only_sent_to_gemini_2_models() -> None:
-    assert GeminiLLM(settings(gemini_model="gemini-2.5-flash"))._no_thinking() == {
-        "thinkingConfig": {"thinkingBudget": 0}
-    }
-    assert GeminiLLM(settings())._no_thinking() == {}
+    assert GeminiLLM._no_thinking("gemini-2.5-flash") == {"thinkingConfig": {"thinkingBudget": 0}}
+    assert GeminiLLM._no_thinking("gemini-3.5-flash-lite") == {}
