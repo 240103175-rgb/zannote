@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
@@ -180,6 +180,8 @@ class CitationOut(BaseModel):
     source_title: str
     path: str
     snippet: str
+    # where the cited law was taken from (adilet.zan.kz page) when it is known (#346)
+    source_uri: str | None = None
 
 
 class SentenceOut(BaseModel):
@@ -278,20 +280,88 @@ class WebhookAck(BaseModel):
     duplicate: bool = False
 
 
+ReviewMode = Literal["quick", "comprehensive", "compliance", "negotiation", "custom"]
+Perspective = Literal[
+    "neutral",
+    "employee",
+    "employer",
+    "customer",
+    "provider",
+    "tenant",
+    "landlord",
+    "buyer",
+    "seller",
+]
+ContractType = Literal[
+    "employment",
+    "service",
+    "lease",
+    "purchase",
+    "supply",
+    "loan",
+    "nda",
+    "partnership",
+    "contractor",
+    "other",
+]
+
+
 class ReviewIn(BaseModel):
+    """What to check and how: mode, whose side, an optional focus and a corrected contract type."""
+
+    model_config = ConfigDict(extra="forbid")
     source_id: uuid.UUID
+    mode: ReviewMode = "comprehensive"
+    perspective: Perspective = "neutral"
+    focus: str | None = Field(default=None, max_length=500)
+    contract_type: ContractType | None = None
 
 
-FindingDecision = Literal["open", "accepted", "dismissed"]
+class ReviewPatch(BaseModel):
+    """Correct the detected contract type (it is used by the next review of this contract)."""
+
+    model_config = ConfigDict(extra="forbid")
+    contract_type: ContractType
+
+
+FindingDecision = Literal["open", "accepted", "dismissed", "edited", "deferred", "verify"]
 NOTE_MAX = 2000
+EDIT_MAX = 4000
 
 
 class FindingPatch(BaseModel):
-    """Change the decision and/or the note; a field left out stays as it is, "" clears the note."""
+    """Change the decision and/or the note; a field left out stays as it is, "" clears the note.
+
+    "edited" needs `edited_text` (in this request or saved before); `reject_reason` is optional.
+    """
 
     model_config = ConfigDict(extra="forbid")
     decision: FindingDecision | None = None
     note: str | None = Field(default=None, max_length=NOTE_MAX)
+    edited_text: str | None = Field(default=None, max_length=EDIT_MAX)
+    reject_reason: str | None = Field(default=None, max_length=NOTE_MAX)
+
+
+class BulkDecisionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    finding_ids: list[uuid.UUID] = Field(min_length=1, max_length=500)
+    decision: Literal["open", "accepted", "dismissed", "deferred", "verify"]
+
+
+class CalculationOut(BaseModel):
+    """Deterministic arithmetic behind a finding: computed by code, never by the model."""
+
+    key: str
+    expr: str
+    value: float
+    unit: str | None = None
+    limit: float | None = None
+    limit_kind: str | None = None
+    diff: float | None = None
+    ok: bool | None = None
+    phrase: str | None = None
+    limit_chunk_id: uuid.UUID | None = None
+    limit_path: str | None = None
 
 
 class ReviewOut(BaseModel):
@@ -308,9 +378,22 @@ class ReviewOut(BaseModel):
     compliant: int = 0
     not_covered: int = 0
     unchecked: int = 0
+    missing: int = 0
     error: str | None = None
     created_at: datetime
     finished_at: datetime | None = None
+    mode: ReviewMode = "comprehensive"
+    perspective: Perspective = "neutral"
+    focus: str | None = None
+    contract_type: ContractType | None = None
+    type_confidence: Literal["high", "low"] | None = None
+    type_set_by_user: bool = False
+    # queued → retrieving → analyzing → missing → done | failed: the real pipeline step
+    stage: str = "queued"
+    by_severity: dict[str, int] = Field(default_factory=dict)
+    by_decision: dict[str, int] = Field(default_factory=dict)
+    notebook_id: uuid.UUID | None = None
+    notebook_title: str | None = None
 
 
 class FindingOut(BaseModel):
@@ -329,6 +412,16 @@ class FindingOut(BaseModel):
     decision: FindingDecision = "open"
     note: str | None = None
     decided_at: datetime | None = None
+    # #346 legal reasoning; "missing" = a provision the contract lacks (clause_text is empty)
+    kind: Literal["clause", "missing"] = "clause"
+    severity: str | None = None
+    category: str | None = None
+    confidence: str | None = None
+    consequences: str | None = None
+    needs_info: str | None = None
+    calculations: list[CalculationOut] = Field(default_factory=list)
+    edited_text: str | None = None
+    reject_reason: str | None = None
 
 
 class ReviewDetailOut(ReviewOut):
@@ -337,3 +430,85 @@ class ReviewDetailOut(ReviewOut):
 
 class ReviewList(BaseModel):
     items: list[ReviewOut]
+
+
+class VersionOut(BaseModel):
+    n: int
+    kind: str
+    label: str
+    created_at: datetime
+    decisions: int
+
+
+class VersionDetailOut(VersionOut):
+    text: str
+
+
+class VersionList(BaseModel):
+    items: list[VersionOut]
+
+
+class VersionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    label: str = Field(default="", max_length=200)
+
+
+class VersionRename(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    label: str = Field(max_length=200)
+
+
+class DraftOut(BaseModel):
+    """The working draft: the original text with accepted and edited wording applied."""
+
+    original: str
+    draft: str
+
+
+COMMENT_MAX = 4000
+
+
+class CommentIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    body: str = Field(min_length=1, max_length=COMMENT_MAX)
+    finding_id: uuid.UUID | None = None
+    quote: str | None = Field(default=None, max_length=2000)
+    char_start: int | None = Field(default=None, ge=0)
+    char_end: int | None = Field(default=None, ge=0)
+
+
+class CommentPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    body: str | None = Field(default=None, min_length=1, max_length=COMMENT_MAX)
+    resolved: bool | None = None
+
+
+class CommentOut(BaseModel):
+    id: uuid.UUID
+    finding_id: uuid.UUID | None
+    author: str
+    mine: bool
+    body: str
+    quote: str | None
+    char_start: int | None
+    char_end: int | None
+    resolved: bool
+    created_at: datetime
+    updated_at: datetime | None
+
+
+class CommentList(BaseModel):
+    items: list[CommentOut]
+
+
+class EventOut(BaseModel):
+    id: uuid.UUID
+    action: str
+    finding_id: uuid.UUID | None
+    actor: str | None
+    detail: dict[str, Any]
+    created_at: datetime
+
+
+class EventList(BaseModel):
+    items: list[EventOut]

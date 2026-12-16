@@ -11,7 +11,7 @@ import json
 import math
 import re
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 import httpx
@@ -111,9 +111,18 @@ REVIEW_SCHEMA: dict[str, Any] = {
         "explanation": ANSWER_SCHEMA["properties"]["sentences"],
         "quote": {"type": "STRING"},
         "suggestion": {"type": "STRING"},
+        # #346: optional legal reasoning; the service validates every value
+        "severity": {"type": "STRING", "enum": ["critical", "high", "medium", "low", "none"]},
+        "category": {"type": "STRING"},
+        "confidence": {"type": "STRING", "enum": ["high", "medium", "low"]},
+        "consequences": {"type": "STRING"},
+        "needs_info": {"type": "STRING"},
     },
     "required": ["verdict", "explanation", "quote", "suggestion"],
 }
+
+
+EXTRA_KEYS = ("severity", "category", "confidence", "consequences", "needs_info")
 
 
 @dataclass(frozen=True)
@@ -125,6 +134,8 @@ class Judgement:
     completion_tokens: int
     model: str
     suggestion: str = ""  # a compliant rewrite of the clause; only meaningful for "conflict"
+    # severity / category / confidence / consequences / needs_info as the model gave them (#346)
+    extra: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -331,6 +342,7 @@ class GeminiLLM:
             int(usage.get("candidatesTokenCount", 0)),
             model,
             str(out.get("suggestion", "")),
+            {k: str(out[k])[:1000] for k in EXTRA_KEYS if out.get(k)},
         )
 
 

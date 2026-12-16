@@ -122,7 +122,7 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
     e.preventDefault();
     setBusy(true);
     setErr(null);
-    const { data, error } = await api.POST("/v1/notebooks/{notebook_id}/reviews", { params: { path }, body: { source_id: pick } });
+    const { data, error } = await api.POST("/v1/notebooks/{notebook_id}/reviews", { params: { path }, body: { source_id: pick, mode: "comprehensive", perspective: "neutral" } });
     setBusy(false);
     if (error) return setErr(errorText(error));
     setCurrent(data);
