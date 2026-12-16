@@ -5,6 +5,8 @@ export function sourceErrorKey(code: string): Key {
   if (code === "empty_document") return "srcErr.empty";
   if (code === "document_too_large") return "srcErr.large";
   if (code === "unsupported_url" || code === "private_address") return "srcErr.url";
+  // a link that bounces between pages without end (#332): the site never gave the document
+  if (code === "too_many_redirects") return "srcErr.fetch";
   if (code === "fetch_http_404") return "srcErr.404";
   if (code.startsWith("llm_http_")) return "srcErr.llm";
   if (code.startsWith("fetch_")) return "srcErr.fetch";

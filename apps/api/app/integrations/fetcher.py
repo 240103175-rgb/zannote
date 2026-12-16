@@ -22,6 +22,9 @@ ADILET_HOSTS = {"adilet.zan.kz", "www.adilet.zan.kz", "old.adilet.zan.kz"}
 # same /rus/docs/<id> paths, so we read from there and keep the canonical link for users (#230).
 ADILET_TEXT_HOST = "old.adilet.zan.kz"
 MAX_BYTES = 15 * 1024 * 1024
+# A redirect is followed only after its target passes the same public-address check (#332).
+MAX_REDIRECTS = 5
+_REDIRECT_CODES = frozenset({301, 302, 303, 307, 308})
 _CANDIDATE_SELECTORS = ("div.container_gamma", "div#text", "div.text", "article", "main")
 _breaker = CircuitBreaker("adilet", failure_threshold=3, reset_after_s=60)
 
@@ -95,25 +98,50 @@ def html_to_text(html: str) -> tuple[str, str]:
     return title[:500], "\n".join(ln for ln in lines if ln)
 
 
+async def _read_capped(resp: httpx.Response) -> bytes:
+    """Read the body, stopping as soon as it exceeds MAX_BYTES (never the whole body first)."""
+    declared = resp.headers.get("content-length", "")
+    if declared.isdigit() and int(declared) > MAX_BYTES:
+        raise ValueError("document_too_large")
+    body = bytearray()
+    async for part in resp.aiter_bytes():
+        body.extend(part)
+        if len(body) > MAX_BYTES:
+            raise ValueError("document_too_large")
+    return bytes(body)
+
+
+async def _get_public(c: httpx.AsyncClient, url: str) -> tuple[bytes, str, str]:
+    """GET `url`, following redirects by hand: every hop must pass `assert_public_url` (#332).
+
+    Returns the body, its text encoding and the final URL.
+    """
+    current = url
+    for _ in range(MAX_REDIRECTS + 1):
+        await assert_public_url(current)
+        async with c.stream("GET", current, follow_redirects=False) as r:
+            location = r.headers.get("location")
+            if r.status_code in _REDIRECT_CODES and location:
+                current = str(r.url.join(location))
+                continue
+            if r.status_code == 429 or r.status_code >= 500:
+                raise RetryableError(f"fetch {r.status_code}")
+            r.raise_for_status()
+            return await _read_capped(r), r.encoding or "utf-8", current
+    raise ValueError("too_many_redirects")
+
+
 async def fetch_document(url: str, client: httpx.AsyncClient | None = None) -> Fetched:
     url = text_url(url)
     await assert_public_url(url)
     own = client is None
-    c = client or httpx.AsyncClient(
-        follow_redirects=True, headers={"User-Agent": "ZanNoteBot/0.1"}, verify=tls_context()
-    )
+    c = client or httpx.AsyncClient(headers={"User-Agent": "ZanNoteBot/0.1"}, verify=tls_context())
 
-    async def _get() -> httpx.Response:
-        r = await c.get(url)
-        if r.status_code == 429 or r.status_code >= 500:
-            raise RetryableError(f"fetch {r.status_code}")
-        r.raise_for_status()
-        if len(r.content) > MAX_BYTES:
-            raise ValueError("document_too_large")
-        return r
+    async def _get() -> tuple[bytes, str, str]:
+        return await _get_public(c, url)
 
     try:
-        resp = await resilient(
+        body, encoding, final_url = await resilient(
             "adilet" if is_adilet(url) else "url_fetch",
             _get,
             policy=RetryPolicy(attempts=3, timeout_s=15),
@@ -122,5 +150,5 @@ async def fetch_document(url: str, client: httpx.AsyncClient | None = None) -> F
     finally:
         if own:
             await c.aclose()
-    title, text = html_to_text(resp.text)
-    return Fetched(title=title, text=text, final_url=str(resp.url))
+    title, text = html_to_text(body.decode(encoding, errors="replace"))
+    return Fetched(title=title, text=text, final_url=final_url)
