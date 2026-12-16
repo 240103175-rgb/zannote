@@ -27,6 +27,7 @@ from app.api.routes import (
     notebooks,
     questions,
     reviews,
+    search,
     sources,
     telegram,
 )
@@ -150,6 +151,7 @@ def create_app() -> FastAPI:
         library,
         questions,
         reviews,
+        search,
         billing,
         telegram,
     ):

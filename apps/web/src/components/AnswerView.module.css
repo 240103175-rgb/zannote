@@ -21,3 +21,8 @@
 .stages li[data-state="done"] .stageIcon { background: var(--ok-soft); color: var(--ok); }
 .stages li[data-state="todo"] .stageIcon { border: 1.5px solid var(--line); }
 .slow { margin: 0; font-size: var(--t-sm); color: var(--muted); }
+
+/* the answer opened from search (#275): a short highlighter sweep, then a quiet mark */
+.answer[data-found="true"] { border-radius: 12px; box-shadow: 0 0 0 2px var(--sky); padding: 8px 10px; animation: found 1.6s ease-out; }
+@keyframes found { from { background: var(--sky-soft); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .answer[data-found="true"] { animation: none; } }

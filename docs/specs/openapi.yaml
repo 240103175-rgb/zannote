@@ -1638,6 +1638,43 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/search:
+    get:
+      tags:
+      - search
+      summary: Search Everything
+      description: 'Notebooks, documents, questions and reviews the user can open; laws: /v1/library/search.'
+      operationId: searchEverything
+      parameters:
+      - name: q
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 2
+          maxLength: 200
+          title: Q
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/billing/usage:
     get:
       tags:
@@ -3034,6 +3071,60 @@ components:
       - editor
       - viewer
       title: Role
+    SearchHitOut:
+      properties:
+        kind:
+          type: string
+          enum:
+          - notebook
+          - source
+          - question
+          - review
+          title: Kind
+        id:
+          type: string
+          format: uuid
+          title: Id
+        notebook_id:
+          type: string
+          format: uuid
+          title: Notebook Id
+        notebook_title:
+          type: string
+          title: Notebook Title
+        title:
+          type: string
+          title: Title
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        answer_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Answer Id
+      type: object
+      required:
+      - kind
+      - id
+      - notebook_id
+      - notebook_title
+      - title
+      - created_at
+      title: SearchHitOut
+    SearchOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/SearchHitOut'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: SearchOut
     SentenceOut:
       properties:
         text:

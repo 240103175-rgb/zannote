@@ -10,6 +10,7 @@ import "./globals.css";
 import { THEME_BOOT_SCRIPT } from "@/lib/themeBoot";
 import { Toaster } from "@/components/Toaster";
 import { NavProgress } from "@/components/NavProgress";
+import { CommandPalette } from "@/components/CommandPalette";
 import { sharePreview } from "@/lib/seo";
 
 const TITLE = "ZanNote — проверка договоров по закону РК со ссылкой на статью";
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <NavProgress />
         {children}
+        <CommandPalette />
         <Toaster />
       </body>
     </html>
