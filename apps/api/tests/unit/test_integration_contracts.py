@@ -151,6 +151,33 @@ async def test_polar_checkout_contract() -> None:
 
 
 @respx.mock
+async def test_polar_422_names_the_fields_but_not_the_values() -> None:
+    """#315: a 422 logs which fields Polar rejected, never their values (the email is PII)."""
+    route = respx.post("https://sandbox-api.polar.sh/v1/checkouts/").mock(
+        return_value=httpx.Response(
+            422,
+            json={
+                "detail": [
+                    {
+                        "loc": ["body", "customer_email"],
+                        "type": "value_error",
+                        "msg": "bad",
+                        "input": "e@x.kz",
+                    }
+                ]
+            },
+        )
+    )
+    s = settings(polar_mode="sandbox", polar_product_pro="p", polar_access_token=SecretStr("tok"))
+    with pytest.raises(polar.PolarRejectedError) as err:
+        await polar.create_checkout(s, plan=Plan.pro, user_id="u", email="e@x.kz", utm_source=None)
+    assert err.value.reasons == ["body.customer_email:value_error"]
+    assert "e@x.kz" not in " ".join(err.value.reasons)
+    body = json.loads(route.calls[0].request.content)
+    assert "utm_source" not in body["metadata"]  # no empty metadata strings
+
+
+@respx.mock
 async def test_polar_rejection_is_not_a_crash_and_readiness_needs_all_keys() -> None:
     """#292: a 401 from Polar (wrong token) is a typed error the route turns into 502."""
     respx.post("https://sandbox-api.polar.sh/v1/checkouts/").mock(
