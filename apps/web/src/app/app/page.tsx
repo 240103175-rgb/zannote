@@ -3,13 +3,16 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Dialog } from "@/components/Dialog";
+import { ActivityCard, AttentionCard } from "@/components/HomeOverview";
+import home from "@/components/HomeOverview.module.css";
 import { ErrorLine } from "@/components/ErrorLine";
 import { Loading, Skeleton } from "@/components/Skeleton";
 import { SiteHeader } from "@/components/SiteHeader";
 import { MetersSkeleton, UsageMeters } from "@/components/UsageMeters";
 import { UserMenu } from "@/components/UserMenu";
 import ui from "@/components/ui.module.css";
-import { PLAN_RU, api, errorText, formatDate, type Notebook, type Usage } from "@/lib/api/client";
+import { PLAN_RU, api, errorText, formatDate, type Dashboard, type Notebook, type Usage } from "@/lib/api/client";
+import { summary } from "@/lib/dashboard";
 import { hasSessionHint, useMe } from "@/lib/useMe";
 import { ROLE_RU, plural } from "@/lib/text";
 import styles from "./app.module.css";
@@ -18,6 +21,7 @@ export default function Notebooks() {
   const { me } = useMe();
   const [items, setItems] = useState<Notebook[] | null>(null);
   const [usage, setUsage] = useState<Usage | null>(null);
+  const [dash, setDash] = useState<Dashboard | null>(null);
   const [title, setTitle] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -26,9 +30,13 @@ export default function Notebooks() {
 
   const load = useCallback(async () => {
     if (!hasSessionHint()) return; // useMe is already sending the guest to /login
-    const [nb, us] = await Promise.all([api.GET("/v1/notebooks"), api.GET("/v1/billing/usage")]);
+    const [nb, us, d] = await Promise.all([
+      api.GET("/v1/notebooks"), api.GET("/v1/billing/usage"), api.GET("/v1/dashboard"),
+    ]);
     setItems(nb.data?.items ?? []);
     setUsage(us.data ?? null);
+    // the overview is a bonus: if it fails, the notebooks still work
+    setDash(d.data ?? EMPTY_DASH);
   }, []);
   useEffect(() => { void load(); }, [load]);
 
@@ -51,15 +59,18 @@ export default function Notebooks() {
       <main id="main" className="wrap">
         <div className={styles.listHead}>
           <div>
-            <h1>Блокноты</h1>
+            <h1>Главная</h1>
             <p className={styles.usage}>
               {greeting(me?.display_name)}В блокноте лежат законы и договоры — по ним ZanNote отвечает и проверяет.
             </p>
+            {dash && dash.notebooks > 0 && <p className={home.summary} data-testid="home-summary">{summary(dash)}</p>}
           </div>
         </div>
 
         <div className={styles.layout}>
           <div>
+            <AttentionCard d={dash} />
+            <h2 className={styles.sectionHead}>Блокноты</h2>
             <form className={styles.create} onSubmit={create}>
               <label htmlFor="nb-title" className="sr-only">Название блокнота</label>
               <input id="nb-title" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)}
@@ -73,7 +84,10 @@ export default function Notebooks() {
             <NotebookList items={items} onRename={setRenaming} onRemove={setRemoving} />
           </div>
 
-          <PlanAside usage={usage} />
+          <div className={home.aside}>
+            <PlanAside usage={usage} />
+            <ActivityCard d={dash} />
+          </div>
         </div>
       </main>
 
@@ -145,6 +159,10 @@ function RemoveDialog({ nb, meId, onClose, onDone }: { nb: Notebook; meId: strin
     </Dialog>
   );
 }
+
+const EMPTY_DASH: Dashboard = {
+  notebooks: 0, sources: 0, questions: 0, reviews: 0, open_conflicts: 0, open_not_covered: 0, attention: [], activity: [],
+};
 
 function greeting(name: string | undefined): string {
   return name ? `Здравствуйте, ${name}. ` : "";

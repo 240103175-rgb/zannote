@@ -110,3 +110,7 @@
 .finding[data-decision="dismissed"] { opacity: 0.62; }
 .finding[data-decision="dismissed"]:hover, .finding[data-decision="dismissed"]:focus-within { opacity: 1; }
 @media print { .decisionBtn { display: none; } }
+/* opened from the home page's "needs attention" list (#290) */
+.finding[data-found="true"] { animation: found 1.6s ease-out; border-radius: 0 10px 10px 0; }
+@keyframes found { from { background: var(--sky-soft); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .finding[data-found="true"] { animation: none; } }
