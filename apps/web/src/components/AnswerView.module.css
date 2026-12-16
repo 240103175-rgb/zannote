@@ -6,7 +6,7 @@
 .link { background: none; border: 0; padding: 0; color: var(--seal); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font: inherit; }
 .answer { scroll-margin-top: 16px; }
 .link[disabled] { cursor: progress; text-decoration: none; color: var(--muted); }
-.link { display: inline-flex; align-items: center; gap: 6px; }
+.link { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; }
 
 /* the answer being written: the question stays put, the steps tick off below it */
 .pending { gap: 12px; }

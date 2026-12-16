@@ -1,5 +1,5 @@
 .page { padding-top: 28px; padding-bottom: 72px; }
-.back { font-size: var(--t-sm); color: var(--muted); text-decoration: none; }
+.back { display: inline-flex; align-items: center; min-height: 32px; font-size: var(--t-sm); color: var(--muted); text-decoration: none; }
 .back:hover { color: var(--ink); }
 .grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 28px; margin-top: 16px; align-items: start; }
 .summary, .payment { background: var(--sheet); border: 1px solid var(--line); border-radius: 18px; padding: 28px; display: grid; gap: 16px; }

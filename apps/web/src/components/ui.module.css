@@ -18,7 +18,8 @@
 .btnSmall { padding: 9px 14px !important; font-size: var(--t-sm) !important; border-radius: 10px !important; }
 
 .linkBtn {
-  background: none; border: 0; padding: 0; font: inherit; font-size: var(--t-sm);
+  /* 24px tall at least, so it is easy to tap on a phone (WCAG 2.2 target size) */
+  background: none; border: 0; padding: 2px 0; min-height: 24px; font: inherit; font-size: var(--t-sm);
   color: var(--sky-ink); cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
 }
 .linkBtn:hover { color: var(--ink); }
