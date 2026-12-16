@@ -741,6 +741,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/notebooks/{notebook_id}/reviews/{review_id}/findings/{finding_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Decide Finding
+         * @description Accept or dismiss a finding, or reopen it, and keep a personal note on it (#273).
+         */
+        patch: operations["decideFinding"];
+        trace?: never;
+    };
     "/v1/billing/usage": {
         parameters: {
             query?: never;
@@ -1170,6 +1190,26 @@ export interface components {
             suggestion?: string | null;
             /** Explanation */
             explanation: components["schemas"]["SentenceOut"][];
+            /**
+             * Decision
+             * @default open
+             * @enum {string}
+             */
+            decision: "open" | "accepted" | "dismissed";
+            /** Note */
+            note?: string | null;
+            /** Decided At */
+            decided_at?: string | null;
+        };
+        /**
+         * FindingPatch
+         * @description Change the decision and/or the note; a field left out stays as it is, "" clears the note.
+         */
+        FindingPatch: {
+            /** Decision */
+            decision?: ("open" | "accepted" | "dismissed") | null;
+            /** Note */
+            note?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -3304,6 +3344,45 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decideFinding: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                notebook_id: string;
+                review_id: string;
+                finding_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindingPatch"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

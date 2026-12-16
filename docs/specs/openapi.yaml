@@ -1582,6 +1582,62 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/reviews/{review_id}/findings/{finding_id}:
+    patch:
+      tags:
+      - reviews
+      summary: Decide Finding
+      description: Accept or dismiss a finding, or reopen it, and keep a personal note on it (#273).
+      operationId: decideFinding
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Review Id
+      - name: finding_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Finding Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FindingPatch'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewDetailOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/billing/usage:
     get:
       tags:
@@ -2289,6 +2345,25 @@ components:
             $ref: '#/components/schemas/SentenceOut'
           type: array
           title: Explanation
+        decision:
+          type: string
+          enum:
+          - open
+          - accepted
+          - dismissed
+          title: Decision
+          default: open
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Note
+        decided_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Decided At
       type: object
       required:
       - id
@@ -2300,6 +2375,28 @@ components:
       - verdict
       - explanation
       title: FindingOut
+    FindingPatch:
+      properties:
+        decision:
+          anyOf:
+          - type: string
+            enum:
+            - open
+            - accepted
+            - dismissed
+          - type: 'null'
+          title: Decision
+        note:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Note
+      additionalProperties: false
+      type: object
+      title: FindingPatch
+      description: Change the decision and/or the note; a field left out stays as it is, "" clears the
+        note.
     HTTPValidationError:
       properties:
         detail:

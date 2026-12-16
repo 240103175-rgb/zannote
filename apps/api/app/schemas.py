@@ -262,6 +262,18 @@ class ReviewIn(BaseModel):
     source_id: uuid.UUID
 
 
+FindingDecision = Literal["open", "accepted", "dismissed"]
+NOTE_MAX = 2000
+
+
+class FindingPatch(BaseModel):
+    """Change the decision and/or the note; a field left out stays as it is, "" clears the note."""
+
+    model_config = ConfigDict(extra="forbid")
+    decision: FindingDecision | None = None
+    note: str | None = Field(default=None, max_length=NOTE_MAX)
+
+
 class ReviewOut(BaseModel):
     """Summary of a contract review; `clause_done / clause_total` drives the progress bar."""
 
@@ -293,6 +305,10 @@ class FindingOut(BaseModel):
     # a compliant rewrite of the clause (conflict findings only); null when there is none
     suggestion: str | None = None
     explanation: list[SentenceOut]
+    # the user's call on this finding (#273) and their own note
+    decision: FindingDecision = "open"
+    note: str | None = None
+    decided_at: datetime | None = None
 
 
 class ReviewDetailOut(ReviewOut):

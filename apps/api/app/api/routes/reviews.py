@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, status
 from app.api.deps import SessionDep, SettingsDep, UserDep, require_role
 from app.core.ratelimit import enforce
 from app.models import ContractReview, Role
-from app.schemas import ReviewDetailOut, ReviewIn, ReviewList
+from app.schemas import FindingPatch, ReviewDetailOut, ReviewIn, ReviewList
 from app.services import review as svc
 from app.workers.queue import enqueue_review
 
@@ -60,4 +60,27 @@ async def get_review(
     review = await session.get(ContractReview, review_id)
     if review is None or review.notebook_id != notebook_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "review_not_found")
+    return await svc.render_review(session, review)
+
+
+@router.patch(
+    "/reviews/{review_id}/findings/{finding_id}",
+    response_model=ReviewDetailOut,
+    operation_id="decideFinding",
+)
+async def decide_finding(
+    notebook_id: uuid.UUID,
+    review_id: uuid.UUID,
+    finding_id: uuid.UUID,
+    body: FindingPatch,
+    user: UserDep,
+    session: SessionDep,
+) -> ReviewDetailOut:
+    """Accept or dismiss a finding, or reopen it, and keep a personal note on it (#273)."""
+    await require_role(session, notebook_id, user, Role.editor)
+    try:
+        review = await svc.decide_finding(session, notebook_id, review_id, finding_id, body)
+    except svc.FindingNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "finding_not_found") from None
+    await session.refresh(review)
     return await svc.render_review(session, review)
