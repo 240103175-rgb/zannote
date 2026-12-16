@@ -73,6 +73,11 @@ class Settings(BaseSettings):
     review_stale_after_s: int = 2700
     review_concurrency: int = 4
     review_top_k: int = 10
+    # Clauses the model did not answer are asked again (#303). The wait outlasts the circuit
+    # breaker's 30 s reset; no retry starts after the budget (worker job_timeout is 600 s).
+    review_retry_rounds: int = 2
+    review_retry_wait_s: float = 35.0
+    review_retry_budget_s: float = 240.0
 
     rate_limit_per_minute: int = 30
     otel_endpoint: str = ""  # e.g. http://otel-collector.observability:4317

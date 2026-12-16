@@ -1,5 +1,7 @@
 /** Filtering contract-review findings by verdict and by the user's decision (#273). */
 
+import { plural } from "./text";
+
 export type Verdict = "conflict" | "compliant" | "not_covered" | "unchecked";
 export type Decision = "open" | "accepted" | "dismissed";
 export type VerdictFilter = "all" | Verdict;
@@ -62,3 +64,19 @@ export function writeFilters(search: string, f: Filters): string {
 
 export const VERDICT_OPTIONS = VERDICTS;
 export const DECISION_OPTIONS = DECISIONS;
+
+type Counts = { clause_total: number; conflicts: number; unchecked: number };
+
+/** How many clauses really got a verdict: an unanswered clause is not a checked one (#303). */
+export function checkedCount({ clause_total, unchecked }: Counts): string {
+  const checked = clause_total - unchecked;
+  if (unchecked === 0) return plural(checked, "пункт проверен", "пункта проверено", "пунктов проверено");
+  return `проверено пунктов: ${checked} из ${clause_total}`;
+}
+
+export function reviewHeadline({ conflicts, unchecked }: Counts): string {
+  if (conflicts > 0) {
+    return `${plural(conflicts, "пункт противоречит", "пункта противоречат", "пунктов противоречат")} закону`;
+  }
+  return unchecked > 0 ? "В проверенных пунктах противоречий не найдено" : "Противоречий с законом не найдено";
+}

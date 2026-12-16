@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyFilters, filterCounts, NO_FILTERS, readFilters, writeFilters } from "./findings";
+import { applyFilters, checkedCount, filterCounts, NO_FILTERS, readFilters, reviewHeadline, writeFilters } from "./findings";
 
 const items = [
   { id: 1, verdict: "conflict" as const, decision: "accepted" as const },
@@ -30,5 +30,18 @@ describe("finding filters", () => {
       .toBe("?tab=review&review=r1&status=open");
     expect(readFilters("?show=bogus")).toEqual(NO_FILTERS);
     expect(writeFilters("", NO_FILTERS)).toBe("");
+  });
+});
+
+describe("review summary", () => {
+  it("does not count clauses the model never answered as checked (#303)", () => {
+    expect(checkedCount({ clause_total: 6, conflicts: 2, unchecked: 3 })).toBe("проверено пунктов: 3 из 6");
+    expect(checkedCount({ clause_total: 6, conflicts: 2, unchecked: 0 })).toBe("6 пунктов проверено");
+  });
+
+  it("does not promise a clean contract while some clauses are unchecked (#303)", () => {
+    expect(reviewHeadline({ clause_total: 6, conflicts: 0, unchecked: 0 })).toBe("Противоречий с законом не найдено");
+    expect(reviewHeadline({ clause_total: 6, conflicts: 0, unchecked: 3 })).toBe("В проверенных пунктах противоречий не найдено");
+    expect(reviewHeadline({ clause_total: 6, conflicts: 2, unchecked: 3 })).toBe("2 пункта противоречат закону");
   });
 });

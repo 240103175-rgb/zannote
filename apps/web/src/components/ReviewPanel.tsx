@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, errorText, type Finding, type Review, type ReviewDetail, type Source } from "@/lib/api/client";
 
 type Law = { slug: string; title: string; url: string; ready: boolean };
-import { plural, shortTitle, splitQuote } from "@/lib/text";
+import { shortTitle, splitQuote } from "@/lib/text";
 import { isLawSource, lawUri } from "@/lib/law";
-import { applyFilters, type Filters, NO_FILTERS, readFilters, writeFilters } from "@/lib/findings";
+import { applyFilters, checkedCount, type Filters, NO_FILTERS, readFilters, reviewHeadline, writeFilters } from "@/lib/findings";
 import { DECISION_RU, FindingDecision, FindingFilters } from "./FindingControls";
 import type { Selected } from "./SourceViewer";
 import { copyText } from "@/lib/toast";
@@ -272,9 +272,9 @@ function Summary({ review }: { review: ReviewDetail }) {
       )}
       {review.status === "done" && (
         <>
-          <h2 className={styles.headline} data-testid="review-headline">{headline(review.conflicts)}</h2>
+          <h2 className={styles.headline} data-testid="review-headline">{reviewHeadline(review)}</h2>
           <p className={styles.counts}>
-            {plural(review.clause_total, "пункт проверен", "пункта проверено", "пунктов проверено")}
+            {checkedCount(review)}
             {" · "}соответствуют: {review.compliant}
             {" · "}нормы в блокноте нет: {review.not_covered}
             {review.unchecked > 0 && <> · не проверены: {review.unchecked}</>}
@@ -415,11 +415,6 @@ function historyStatus(r: Review): string {
   return "идёт проверка…";
 }
 
-function headline(conflicts: number): string {
-  if (conflicts === 0) return "Противоречий с законом не найдено";
-  return `${plural(conflicts, "пункт противоречит", "пункта противоречат", "пунктов противоречат")} закону`;
-}
-
 function failReason(code: string | null | undefined): string {
   if (code === "no_clauses_found") return "в нём не нашлось пунктов. Проверьте, что это текст договора.";
   if (code === "llm_unavailable") return "модель сейчас недоступна, попробуйте через минуту. Проверка не списана с лимита.";
@@ -451,5 +446,5 @@ function reviewToText(r: ReviewDetail): string {
     const note = f.note ? `\n  Заметка: ${f.note}` : "";
     return `${f.path}: ${VERDICT[f.verdict]}\n  «${f.clause_text.trim()}»${why ? `\n  ${why}` : ""}${fix}${mine}${note}`;
   });
-  return [`Проверка: ${r.source_title}`, headline(r.conflicts), "", ...items, "", "ZanNote — не является юридической консультацией."].join("\n");
+  return [`Проверка: ${r.source_title}`, reviewHeadline(r), "", ...items, "", "ZanNote — не является юридической консультацией."].join("\n");
 }
