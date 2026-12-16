@@ -147,7 +147,15 @@ class DevBot:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
-    DevBot(Telegram(os.environ["DEVBOT_TOKEN"])).poll()
+    # httpx logs every URL at INFO, and Telegram URLs contain the bot token
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    # out of the environment, so the agents started by the orchestrator do not inherit it
+    tg = Telegram(os.environ.pop("DEVBOT_TOKEN"))
+    me = tg.call("getMe")
+    if not me:
+        raise SystemExit("Telegram не принял токен. Проверьте его в @BotFather и запустите снова.")
+    log.info("@%s is listening, allowed chats: %d", me.get("username"), len(allowed_chats()))
+    DevBot(tg).poll()
 
 
 if __name__ == "__main__":
