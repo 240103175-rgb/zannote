@@ -11,6 +11,7 @@ Read-only is enforced in code (`ReadOnlyClient` refuses anything except GET) and
 from __future__ import annotations
 
 import json
+import logging
 import os
 import time
 from dataclasses import dataclass, field
@@ -19,7 +20,12 @@ from typing import Any
 import httpx
 from fastapi import FastAPI, Header, HTTPException, Request
 
+log = logging.getLogger("oncall")
 app = FastAPI(title="ZanNote AI On-Call Responder")
+
+GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
+GEMINI_MODEL = "gemini-3.5-flash-lite"  # same default as apps/api/app/core/config.py
+RUNBOOKS = "docs/infra/RUNBOOKS.md"
 
 
 class ReadOnlyClient(httpx.Client):
@@ -132,13 +138,51 @@ EVIDENCE:
 {evidence}"""
 
 
+def gemini_url() -> str:
+    """Google refuses the cluster's egress, so GEMINI_BASE_URL points at the relay there (#215)."""
+    base = _env("GEMINI_BASE_URL") or GEMINI_BASE_URL
+    return f"{base.rstrip('/')}/models/{_env('GEMINI_MODEL') or GEMINI_MODEL}:generateContent"
+
+
+def _first_value(result: Any) -> str:
+    """Value of the first Prometheus sample, or a dash when there is none."""
+    try:
+        return str(round(float(result[0]["value"][1]), 4))
+    except (IndexError, KeyError, TypeError, ValueError):
+        return "—"
+
+
+def fallback(ev: Evidence) -> dict[str, Any]:
+    """Diagnosis without the LLM: the raw numbers and the runbook, never a guessed cause."""
+    return {
+        "confidence": "нет, ИИ недоступен",
+        "summary_ru": "ИИ-диагноз недоступен, причина не определена. "
+        f"Доля 5xx: {_first_value(ev.metrics.get('error_rate_5m'))}, "
+        f"соединений с БД: {_first_value(ev.metrics.get('pg_connections'))}, "
+        f"ошибок в логах за 15 мин: {len(ev.error_logs)}.",
+        "affected_endpoint": "не определён",
+        "suspect_commit": "не определён",
+        "recommended_action": "investigate",
+        "runbook": RUNBOOKS,
+    }
+
+
+def safe_diagnose(ev: Evidence) -> dict[str, Any]:
+    """The page must reach the phone even when the LLM is down (Gemini may be the incident)."""
+    try:
+        return diagnose(ev)
+    except (httpx.HTTPError, LookupError, TypeError, ValueError) as exc:
+        log.warning("diagnosis failed: %s", type(exc).__name__)
+        return fallback(ev)
+
+
 def diagnose(ev: Evidence) -> dict[str, Any]:
     key = _env("GEMINI_API_KEY")
     packet = json.dumps(ev.__dict__, ensure_ascii=False, default=str)[:60_000]
     if not key:
-        return {"summary_ru": "LLM недоступна, см. сырые метрики.", "confidence": "low"}
+        return fallback(ev)
     r = httpx.post(
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        gemini_url(),
         headers={"x-goog-api-key": key},
         timeout=40,
         json={
@@ -147,7 +191,9 @@ def diagnose(ev: Evidence) -> dict[str, Any]:
         },
     )
     r.raise_for_status()
-    parsed: dict[str, Any] = json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
+    parsed = json.loads(r.json()["candidates"][0]["content"]["parts"][0]["text"])
+    if not isinstance(parsed, dict):
+        raise ValueError("diagnosis is not a JSON object")
     return parsed
 
 
@@ -194,7 +240,7 @@ async def alertmanager(request: Request, authorization: str | None = Header(None
                     f"{alert.get('annotations', {}).get('summary', '')} — собираю диагностику…"
                 )
                 ev = gather(alert, http)
-                send_telegram(format_alert(alert, diagnose(ev), ev))
+                send_telegram(format_alert(alert, safe_diagnose(ev), ev))
             handled += 1
     return {"handled": handled}
 

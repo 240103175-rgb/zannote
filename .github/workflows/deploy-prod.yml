@@ -3,7 +3,7 @@
 # Prometheus analysis and rolls back automatically on error/latency spikes.
 name: deploy-prod
 on:
-  push: { branches: [main], paths: ["apps/**", "infra/helm/**", ".github/workflows/deploy-prod.yml", ".github/actions/**", "scripts/ci/**"] }
+  push: { branches: [main], paths: ["apps/**", "agents/oncall/**", "agents/Dockerfile", "infra/helm/**", ".github/workflows/deploy-prod.yml", ".github/actions/**", "scripts/ci/**"] }
   workflow_dispatch: {}
 permissions: { contents: read, id-token: write }
 concurrency: { group: deploy-prod, cancel-in-progress: false }
@@ -37,6 +37,9 @@ jobs:
               --severity CRITICAL --exit-code 1 --ignore-unfixed $REGISTRY/$img:$SHA
             docker push $REGISTRY/$img:$SHA
           done
+          # The responder is outside Argo CD; its manifest runs :latest (pulled on rollout restart).
+          docker tag $REGISTRY/oncall:$SHA $REGISTRY/oncall:latest
+          docker push $REGISTRY/oncall:latest
           echo "SHA=$SHA" >> $GITHUB_ENV
       - name: Point Argo CD at the new image (GitOps sync + canary)
         env: { YC_TOKEN: "${{ steps.yc.outputs.iam-token }}" }
