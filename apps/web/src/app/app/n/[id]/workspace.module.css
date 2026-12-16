@@ -7,7 +7,7 @@
 .crumb { display: inline-flex; align-items: center; min-height: 32px; font-size: var(--t-sm); color: var(--muted); text-decoration: none; margin-bottom: 12px; }
 .crumb:hover { color: var(--ink); }
 .nbMeta { display: grid; gap: 6px; font-size: var(--t-sm); margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
-.nbActions { display: flex; flex-wrap: wrap; gap: 14px; }
+.nbActions { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
 .chat { display: flex; flex-direction: column; min-height: 0; }
 .modes { display: flex; gap: 4px; padding: 14px 32px 0; border-bottom: 1px solid var(--rule); }
 .modes button {

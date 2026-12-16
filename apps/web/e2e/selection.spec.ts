@@ -12,14 +12,14 @@ test("controls and card links are not selectable, content text is", async ({ pag
   await page.goto("/app");
   await page.waitForLoadState("networkidle");
 
-  for (const sel of ['[data-testid="nb-create"]', '[data-testid="nb-delete"]', '[data-testid="user-menu"]', "header"]) {
+  for (const sel of ['[data-testid="nb-create"]', '[data-testid="nb-menu"]', '[data-testid="user-menu"]', "header"]) {
     expect(await page.locator(sel).first().evaluate(userSelect), sel).toBe("none");
   }
   const row = page.getByRole("link", { name: /Блокнот для выделения/ });
   expect(await row.evaluate(userSelect)).toBe("none");
 
   // a drag across the list selects none of it
-  const box = (await page.getByTestId("nb-delete").boundingBox())!;
+  const box = (await page.getByTestId("nb-menu").boundingBox())!;
   await page.mouse.move(5, box.y - 120);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width, box.y + box.height, { steps: 8 });

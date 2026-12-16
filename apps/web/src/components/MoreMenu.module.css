@@ -1,0 +1,22 @@
+.box { position: relative; flex: none; -webkit-user-select: none; user-select: none; }
+.trigger {
+  width: 36px; height: 36px; display: grid; place-items: center; border-radius: 999px; border: 1px solid transparent;
+  background: none; color: var(--graphite); cursor: pointer; font: 700 1.2rem/1 var(--sans);
+}
+.trigger:hover, .trigger[aria-expanded="true"] { border-color: var(--line); background: var(--canvas); color: var(--ink); }
+.trigger:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.list {
+  position: fixed; top: 0; left: 0; min-width: 220px; max-width: calc(100vw - 16px); background: var(--sheet); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 12px; padding: 6px; z-index: 70; display: grid;
+  box-shadow: 0 16px 40px -12px rgba(21, 35, 63, 0.3); animation: pop 120ms ease;
+}
+.list button {
+  display: block; width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px; color: var(--ink);
+  background: none; border: 0; font: 500 var(--t-sm) var(--sans); cursor: pointer; white-space: nowrap;
+}
+.list button:hover, .list button:focus-visible { background: var(--canvas); outline: none; }
+.list .danger { color: var(--breach); }
+.list .danger:hover, .list .danger:focus-visible { background: rgba(179, 38, 30, 0.08); }
+@keyframes pop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .list { animation: none; } }
+@media print { .box { display: none; } }

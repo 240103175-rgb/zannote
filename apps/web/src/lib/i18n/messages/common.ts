@@ -24,6 +24,11 @@ export const common = {
   "menu.library": ["Библиотека законов", "Заңдар кітапханасы", "Law library"],
   "menu.saved": ["Сохранённые статьи", "Сақталған баптар", "Saved articles"],
   "menu.logout": ["Выйти", "Шығу", "Sign out"],
+  "more.label": ["Ещё действия: {name}", "Қосымша әрекеттер: {name}", "More actions: {name}"],
+  "more.open": ["Открыть", "Ашу", "Open"],
+  "more.copyLink": ["Скопировать ссылку", "Сілтемені көшіру", "Copy link"],
+  "more.linkCopied": ["Ссылка скопирована", "Сілтеме көшірілді", "Link copied"],
+  "more.review": ["Проверить как договор", "Шарт ретінде тексеру", "Review as a contract"],
 
   "plan.free": ["Бесплатный", "Тегін", "Free"],
   "plan.pro": ["Pro", "Pro", "Pro"],

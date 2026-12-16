@@ -4,6 +4,8 @@ import { memo, useCallback, useRef, useState } from "react";
 import { api, errorText, type Source } from "@/lib/api/client";
 import { sourceError } from "@/lib/sourceError";
 import { LawLibrary } from "./LawLibrary";
+import { MoreMenu, type MoreItem, type MoreMenuHandle } from "./MoreMenu";
+import { isLawSource } from "@/lib/law";
 import { useT } from "@/lib/i18n/client";
 import type { Key } from "@/lib/i18n/core";
 import { Loading, Skeleton, Spinner } from "./Skeleton";
@@ -77,28 +79,33 @@ async function submitSource(
   })).error;
 }
 
-function SourceItem({ source: s, confirming, onConfirm, onDelete }: {
+function SourceItem({ source: s, confirming, onConfirm, onDelete, onReview }: {
   source: Source; confirming: boolean; onConfirm: (id: string | null) => void;
   onDelete?: (sourceId: string) => Promise<void>;
+  onReview?: (sourceId: string) => void;
 }) {
   const { t } = useT();
+  const menu = useRef<MoreMenuHandle>(null);
+  const items: MoreItem[] = [
+    ...(onReview && s.status === "ready" && !isLawSource(s)
+      ? [{ label: t("more.review"), onSelect: () => onReview(s.id), testId: "src-review" }] : []),
+    ...(onDelete ? [{ label: t("common.delete"), onSelect: () => onConfirm(s.id), danger: true, testId: "src-delete" }] : []),
+  ];
   return (
-    <li data-status={s.status} data-testid="source">
-      <span className={styles.name}>{s.title}</span>
+    <li data-status={s.status} data-testid="source"
+      onContextMenu={items.length ? (e) => { e.preventDefault(); menu.current?.open(); } : undefined}>
+      <div className={styles.head}>
+        <span className={styles.name}>{s.title}</span>
+        <MoreMenu ref={menu} name={s.title} items={items} testId="src-menu" />
+      </div>
       <StatusLine s={s} />
       {s.error && s.status === "failed" && <span className="error">{sourceError(s.error, t)}</span>}
-      {onDelete && (
-        confirming ? (
-          <span className={styles.confirm}>
-            {t("src.confirm")}{" "}
-            <button type="button" onClick={() => { onConfirm(null); void onDelete(s.id); }} data-testid="src-delete-yes">{t("src.yes")}</button>
-            <button type="button" onClick={() => onConfirm(null)}>{t("src.no")}</button>
-          </span>
-        ) : (
-          <button type="button" className={styles.del} onClick={() => onConfirm(s.id)} aria-label={t("src.deleteNamed", { title: s.title })} data-testid="src-delete">
-            {t("common.delete")}
-          </button>
-        )
+      {onDelete && confirming && (
+        <span className={styles.confirm}>
+          {t("src.confirm")}{" "}
+          <button type="button" onClick={() => { onConfirm(null); void onDelete(s.id); }} data-testid="src-delete-yes">{t("src.yes")}</button>
+          <button type="button" onClick={() => onConfirm(null)}>{t("src.no")}</button>
+        </span>
       )}
     </li>
   );
@@ -227,9 +234,10 @@ function AddSource({ notebookId, sources, onChange }: {
   );
 }
 
-function SourcesPanelImpl({ notebookId, sources, loaded, canEdit, onChange, onDelete }: {
+function SourcesPanelImpl({ notebookId, sources, loaded, canEdit, onChange, onDelete, onReview }: {
   notebookId: string; sources: Source[]; loaded: boolean; canEdit: boolean; onChange: () => Promise<unknown>;
   onDelete?: (sourceId: string) => Promise<void>;
+  onReview?: (sourceId: string) => void;
 }) {
   const { t } = useT();
   const [confirm, setConfirm] = useState<string | null>(null);
@@ -247,7 +255,7 @@ function SourcesPanelImpl({ notebookId, sources, loaded, canEdit, onChange, onDe
       <ul className={styles.list}>
         {sources.map((s) => (
           <SourceItem key={s.id} source={s} confirming={confirm === s.id} onConfirm={setConfirm}
-            onDelete={canEdit ? onDelete : undefined} />
+            onDelete={canEdit ? onDelete : undefined} onReview={canEdit ? onReview : undefined} />
         ))}
       </ul>
       {canEdit && <AddSource notebookId={notebookId} sources={sources} onChange={onChange} />}

@@ -12,13 +12,14 @@ import { Loading, Skeleton, SkeletonText } from "@/components/Skeleton";
 import { ReviewPanel } from "@/components/ReviewPanel";
 import { ShareDialog } from "@/components/ShareDialog";
 import { Dialog } from "@/components/Dialog";
+import { MoreMenu } from "@/components/MoreMenu";
 import { UserMenu } from "@/components/UserMenu";
 import ui from "@/components/ui.module.css";
 import { api, errorText, type Answer, type Notebook, type Source } from "@/lib/api/client";
 import { shortTitle } from "@/lib/text";
 import { useT } from "@/lib/i18n/client";
 import type { T, TN } from "@/lib/i18n/core";
-import { toast } from "@/lib/toast";
+import { copyText, toast } from "@/lib/toast";
 import { handOffUndo } from "@/lib/undo";
 import styles from "./workspace.module.css";
 
@@ -37,6 +38,7 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
   const [sharing, setSharing] = useState(false);
   const [editingTitle, setEditingTitle] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [prefer, setPrefer] = useState<{ id: string; n: number } | null>(null);
 
   // deep link: /app/n/<id>?tab=review&review=<review id>
   useEffect(() => {
@@ -103,7 +105,8 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
           <NotebookHeader nb={nb} setNb={setNb} canEdit={canEdit} editing={editingTitle} setEditing={setEditingTitle}
             onShare={() => setSharing(true)} onDelete={() => setDeleting(true)} />
           <SourcesPanel notebookId={id} sources={sources} loaded={ready} canEdit={canEdit}
-            onChange={loadSources} onDelete={deleteSource} />
+            onChange={loadSources} onDelete={deleteSource}
+            onReview={(sourceId) => { switchTab("review"); setPrefer({ id: sourceId, n: Date.now() }); }} />
         </aside>
 
         <section className={styles.chat} aria-label={tab === "ask" ? t("ws.qa") : t("ws.modeReview")}>
@@ -128,7 +131,7 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
               <ReviewPanel notebookId={id} sources={sources} canEdit={canEdit} selected={selected}
                 onSelect={setSelected} reviewId={reviewId}
                 onReviewChange={(r) => { setReviewId(r); switchTab("review", r); }}
-                onSourcesChanged={loadSources} />
+                onSourcesChanged={loadSources} prefer={prefer} />
             </div>
           )}
         </section>
@@ -352,8 +355,11 @@ function NotebookHeader({ nb, setNb, canEdit, editing, setEditing, onShare, onDe
           <button type="button" className={ui.linkBtn} onClick={onShare} data-testid="nb-share">
             {nb.role === "owner" ? t("ws.share") : t("ws.members")}
           </button>
-          {canEdit && <button type="button" className={ui.linkBtn} onClick={() => setEditing(true)} data-testid="nb-rename">{t("ws.rename")}</button>}
-          {nb.role === "owner" && <button type="button" className={ui.linkDanger} onClick={onDelete} data-testid="ws-delete">{t("ws.delete")}</button>}
+          <MoreMenu name={nb.title} testId="ws-menu" items={[
+            ...(canEdit ? [{ label: t("ws.rename"), onSelect: () => setEditing(true), testId: "nb-rename" }] : []),
+            { label: t("more.copyLink"), onSelect: () => void copyText(location.origin + location.pathname, t("more.linkCopied")), testId: "nb-copy-link" },
+            ...(nb.role === "owner" ? [{ label: t("ws.delete"), onSelect: onDelete, danger: true, testId: "ws-delete" }] : []),
+          ]} />
         </div>
       </div>
     </>
