@@ -255,7 +255,13 @@ function Thread({ answers, pending, selected, onSelect, children }: {
     const before = seen.current;
     seen.current = count;
     if (before < 0) {
-      el.scrollTop = el.scrollHeight;
+      // ?answer=<id> (from search, #275): open on that answer and mark it; otherwise on the latest
+      const target = new URLSearchParams(window.location.search).get("answer");
+      const hit = target ? el.querySelector<HTMLElement>(`[data-answer-id="${CSS.escape(target)}"]`) : null;
+      if (hit) {
+        hit.scrollIntoView({ block: "start" });
+        hit.dataset.found = "true";
+      } else el.scrollTop = el.scrollHeight;
     } else if (pending || count > before) {
       (el.lastElementChild as HTMLElement | null)?.scrollIntoView({ behavior: "smooth", block: "start" });
     }

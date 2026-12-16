@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Garland } from "./Garland";
 import { PrefsMenu } from "./PrefsMenu";
+import { SearchButton } from "./CommandPalette";
 import styles from "./SiteHeader.module.css";
 
 export function SiteHeader({ right, tone = "light" }: { right?: React.ReactNode; tone?: "light" | "dark" }) {
@@ -18,7 +19,7 @@ export function SiteHeader({ right, tone = "light" }: { right?: React.ReactNode;
           </svg>
           <span>Zan<em>Note</em></span>
         </Link>
-        <nav className={styles.nav}><Link href="/library" className="hide-xs" data-testid="nav-library">Библиотека</Link>{right}<PrefsMenu /></nav>
+        <nav className={styles.nav}><SearchButton /><Link href="/library" className="hide-xs" data-testid="nav-library">Библиотека</Link>{right}<PrefsMenu /></nav>
       </div>
       <Garland />
     </header>
