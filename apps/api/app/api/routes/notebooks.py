@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import SessionDep, SettingsDep, UserDep, require_role
 from app.models import AppUser, Notebook, NotebookMember, Role, ShareLink, Source
@@ -101,6 +102,20 @@ async def list_trash(user: UserDep, session: SessionDep) -> TrashList:
     )
 
 
+async def _trashed_for_owner(
+    session: AsyncSession, notebook_id: uuid.UUID, user: AppUser
+) -> Notebook:
+    """The ownership check for the trash: a deleted notebook of this owner, still restorable.
+
+    Anyone else, or a notebook past the 30 days, gets the same 404 as a notebook that never existed.
+    """
+    nb = await session.get(Notebook, notebook_id)
+    since = datetime.now(UTC) - timedelta(days=TRASH_DAYS)
+    if nb is None or nb.owner_id != user.id or nb.deleted_at is None or nb.deleted_at <= since:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
+    return nb
+
+
 @router.post(
     "/notebooks/{notebook_id}/restore", response_model=NotebookOut, operation_id="restoreNotebook"
 )
@@ -108,10 +123,7 @@ async def restore_notebook(
     notebook_id: uuid.UUID, user: UserDep, session: SessionDep
 ) -> NotebookOut:
     """Undo a delete: only the owner, only within 30 days; counts toward the notebook limit."""
-    nb = await session.get(Notebook, notebook_id)
-    since = datetime.now(UTC) - timedelta(days=TRASH_DAYS)
-    if nb is None or nb.owner_id != user.id or nb.deleted_at is None or nb.deleted_at <= since:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "not_found")
+    nb = await _trashed_for_owner(session, notebook_id, user)
     await check_notebook_quota(session, user.id)
     nb.deleted_at = None
     await session.commit()
