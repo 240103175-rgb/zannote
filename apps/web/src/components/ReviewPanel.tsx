@@ -28,7 +28,7 @@ const VERDICT: Record<Finding["verdict"], Key> = {
  * Contract review: pick a document, ZanNote checks it clause by clause against the other
  * sources of the notebook. Every verdict links to the article it rests on.
  */
-export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, reviewId, onReviewChange, onSourcesChanged }: {
+export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, reviewId, onReviewChange, onSourcesChanged, prefer }: {
   notebookId: string;
   sources: Source[];
   canEdit: boolean;
@@ -37,6 +37,8 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
   reviewId: string | null;
   onReviewChange: (id: string | null) => void;
   onSourcesChanged: () => Promise<unknown>;
+  /** «Проверить как договор» from a document's «⋯» menu: preselect it (`n` makes a repeat click count). */
+  prefer?: { id: string; n: number } | null;
 }) {
   const ready = useMemo(() => sources.filter((s) => s.status === "ready"), [sources]);
   // The contract is the document the user added themselves. Library laws are added with one
@@ -65,6 +67,13 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
     if (pool.length > 0) setPick(pool[pool.length - 1]!.id);
   }, [ready, contractCandidates, touched]);
   const choose = useCallback((id: string) => { setTouched(true); setPick(id); }, []);
+  useEffect(() => {
+    if (!prefer || !ready.some((s) => s.id === prefer.id)) return;
+    choose(prefer.id);
+    const el = document.getElementById("review-source");
+    el?.scrollIntoView({ block: "nearest" });
+    el?.focus();
+  }, [prefer, ready, choose]);
 
   const loadList = useCallback(async () => {
     const { data } = await api.GET("/v1/notebooks/{notebook_id}/reviews", { params: { path, query: { limit: 20 } } })

@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Dialog } from "@/components/Dialog";
 import { ActivityCard, AttentionCard, SavedCard } from "@/components/HomeOverview";
 import home from "@/components/HomeOverview.module.css";
 import { ErrorLine } from "@/components/ErrorLine";
+import { MoreMenu, type MoreItem, type MoreMenuHandle } from "@/components/MoreMenu";
 import { Loading, Skeleton } from "@/components/Skeleton";
 import { SiteHeader } from "@/components/SiteHeader";
 import { MetersSkeleton, UsageMeters } from "@/components/UsageMeters";
@@ -15,7 +17,7 @@ import { api, errorText, formatDate, type Dashboard, type Notebook, type Usage }
 import { summary } from "@/lib/dashboard";
 import { hasSessionHint, useMe } from "@/lib/useMe";
 import { useT } from "@/lib/i18n/client";
-import { toast } from "@/lib/toast";
+import { copyText, toast } from "@/lib/toast";
 import { takeUndo, type Deleted } from "@/lib/undo";
 import type { T } from "@/lib/i18n/core";
 import type { components } from "@/lib/api/schema";
@@ -235,22 +237,24 @@ function NotebookList({ items, onRename, onRemove }: {
 
 function NotebookRow({ n, onRename, onRemove }: { n: Notebook; onRename: (n: Notebook) => void; onRemove: (n: Notebook) => void }) {
   const { t, tn, tag } = useT();
+  const router = useRouter();
+  const menu = useRef<MoreMenuHandle>(null);
+  const href = `/app/n/${n.id}`;
+  const items: MoreItem[] = [
+    { label: t("more.open"), onSelect: () => router.push(href), testId: "nb-open" },
+    { label: t("more.copyLink"), onSelect: () => void copyText(location.origin + href, t("more.linkCopied")), testId: "nb-copy-link" },
+    ...(n.role !== "viewer" ? [{ label: t("dash.rename"), onSelect: () => onRename(n), testId: "nb-rename" }] : []),
+    { label: n.role === "owner" ? t("dash.delete") : t("dash.leave"), onSelect: () => onRemove(n), danger: true, testId: "nb-delete" },
+  ];
   return (
-    <li className={styles.item}>
-      <Link href={`/app/n/${n.id}`} className={styles.itemLink}>
+    <li className={styles.item} onContextMenu={(e) => { e.preventDefault(); menu.current?.open(); }}>
+      <Link href={href} className={styles.itemLink}>
         <strong>{n.title}</strong>
         <span className="muted">
           {tn("cnt.source", n.source_count)} · {t(`role.${n.role}`)} · {t("dash.created", { date: formatDate(n.created_at, tag) })}
         </span>
       </Link>
-      <div className={styles.itemActions}>
-        {n.role !== "viewer" && (
-          <button type="button" className={ui.linkBtn} onClick={() => onRename(n)} data-testid="nb-rename">{t("dash.rename")}</button>
-        )}
-        <button type="button" className={ui.linkDanger} onClick={() => onRemove(n)} data-testid="nb-delete">
-          {n.role === "owner" ? t("dash.delete") : t("dash.leave")}
-        </button>
-      </div>
+      <MoreMenu ref={menu} name={n.title} items={items} testId="nb-menu" />
     </li>
   );
 }
