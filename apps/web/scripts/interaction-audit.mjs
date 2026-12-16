@@ -116,28 +116,34 @@ async function inventory(page) {
       const r = el.getBoundingClientRect();
       const st = getComputedStyle(el);
       return r.width > 0 && r.height > 0 && st.visibility !== "hidden" && !el.closest("[aria-hidden=true]");
-    }).map((el) => ({
-      selector: path(el),
-      tag: el.tagName.toLowerCase(),
-      type: el.getAttribute("type") ?? "",
-      role: el.getAttribute("role") ?? "",
-      text: (el.getAttribute("aria-label") || el.innerText || el.getAttribute("placeholder") || el.getAttribute("title") || "").trim().replace(/\s+/g, " ").slice(0, 70),
-      href: el.getAttribute("href"),
-      testid: el.getAttribute("data-testid") ?? "",
-      disabled: el.disabled === true || el.getAttribute("aria-disabled") === "true",
-      inForm: Boolean(el.closest("form")),
-      current: el.getAttribute("aria-selected") === "true" || el.hasAttribute("aria-current") || el.getAttribute("aria-pressed") === "true" || el.getAttribute("aria-checked") === "true",
-      small: (() => { const r = el.getBoundingClientRect(); return r.width < 24 || r.height < 24; })(),
-    }));
+    }).map((el) => {
+      const attr = (n) => el.getAttribute(n) ?? "";
+      const label = [attr("aria-label"), el.innerText, attr("placeholder"), attr("title")].find(Boolean) ?? "";
+      const r = el.getBoundingClientRect();
+      return {
+        selector: path(el),
+        tag: el.tagName.toLowerCase(),
+        type: attr("type"),
+        role: attr("role"),
+        text: label.trim().replace(/\s+/g, " ").slice(0, 70),
+        href: el.getAttribute("href"),
+        testid: attr("data-testid"),
+        disabled: el.disabled === true || attr("aria-disabled") === "true",
+        inForm: Boolean(el.closest("form")),
+        current: ["aria-selected", "aria-pressed", "aria-checked"].some((n) => attr(n) === "true") || el.hasAttribute("aria-current"),
+        small: r.width < 24 || r.height < 24,
+      };
+    });
   });
 }
 
+const isExternal = (href) => /^https?:/.test(href ?? "") && !href.startsWith(WEB);
+const isSubmit = (el) => el.type === "submit" || (el.tag === "button" && el.inForm && !el.type);
+
 function kind(el) {
   if (["input", "select", "textarea"].includes(el.tag)) return "form-field";
-  if (el.tag === "a" && el.href && /^https?:/.test(el.href) && !el.href.startsWith(WEB)) return "external-link";
-  if (el.tag === "a") return "navigation";
-  if (el.type === "submit" || (el.tag === "button" && el.inForm && !el.type)) return "form-submit";
-  return "action";
+  if (el.tag === "a") return isExternal(el.href) ? "external-link" : "navigation";
+  return isSubmit(el) ? "form-submit" : "action";
 }
 
 /** Why a click that changed nothing is still correct, or "NONE" when there is no reason. */
@@ -152,42 +158,62 @@ async function expectedNoop(page, el, url) {
   return "NONE";
 }
 
-/** Click one element on a fresh load of the route and report what changed. */
-async function probe(ctx, path, el) {
-  const page = await ctx.newPage();
+/** Record what a page does after a click: requests, new tabs, downloads, browser dialogs. */
+function watch(page) {
   const seen = { requests: [], popup: false, download: false, dialog: false };
-  page.on("request", (r) => { if (r.url().startsWith(API) || r.method() !== "GET") seen.requests.push(`${r.method()} ${r.url().replace(API, "").replace(WEB, "")}`); });
+  page.on("request", (r) => {
+    if (r.url().startsWith(API) || r.method() !== "GET") seen.requests.push(`${r.method()} ${r.url().replace(API, "").replace(WEB, "")}`);
+  });
   page.on("popup", () => { seen.popup = true; });
   page.on("download", () => { seen.download = true; });
   page.on("dialog", (d) => { seen.dialog = true; void d.dismiss(); });
+  return seen;
+}
+
+async function countMutations(page) {
+  await page.evaluate(() => {
+    window.__mut = 0;
+    new MutationObserver((ms) => { window.__mut += ms.filter((m) => !(m.target instanceof Element && m.target.closest("[aria-hidden=true]"))).length; })
+      .observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+  });
+}
+
+async function activate(page, loc, el) {
+  // a skip link is hidden until it gets keyboard focus: use it the way a keyboard user does
+  if (el.href?.startsWith("#")) { await loc.focus(); await page.keyboard.press("Enter"); }
+  else await loc.click({ timeout: 3000 });
+  await page.waitForTimeout(900);
+}
+
+/** The observed effects, most telling first. */
+function describe(seen, marks, before, after) {
+  const effects = [
+    [after !== before, `url → ${after.replace(WEB, "") || "/"}`],
+    [seen.popup, "new tab"], [seen.download, "download"], [seen.dialog, "browser dialog"],
+    [marks.copied, "copied to clipboard"], [marks.printed, "print dialog"],
+    [seen.requests.length, `requests: ${[...new Set(seen.requests)].slice(0, 3).join(", ")}`],
+  ].filter(([hit]) => hit).map(([, text]) => text);
+  if (!effects.length && marks.mut) effects.push(`UI changed (${marks.mut} DOM mutations)`);
+  return effects;
+}
+
+/** Click one element on a fresh load of the route and report what changed. */
+async function probe(ctx, path, el) {
+  const page = await ctx.newPage();
+  const seen = watch(page);
   try {
     await open(page, path, true);
     const loc = page.locator(el.selector).first();
     if (!(await loc.isVisible().catch(() => false))) return { effect: "not-found" };
-    await page.evaluate(() => {
-      window.__mut = 0;
-      new MutationObserver((ms) => { window.__mut += ms.filter((m) => !(m.target instanceof Element && m.target.closest("[aria-hidden=true]"))).length; })
-        .observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
-    });
+    await countMutations(page);
     const before = page.url();
     seen.requests = [];
-    // a skip link is hidden until it gets keyboard focus: use it the way a keyboard user does
-    if (el.href?.startsWith("#")) { await loc.focus(); await page.keyboard.press("Enter"); }
-    else await loc.click({ timeout: 3000 });
-    await page.waitForTimeout(900);
-    const after = page.url();
-    const { mut, copied, printed } = await page.evaluate(() => ({ mut: window.__mut ?? 0, copied: window.__copied ?? 0, printed: window.__printed ?? 0 })).catch(() => ({ mut: 0, copied: 0, printed: 0 }));
-    const effects = [];
-    if (after !== before) effects.push(`url → ${after.replace(WEB, "") || "/"}`);
-    if (seen.popup) effects.push("new tab");
-    if (seen.download) effects.push("download");
-    if (seen.dialog) effects.push("browser dialog");
-    if (copied) effects.push("copied to clipboard");
-    if (printed) effects.push("print dialog");
-    if (seen.requests.length) effects.push(`requests: ${[...new Set(seen.requests)].slice(0, 3).join(", ")}`);
-    if (!effects.length && mut) effects.push(`UI changed (${mut} DOM mutations)`);
+    await activate(page, loc, el);
+    const marks = await page.evaluate(() => ({ mut: window.__mut ?? 0, copied: window.__copied ?? 0, printed: window.__printed ?? 0 }))
+      .catch(() => ({ mut: 0, copied: 0, printed: 0 }));
+    const effects = describe(seen, marks, before, page.url());
     if (!effects.length) effects.push(await expectedNoop(page, el, before));
-    return { effect: effects.join("; ") || "NONE" };
+    return { effect: effects.join("; ") };
   } catch (e) {
     return { effect: `error: ${String(e.message ?? e).split("\n")[0].slice(0, 120)}` };
   } finally {
@@ -226,31 +252,52 @@ async function linkStatus(api, href) {
   return r ? r.status() : 0;
 }
 
+const isMail = (href) => /^(mailto|tel):/.test(href ?? "");
+
+/** The effect of an element that is not clicked, or null when it has to be clicked. */
+function notClicked(el, k) {
+  if (el.disabled) return "disabled";
+  if (k === "form-field") return "input (filled by form tests)";
+  if (k === "external-link") return `external: ${el.href}`;
+  if (isMail(el.href)) return `opens the mail app (${el.href.split("?")[0]})`;
+  if (DESTRUCTIVE.test(el.text)) return "skipped: destructive (covered by e2e)";
+  if (el.href === "#" || el.href === "") return "BROKEN: empty href";
+  return null;
+}
+
+async function inspect(ctx, api, path, el) {
+  const k = kind(el);
+  const row = { ...el, kind: k, effect: notClicked(el, k) ?? (await probe(ctx, path, el)).effect };
+  if (k === "navigation" && el.href && !el.href.startsWith("#") && !isMail(el.href)) row.linkStatus = await linkStatus(api, el.href);
+  return row;
+}
+
+function viewSummary(s, vp) {
+  const small = vp.width === 390 ? s.els.filter((e) => e.small && e.tag !== "input").map((e) => e.text || e.selector) : [];
+  return { viewport: s.viewport, overflow: s.overflow, consoleErrors: s.consoleErrors, failed: s.failed, elements: s.els.length, smallTargets: small };
+}
+
+const VIEWPORTS = [{ width: 1280, height: 860 }, { width: 768, height: 1000 }, { width: 390, height: 844 }];
+
+async function auditRoute(browser, api, path, name) {
+  const entry = { path, name, views: [], elements: [] };
+  for (const vp of VIEWPORTS) {
+    const ctx = await context(browser, api, vp);
+    const s = await scan(ctx, path, vp);
+    entry.views.push(viewSummary(s, vp));
+    // elements are clicked once, on the widest layout
+    if (vp.width === 1280) {
+      Object.assign(entry, { title: s.title, landed: s.landed });
+      for (const el of s.els) entry.elements.push(await inspect(ctx, api, path, el));
+    }
+    await ctx.close();
+  }
+  return entry;
+}
+
 async function auditGroup(browser, api, list, results) {
   for (const [path, name] of list) {
-    const entry = { path, name, views: [], elements: [] };
-    for (const vp of [{ width: 1280, height: 860 }, { width: 768, height: 1000 }, { width: 390, height: 844 }]) {
-      const ctx = await context(browser, api, vp);
-      const s = await scan(ctx, path, vp);
-      entry.views.push({ viewport: s.viewport, overflow: s.overflow, consoleErrors: s.consoleErrors, failed: s.failed, elements: s.els.length, smallTargets: vp.width === 390 ? s.els.filter((e) => e.small && e.tag !== "input").map((e) => e.text || e.selector) : [] });
-      if (vp.width === 1280) {
-        entry.title = s.title;
-        entry.landed = s.landed;
-        for (const el of s.els) {
-          const k = kind(el);
-          const row = { ...el, kind: k };
-          if (k === "form-field" || el.disabled) row.effect = el.disabled ? "disabled" : "input (filled by form tests)";
-          else if (k === "external-link") row.effect = `external: ${el.href}`;
-          else if (/^(mailto|tel):/.test(el.href ?? "")) row.effect = `opens the mail app (${el.href.split("?")[0]})`;
-          else if (DESTRUCTIVE.test(el.text)) row.effect = "skipped: destructive (covered by e2e)";
-          else if (el.href === "#" || el.href === "") row.effect = "BROKEN: empty href";
-          else row.effect = (await probe(ctx, path, el)).effect;
-          if (k === "navigation" && el.href && !el.href.startsWith("#") && !/^(mailto|tel):/.test(el.href)) row.linkStatus = await linkStatus(api, el.href);
-          entry.elements.push(row);
-        }
-      }
-      await ctx.close();
-    }
+    const entry = await auditRoute(browser, api, path, name);
     results.push(entry);
     console.log(`${path}: ${entry.elements.length} elements, no-effect: ${entry.elements.filter((e) => e.effect === "NONE").length}`);
   }

@@ -41,8 +41,8 @@ node scripts/audit-report.mjs audit.json
 | | |
 |---|---|
 | Маршрутов | 21 (× 3 ширины) |
-| Интерактивных элементов | 383 |
-| Клик дал проверенный эффект | 316 |
+| Интерактивных элементов | 389 |
+| Клик дал проверенный эффект | 322 |
 | Без эффекта, но так и задумано | 25 (ссылка на открытую страницу, выбранная вкладка, пустая обязательная форма) |
 | Внешние ссылки / почта | 11 |
 | Поля ввода и неактивные кнопки | 30 (их заполняют e2e-тесты) |
@@ -89,7 +89,7 @@ node scripts/audit-report.mjs audit.json
 
 ## Подробный инвентарь (сгенерирован)
 
-Run: 2026-12-16T00:25:27.960Z against http://localhost:3000. Elements: 383, verified effect: 341, needing a look: 0.
+Run: 2026-12-16T00:48:28.336Z against http://localhost:3000. Elements: 389, verified effect: 347, needing a look: 0.
 
 ### Routes
 
@@ -101,20 +101,20 @@ Run: 2026-12-16T00:25:27.960Z against http://localhost:3000. Elements: 383, veri
 | `/terms` | Условия | `/terms` | 13 | 0 | 0 | 0 | 0 | 0 |
 | `/login` | Вход | `/login` | 13 | 0 | 0 | 0 | 0 | 0 |
 | `/register` | Регистрация | `/register` | 16 | 0 | 0 | 0 | 0 | 0 |
-| `/join/unknown-token` | Неверное приглашение | `/register?next=%2Fjoin%2Funknown-token` | 16 | 0 | 0 | 0 | 0 | failed /icon.svg?5dbec0566c45c34e net::ERR_ABORTED |
-| `/library` | Библиотека законов | `/library` | 25 | 0 | 0 | 0 | 0 | 0 |
-| `/library?q=%D1%81%D1%82.%2052` | Поиск по библиотеке | `/library?q=%D1%81%D1%82.%2052` | 32 | 0 | 0 | 0 | 0 | 0 |
+| `/join/unknown-token` | Неверное приглашение | `/register?next=%2Fjoin%2Funknown-token` | 16 | 0 | 0 | 0 | 0 | failed /icon.svg?5dbec0566c45c34e net::ERR_ABORTED; failed /?_rsc=… net::ERR_ABORTED; failed /library?_rsc=… net::ERR_ABORTED |
+| `/library` | Библиотека законов | `/library` | 27 | 0 | 0 | 0 | 0 | 0 |
+| `/library?q=%D1%81%D1%82.%2052` | Поиск по библиотеке | `/library?q=%D1%81%D1%82.%2052` | 33 | 0 | 0 | 0 | 0 | 0 |
 | `/library/labor-code` | Страница закона | `/library/labor-code` | 24 | 0 | 0 | 0 | 0 | 0 |
 | `/this-page-does-not-exist` | 404 | `/this-page-does-not-exist` | 6 | 0 | 0 | 0 | Failed to load resource: the server responded with a status of 404 (Not Found) | 404 GET /this-page-does-not-exist |
 | `/a/:slug` | Опубликованный ответ | `/a/:slug` | 5 | 0 | 0 | 0 | 0 | 0 |
 | `/app` | Мои блокноты | `/app` | 11 | 0 | 0 | 0 | 0 | 0 |
-| `/app/n/:id` | Блокнот: вопросы | `/app/n/:id` | 34 | 0 | 0 | 0 | 0 | 0 |
-| `/app/n/:id?tab=review&review=:id` | Блокнот: проверка договора | `/app/n/:id?tab=review&review=:id` | 33 | 0 | 0 | 0 | 0 | 0 |
+| `/app/n/:id` | Блокнот: вопросы | `/app/n/:id` | 35 | 0 | 0 | 0 | 0 | 0 |
+| `/app/n/:id?tab=review&review=:id` | Блокнот: проверка договора | `/app/n/:id?tab=review&review=:id` | 34 | 0 | 0 | 0 | 0 | 0 |
 | `/app/account` | Аккаунт | `/app/account` | 31 | 0 | 0 | 0 | 0 | 0 |
 | `/app/admin` | Админка (не админ) | `/app/admin` | 7 | 0 | 0 | 0 | 0 | 0 |
 | `/billing/checkout?plan=pro` | Оформление Pro | `/billing/checkout?plan=pro` | 15 | 0 | 0 | 0 | 0 | 0 |
 | `/billing/success` | Оплата прошла | `/billing/success` | 6 | 0 | 0 | 0 | 0 | 0 |
-| `/join/:token` | Приглашение (уже участник) | `/app/n/:id` | 34 | 0 | 0 | 0 | 0 | failed /_next/static/chunks/app/library/page-d4a54ecd7fd56932.js net::ERR_ABORTED; failed /?_rsc=… net::ERR_ABORTED |
+| `/join/:token` | Приглашение (уже участник) | `/app/n/:id` | 35 | 0 | 0 | 0 | 0 | failed /_next/static/chunks/app/library/page-d4a54ecd7fd56932.js net::ERR_ABORTED |
 | `/app/admin` | Админка (админ) | `/app/admin` | 10 | 0 | 0 | 0 | 0 | 0 |
 
 ### `/` — Главная
@@ -297,6 +297,8 @@ Tap targets under 24 px at 390 px: условиями использования
 | Тестовый кодекс mxpc6mih Закон для проверки библиотеки. 3 фрагментов т `library-law` | navigation | url → /library/custom-19dc4eb5bd (link 200) |  | library | ✅ |
 | Тестовый кодекс mxpca5pu Закон для проверки библиотеки. 3 фрагментов т `library-law` | navigation | url → /library/custom-a559550e54 (link 200) |  | library | ✅ |
 | Тестовый кодекс mxpcijib Закон для проверки библиотеки. 3 фрагментов т `library-law` | navigation | url → /library/custom-648c66be5f (link 200) |  | library | ✅ |
+| Тестовый кодекс mxpdk2se Закон для проверки библиотеки. 3 фрагментов т `library-law` | navigation | url → /library/custom-5de9a57580 (link 200) |  | library | ✅ |
+| Тестовый кодекс mxpe9vhc Закон для проверки библиотеки. 3 фрагментов т `library-law` | navigation | url → /library/custom-cd3d0087a3 (link 200) |  | library | ✅ |
 | Как работает | navigation | url → /#how (link 200) |  |  | ✅ |
 | Библиотека законов | navigation | expected: link to the page already open (link 200) |  |  | ✅ no-op by design |
 | Тарифы | navigation | url → /pricing (link 200) |  |  | ✅ |
@@ -334,6 +336,7 @@ Tap targets under 24 px at 390 px: условиями использования
 | Тестовый кодекс mxpca5pu Закон для проверки библиотеки. 3 фрагментов т `library-law` | navigation | url → /library/custom-a559550e54 (link 200) |  | library | ✅ |
 | Тестовый кодекс mxpcijib Закон для проверки библиотеки. 3 фрагментов т `library-law` | navigation | url → /library/custom-648c66be5f (link 200) |  | library | ✅ |
 | Тестовый кодекс mxpdk2se Закон для проверки библиотеки. 3 фрагментов т `library-law` | navigation | url → /library/custom-5de9a57580 (link 200) |  | library | ✅ |
+| Тестовый кодекс mxpe9vhc Закон для проверки библиотеки. 3 фрагментов т `library-law` | navigation | url → /library/custom-cd3d0087a3 (link 200) |  | library | ✅ |
 | Как работает | navigation | url → /#how (link 200) |  |  | ✅ |
 | Библиотека законов | navigation | url → /library (link 200) |  |  | ✅ |
 | Тарифы | navigation | url → /pricing (link 200) |  |  | ✅ |
@@ -439,6 +442,7 @@ Tap targets under 24 px at 390 px: оригинал на adilet.zan.kz
 | Добавить `library-add` | action | API call | POST /v1/notebooks/:id/sources/library, GET /v1/notebooks/:id/sources | library | ✅ |
 | Добавить `library-add` | action | API call | POST /v1/notebooks/:id/sources/library, GET /v1/notebooks/:id/sources | library | ✅ |
 | Добавить `library-add` | action | API call | POST /v1/notebooks/:id/sources/library, GET /v1/notebooks/:id/sources | library | ✅ |
+| Добавить `library-add` | action | API call | POST /v1/notebooks/:id/sources/library, GET /v1/notebooks/:id/sources | library | ✅ |
 | Вопросы по закону `mode-ask` | action | expected: already selected |  |  | ✅ no-op by design |
 | Проверка договора `mode-review` | action | url → /app/n/:id?tab=review | GET /v1/notebooks/:id/reviews, GET /v1/notebooks/:id/reviews/:id | mobile-review, prefs, review | ✅ |
 | Трудовой договор № 17, Фрагмент 1 `cite` | action | API call | GET /v1/notebooks/:id/chunks/:id | core | ✅ |
@@ -448,7 +452,7 @@ Tap targets under 24 px at 390 px: оригинал на adilet.zan.kz
 | Например: можно ли уволить на больничном? `question` | form-field | input (filled by form tests) |  | core, feedback | — |
 | Спросить `ask` | form-submit | expected: browser blocks the empty form (1 required field) |  | core, feedback | ✅ no-op by design |
 
-Tap targets under 24 px at 390 px: Трудовой договор № 17, Фрагмент 1, ТК РК, Глава 9, Статья 53, Поделиться ответом, Скопировать
+Tap targets under 24 px at 390 px: Трудовой договор № 17, Фрагмент 1, ТК РК, Глава 9, Статья 53
 
 ### `/app/n/:id?tab=review&review=:id` — Блокнот: проверка договора
 
@@ -476,6 +480,7 @@ Tap targets under 24 px at 390 px: Трудовой договор № 17, Фр�
 | Удалить Тестовый кодекс mxpca5pu `src-delete` | action | UI changed (2 DOM mutations) |  |  | ✅ |
 | Удалить Тестовый кодекс mxpcijib `src-delete` | action | UI changed (2 DOM mutations) |  |  | ✅ |
 | Удалить Тестовый кодекс mxpdk2se `src-delete` | action | UI changed (2 DOM mutations) |  |  | ✅ |
+| Удалить Тестовый кодекс mxpe9vhc `src-delete` | action | UI changed (2 DOM mutations) |  |  | ✅ |
 | Библиотека `tab-library` | action | expected: already selected |  |  | ✅ no-op by design |
 | Ссылка `tab-adilet` | action | UI changed (6 DOM mutations) |  |  | ✅ |
 | Файл `tab-file` | action | UI changed (6 DOM mutations) |  |  | ✅ |
@@ -597,6 +602,7 @@ Tap targets under 24 px at 390 px: условиями
 | Удалить Тестовый кодекс mxpca5pu `src-delete` | action | UI changed (2 DOM mutations) |  |  | ✅ |
 | Удалить Тестовый кодекс mxpcijib `src-delete` | action | UI changed (2 DOM mutations) |  |  | ✅ |
 | Удалить Тестовый кодекс mxpdk2se `src-delete` | action | UI changed (2 DOM mutations) |  |  | ✅ |
+| Удалить Тестовый кодекс mxpe9vhc `src-delete` | action | UI changed (2 DOM mutations) |  |  | ✅ |
 | Библиотека `tab-library` | action | expected: already selected |  |  | ✅ no-op by design |
 | Ссылка `tab-adilet` | action | UI changed (6 DOM mutations) |  |  | ✅ |
 | Файл `tab-file` | action | UI changed (6 DOM mutations) |  |  | ✅ |
@@ -610,7 +616,7 @@ Tap targets under 24 px at 390 px: условиями
 | Например: можно ли уволить на больничном? `question` | form-field | input (filled by form tests) |  | core, feedback | — |
 | Спросить `ask` | form-submit | expected: browser blocks the empty form (1 required field) |  | core, feedback | ✅ no-op by design |
 
-Tap targets under 24 px at 390 px: Трудовой договор № 17, Фрагмент 1, ТК РК, Глава 9, Статья 53, Поделиться ответом, Скопировать
+Tap targets under 24 px at 390 px: Трудовой договор № 17, Фрагмент 1, ТК РК, Глава 9, Статья 53
 
 ### `/app/admin` — Админка (админ)
 

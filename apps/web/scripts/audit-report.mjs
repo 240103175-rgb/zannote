@@ -24,16 +24,18 @@ function backend(effect) {
   return [...new Set(calls.map((c) => c.replace(/[0-9a-f-]{36}/g, ":id").replace(/\?.*$/, "")))].join(", ");
 }
 
+// first matching rule wins: [effect pattern, status]
+const STATUS = [
+  [/^(NONE$|BROKEN|error)/, "❌ check"],
+  [/^not-found$/, "⚠ not re-found"],
+  [/^skipped/, "↷ e2e"],
+  [/^(input|disabled$)/, "—"],
+  [/^(external|opens the mail app)/, "↗ external"],
+  [/^expected/, "✅ no-op by design"],
+];
 function status(el) {
-  const e = el.effect ?? "";
-  if (e === "NONE" || e.startsWith("BROKEN") || e.startsWith("error")) return "❌ check";
   if ((el.linkStatus ?? 200) >= 400) return `❌ link ${el.linkStatus}`;
-  if (e === "not-found") return "⚠ not re-found";
-  if (e.startsWith("skipped")) return "↷ e2e";
-  if (e.startsWith("input") || e === "disabled") return "—";
-  if (e.startsWith("external") || e.startsWith("opens the mail app")) return "↗ external";
-  if (e.startsWith("expected")) return "✅ no-op by design";
-  return "✅";
+  return STATUS.find(([re]) => re.test(el.effect ?? ""))?.[1] ?? "✅";
 }
 
 const out = [];
