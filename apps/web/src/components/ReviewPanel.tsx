@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { api, errorText, type Finding, type Review, type ReviewDetail, type Source } from "@/lib/api/client";
 
 type Law = { slug: string; title: string; url: string; ready: boolean };
@@ -56,6 +57,7 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
   }, []);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [opts, setOpts] = useState<StartOptions>(DEFAULT_OPTIONS);
   const path = { notebook_id: notebookId };
 
   const [touched, setTouched] = useState(false);
@@ -122,7 +124,10 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
     e.preventDefault();
     setBusy(true);
     setErr(null);
-    const { data, error } = await api.POST("/v1/notebooks/{notebook_id}/reviews", { params: { path }, body: { source_id: pick, mode: "comprehensive", perspective: "neutral" } });
+    const { data, error } = await api.POST("/v1/notebooks/{notebook_id}/reviews", { params: { path }, body: {
+      source_id: pick, mode: opts.mode, perspective: opts.perspective,
+      focus: opts.mode === "custom" && opts.focus.trim() ? opts.focus.trim() : null,
+    } });
     setBusy(false);
     if (error) return setErr(errorText(error));
     setCurrent(data);
@@ -133,7 +138,8 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
 
   return (
     <div className={styles.panel}>
-      {canEdit && <StartForm ready={ready} pick={pick} setPick={choose} busy={busy} running={isRunning(current)} onSubmit={start} />}
+      {canEdit && <StartForm ready={ready} pick={pick} setPick={choose} busy={busy} running={isRunning(current)} onSubmit={start}
+        opts={opts} setOpts={setOpts} />}
       {opening && <ReportSkeleton />}
       {ready.length < 2 && (
         <NeedLaws notebookId={notebookId} sources={sources} canEdit={canEdit} onAdded={onSourcesChanged}
@@ -164,7 +170,7 @@ function Report({ review, filters, setFilters, selected, onSelect, notebookId, c
     <section className={styles.report} data-testid="review" data-status={review.status} aria-live="polite" data-print="report">
       <p className="print-only">{t("rv.printHead", { date: new Date().toLocaleDateString(tag) })}</p>
       <Summary review={review} />
-      <ReportActions review={review} />
+      <ReportActions review={review} notebookId={notebookId} />
       {filterable && <FindingFilters findings={findings} filters={filters} onChange={setFilters} />}
       <ol className={styles.findings}>
         {shown.map((f) => (
@@ -249,9 +255,49 @@ function isRunning(r: ReviewDetail | null): boolean {
   return r?.status === "queued" || r?.status === "running";
 }
 
-function StartForm({ ready, pick, setPick, busy, running, onSubmit }: {
+type Mode = "quick" | "comprehensive" | "compliance" | "negotiation" | "custom";
+type Perspective = "neutral" | "employee" | "employer" | "customer" | "provider" | "tenant" | "landlord" | "buyer" | "seller";
+type StartOptions = { mode: Mode; perspective: Perspective; focus: string };
+const DEFAULT_OPTIONS: StartOptions = { mode: "comprehensive", perspective: "neutral", focus: "" };
+const MODES: Mode[] = ["comprehensive", "quick", "compliance", "negotiation", "custom"];
+const PERSPECTIVES: Perspective[] = ["neutral", "employee", "employer", "customer", "provider", "tenant", "landlord", "buyer", "seller"];
+
+/** How to check (#346): the mode changes what the backend does, the side changes the prompt. */
+function StartOptionsFields({ opts, setOpts }: { opts: StartOptions; setOpts: (o: StartOptions) => void }) {
+  const { t } = useT();
+  return (
+    <details className={styles.options} data-testid="review-options">
+      <summary>{t("st.modeLabel")}: {t(`st.mode.${opts.mode}` as Key)}{opts.perspective !== "neutral" && <> · {t(`st.persp.${opts.perspective}` as Key)}</>}</summary>
+      <div className={styles.optionGrid}>
+        <label>
+          {t("st.modeLabel")}
+          <select value={opts.mode} onChange={(e) => setOpts({ ...opts, mode: e.target.value as Mode })} data-testid="review-mode">
+            {MODES.map((m) => <option key={m} value={m}>{t(`st.mode.${m}` as Key)}</option>)}
+          </select>
+        </label>
+        <label>
+          {t("st.perspLabel")}
+          <select value={opts.perspective} onChange={(e) => setOpts({ ...opts, perspective: e.target.value as Perspective })}
+            data-testid="review-perspective">
+            {PERSPECTIVES.map((p) => <option key={p} value={p}>{t(`st.persp.${p}` as Key)}</option>)}
+          </select>
+        </label>
+      </div>
+      <p className="muted">{t(`st.modeHint.${opts.mode}` as Key)}</p>
+      {opts.mode === "custom" && (
+        <label className={styles.focus}>
+          {t("st.focusLabel")}
+          <textarea value={opts.focus} maxLength={500} rows={2} placeholder={t("st.focusPh")}
+            onChange={(e) => setOpts({ ...opts, focus: e.target.value })} data-testid="review-focus" />
+        </label>
+      )}
+    </details>
+  );
+}
+
+function StartForm({ ready, pick, setPick, busy, running, onSubmit, opts, setOpts }: {
   ready: Source[]; pick: string; setPick: (v: string) => void; busy: boolean; running: boolean;
-  onSubmit: (e: React.FormEvent) => void;
+  onSubmit: (e: React.FormEvent) => void; opts: StartOptions; setOpts: (o: StartOptions) => void;
 }) {
   const { t } = useT();
   return (
@@ -268,6 +314,7 @@ function StartForm({ ready, pick, setPick, busy, running, onSubmit }: {
         data-testid="review-start">
         {startLabel(busy, running, t)}
       </button>
+      <StartOptionsFields opts={opts} setOpts={setOpts} />
     </form>
   );
 }
@@ -354,10 +401,13 @@ function FindingItem({ f, selected, onSelect, children }: {
   return (
     <li className={styles.finding} data-verdict={f.verdict} data-decision={f.decision} data-finding-id={f.id} data-testid="finding">
       <div className={styles.meta}>
-        <span className={styles.clauseNo} data-content>{f.path.split(" > ").at(-1)}</span>
+        {f.kind === "missing"
+          ? <span className={styles.clauseNo}>{t(`st.topic.${f.path}` as Key)}</span>
+          : <span className={styles.clauseNo} data-content>{f.path.split(" > ").at(-1)}</span>}
         <span className={styles.verdict}>{t(VERDICT[f.verdict])}</span>
       </div>
-      <p className={styles.clause} data-content>
+      {f.kind === "missing" && <p className={styles.clause}>{t("st.missingWhy")}</p>}
+      <p className={styles.clause} data-content hidden={f.kind === "missing"}>
         {splitQuote(body, f.quote).map((s, i) =>
           s.hit ? <mark key={i} className={styles.breach}>{s.text}</mark> : <span key={i}>{s.text}</span>)}
       </p>
@@ -440,11 +490,14 @@ function failReason(code: string | null | undefined, t: T): string {
 }
 
 /** Save the finished report as PDF (browser print dialog) or copy it as plain text. */
-function ReportActions({ review }: { review: ReviewDetail }) {
+function ReportActions({ review, notebookId }: { review: ReviewDetail; notebookId: string }) {
   const { t, tn } = useT();
   if (review.status !== "done") return null;
   return (
     <div className={styles.reportActions} data-print="hide">
+      <Link href={`/app/n/${notebookId}/review/${review.id}`} className="btn" data-testid="open-studio">
+        {t("st.openStudio")}
+      </Link>
       <button type="button" className="btn btn-quiet" onClick={() => window.print()} data-testid="report-pdf">
         {t("rv.pdf")}
       </button>

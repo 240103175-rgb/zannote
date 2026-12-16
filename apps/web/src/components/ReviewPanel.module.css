@@ -114,3 +114,12 @@
 .finding[data-found="true"] { animation: found 1.6s ease-out; border-radius: 0 10px 10px 0; }
 @keyframes found { from { background: var(--sky-soft); } to { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .finding[data-found="true"] { animation: none; } }
+
+/* review options (#348) */
+.options { grid-column: 1 / -1; font-size: var(--t-sm); }
+.options summary { cursor: pointer; color: var(--sky-ink); }
+.optionGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.optionGrid label, .focus { display: grid; gap: 4px; }
+.optionGrid select, .focus textarea { width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--sheet); color: var(--ink); font: inherit; }
+.start { flex-wrap: wrap; }
+.options { flex-basis: 100%; }

@@ -20,3 +20,5 @@
 @keyframes pop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .list { animation: none; } }
 @media print { .box { display: none; } }
+
+.wide { padding-inline: 14px; }

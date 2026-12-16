@@ -19,8 +19,10 @@ export type MoreMenuHandle = { open: () => void };
  * Keyboard: Enter/Space/↓ open and focus the first item, ↑/↓/Home/End move,
  * Escape closes and gives focus back to the button, Tab closes.
  */
-export function MoreMenu({ name, items, testId, ref }: {
+export function MoreMenu({ name, items, testId, ref, trigger }: {
   name: string; items: MoreItem[]; testId?: string; ref?: Ref<MoreMenuHandle>;
+  /** A visible label instead of «⋯» (e.g. «Экспорт ▾»); `name` then labels the menu itself. */
+  trigger?: React.ReactNode;
 }) {
   const { t } = useT();
   const [open, setOpen] = useState(false);
@@ -86,10 +88,11 @@ export function MoreMenu({ name, items, testId, ref }: {
   if (items.length === 0) return null;
   return (
     <div className={styles.box} ref={box}>
-      <button type="button" ref={button} className={styles.trigger} aria-haspopup="menu" aria-expanded={open}
-        aria-label={t("more.label", { name })} title={t("more.label", { name })}
+      <button type="button" ref={button} className={trigger ? `btn btn-quiet ${styles.wide}` : styles.trigger}
+        aria-haspopup="menu" aria-expanded={open}
+        aria-label={trigger ? undefined : t("more.label", { name })} title={trigger ? undefined : t("more.label", { name })}
         onClick={() => setOpen((o) => !o)} onKeyDown={onButtonKey} data-testid={testId}>
-        <span aria-hidden="true">⋯</span>
+        {trigger ?? <span aria-hidden="true">⋯</span>}
       </button>
       {open && (
         <div className={styles.list} role="menu" ref={list}
