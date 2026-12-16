@@ -6,6 +6,7 @@ import { Suspense, useEffect, useState } from "react";
 import { api } from "@/lib/api/client";
 import { snippetParts } from "@/lib/law";
 import styles from "./library.module.css";
+import { useT } from "@/lib/i18n/client";
 
 type Hit = { slug: string; law_title: string; ord: number; path: string; snippet: string };
 
@@ -15,6 +16,7 @@ export function LibrarySearch({ slug }: { slug?: string }) {
 }
 
 function Search({ slug }: { slug?: string }) {
+  const { t } = useT();
   const params = useSearchParams();
   const router = useRouter();
   const path = usePathname();
@@ -30,10 +32,10 @@ function Search({ slug }: { slug?: string }) {
     setErr(null);
     void api.GET("/v1/library/search", { params: { query: { q, ...(slug ? { slug } : {}) } } }).then(({ data, error }) => {
       if (!live) return;
-      if (error) { setErr("Поиск сейчас недоступен. Повторите через минуту."); setHits([]); } else setHits(data.items);
+      if (error) { setErr(t("search.failed")); setHits([]); } else setHits(data.items);
     });
     return () => { live = false; };
-  }, [q, slug]);
+  }, [q, slug, t]);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -44,17 +46,17 @@ function Search({ slug }: { slug?: string }) {
 
   const back = `${path}?${new URLSearchParams({ q })}`;
   return (
-    <section className={styles.lawHead} aria-label="Поиск по библиотеке">
+    <section className={styles.lawHead} aria-label={t("search.label")}>
       <form className={styles.search} onSubmit={submit} role="search">
         <input type="search" value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={200}
-          placeholder={slug ? "Номер статьи или слова в этом законе" : "Например: ст. 68 или «отпуск беременной»"}
-          aria-label="Поиск по законам" data-testid="library-q" />
-        <button className="btn" data-testid="library-search">Найти</button>
+          placeholder={slug ? t("search.inLaw") : t("search.placeholder")}
+          aria-label={t("search.aria")} data-testid="library-q" />
+        <button className="btn" data-testid="library-search">{t("search.go")}</button>
       </form>
       {err && <p role="alert">{err}</p>}
       {hits !== null && !err && (
         hits.length === 0 ? (
-          <p className={styles.empty} data-testid="library-no-hits">По запросу «{q}» ничего не найдено. Попробуйте другие слова или номер статьи.</p>
+          <p className={styles.empty} data-testid="library-no-hits">{t("search.none", { q })}</p>
         ) : (
           <ol className={styles.hits} data-testid="library-hits">
             {hits.map((h) => (

@@ -7,7 +7,9 @@ type Law = { slug: string; title: string; url: string; ready: boolean };
 import { shortTitle, splitQuote } from "@/lib/text";
 import { isLawSource, lawUri } from "@/lib/law";
 import { applyFilters, checkedCount, type Filters, NO_FILTERS, readFilters, reviewHeadline, writeFilters } from "@/lib/findings";
-import { DECISION_RU, FindingDecision, FindingFilters } from "./FindingControls";
+import { DECISION_KEY, FindingDecision, FindingFilters } from "./FindingControls";
+import { useT } from "@/lib/i18n/client";
+import type { Key, T, TN } from "@/lib/i18n/core";
 import type { Selected } from "./SourceViewer";
 import { copyText } from "@/lib/toast";
 import { ErrorLine } from "./ErrorLine";
@@ -15,11 +17,11 @@ import { Loading, Skeleton, SkeletonText } from "./Skeleton";
 import styles from "./ReviewPanel.module.css";
 import ui from "./ui.module.css";
 
-const VERDICT: Record<Finding["verdict"], string> = {
-  conflict: "Противоречит закону",
-  compliant: "Соответствует",
-  not_covered: "Нормы в блокноте нет",
-  unchecked: "Не проверен",
+const VERDICT: Record<Finding["verdict"], Key> = {
+  conflict: "rv.conflict",
+  compliant: "rv.compliant",
+  not_covered: "rv.notCovered",
+  unchecked: "rv.unchecked",
 };
 
 /**
@@ -145,12 +147,13 @@ function Report({ review, filters, setFilters, selected, onSelect, notebookId, c
   selected: Selected | null; onSelect: (s: Selected) => void;
   notebookId: string; canEdit: boolean; onSaved: (r: ReviewDetail) => void;
 }) {
+  const { t, tag } = useT();
   const findings = review.findings;
   const shown = applyFilters(findings, filters);
   const filterable = review.status === "done" && findings.length > 0;
   return (
     <section className={styles.report} data-testid="review" data-status={review.status} aria-live="polite" data-print="report">
-      <p className="print-only">Отчёт о проверке договора · ZanNote · {new Date().toLocaleDateString("ru-RU")}</p>
+      <p className="print-only">{t("rv.printHead", { date: new Date().toLocaleDateString(tag) })}</p>
       <Summary review={review} />
       <ReportActions review={review} />
       {filterable && <FindingFilters findings={findings} filters={filters} onChange={setFilters} />}
@@ -163,11 +166,11 @@ function Report({ review, filters, setFilters, selected, onSelect, notebookId, c
       </ol>
       {filterable && shown.length === 0 && (
         <p className={styles.noMatch} data-testid="findings-none">
-          Под этот фильтр пунктов нет.{" "}
-          <button type="button" className={ui.linkBtn} onClick={() => setFilters(NO_FILTERS)}>Показать все пункты</button>
+          {t("rv.noMatch")}{" "}
+          <button type="button" className={ui.linkBtn} onClick={() => setFilters(NO_FILTERS)}>{t("rv.showAll")}</button>
         </p>
       )}
-      <p className="muted">Проверка помогает найти риски, но не заменяет юриста. Проверяйте актуальную редакцию закона на adilet.zan.kz.</p>
+      <p className="muted">{t("rv.disclaimer")}</p>
     </section>
   );
 }
@@ -179,6 +182,7 @@ function Report({ review, filters, setFilters, selected, onSelect, notebookId, c
 function NeedLaws({ notebookId, sources, canEdit, onAdded, hasContract }: {
   notebookId: string; sources: Source[]; canEdit: boolean; onAdded: () => Promise<unknown>; hasContract: boolean;
 }) {
+  const { t } = useT();
   const [laws, setLaws] = useState<Law[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -209,23 +213,20 @@ function NeedLaws({ notebookId, sources, canEdit, onAdded, hasContract }: {
   return (
     <div className={styles.needLaws} data-testid="review-need-laws">
       {!hasContract ? (
-        <p className="muted">Загрузите договор: файлом (PDF, DOCX) или вставьте текст.</p>
+        <p className="muted">{t("rv.needContract")}</p>
       ) : laws === null ? (
-        <p className="muted">Проверяем библиотеку законов…</p>
+        <p className="muted">{t("rv.checkingLibrary")}</p>
       ) : readyLaws.length === 0 ? (
         <p className="muted" data-testid="review-library-preparing">
-          Законы из библиотеки ещё готовятся. Проверка станет доступна, когда хотя бы один закон будет готов.
+          {t("rv.libraryPreparing")}
         </p>
       ) : (
         <>
-          <p className="muted">
-            ZanNote сравнит каждый пункт договора с нормами закона. Законы берутся из библиотеки ZanNote,
-            ссылки искать не нужно.
-          </p>
+          <p className="muted">{t("rv.howItWorks")}</p>
           {canEdit && missing.length > 0 && (
             <button className="btn" type="button" onClick={addLaws} disabled={busy}
               aria-busy={busy} data-testid="review-add-library">
-              {busy ? "Добавляем…" : `Добавить законы из библиотеки (${missing.length})`}
+              {busy ? t("rv.adding") : t("rv.addLaws", { n: missing.length })}
             </button>
           )}
         </>
@@ -243,43 +244,45 @@ function StartForm({ ready, pick, setPick, busy, running, onSubmit }: {
   ready: Source[]; pick: string; setPick: (v: string) => void; busy: boolean; running: boolean;
   onSubmit: (e: React.FormEvent) => void;
 }) {
+  const { t } = useT();
   return (
     <form onSubmit={onSubmit} className={styles.start}>
       <div className={styles.pick}>
-        <label htmlFor="review-source">Какой документ проверить</label>
+        <label htmlFor="review-source">{t("rv.which")}</label>
         <select id="review-source" value={pick} onChange={(e) => setPick(e.target.value)}
           disabled={ready.length === 0} data-testid="review-source">
-          {ready.length === 0 && <option value="">Сначала добавьте источники слева</option>}
+          {ready.length === 0 && <option value="">{t("rv.addFirst")}</option>}
           {ready.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
         </select>
       </div>
       <button className="btn" type="submit" disabled={busy || running || !pick || ready.length < 2} aria-busy={busy || running}
         data-testid="review-start">
-        {startLabel(busy, running)}
+        {startLabel(busy, running, t)}
       </button>
     </form>
   );
 }
 
 function Summary({ review }: { review: ReviewDetail }) {
+  const { t, tn } = useT();
   const running = review.status === "queued" || review.status === "running";
   return (
     <header className={styles.summary}>
       <p className={styles.doc}>{review.source_title}</p>
       {running && <Progress review={review} />}
       {review.status === "failed" && (
-        <h2 className={styles.headline}>Не удалось проверить документ: {failReason(review.error)}</h2>
+        <h2 className={styles.headline}>{t("rv.failedHead", { reason: failReason(review.error, t) })}</h2>
       )}
       {review.status === "done" && (
         <>
-          <h2 className={styles.headline} data-testid="review-headline">{reviewHeadline(review)}</h2>
+          <h2 className={styles.headline} data-testid="review-headline">{reviewHeadline(review, t, tn)}</h2>
           <p className={styles.counts}>
-            {checkedCount(review)}
-            {" · "}соответствуют: {review.compliant}
-            {" · "}нормы в блокноте нет: {review.not_covered}
-            {review.unchecked > 0 && <> · не проверены: {review.unchecked}</>}
+            {checkedCount(review, t, tn)}
+            {" · "}{t("rv.compliantN", { n: review.compliant })}
+            {" · "}{t("rv.notCoveredN", { n: review.not_covered })}
+            {review.unchecked > 0 && <> · {t("rv.uncheckedN", { n: review.unchecked })}</>}
           </p>
-          {review.truncated && <p className="muted">Документ длинный: проверены первые {review.clause_total} пунктов.</p>}
+          {review.truncated && <p className="muted">{t("rv.truncated", { n: review.clause_total })}</p>}
         </>
       )}
     </header>
@@ -291,16 +294,17 @@ function Summary({ review }: { review: ReviewDetail }) {
  * yet, so the bar has no end), then clause by clause with a real count.
  */
 function Progress({ review }: { review: ReviewDetail }) {
+  const { t } = useT();
   const total = review.clause_total;
   const counting = review.status === "running" && total > 0;
   const title = review.status === "queued"
-    ? "Проверка в очереди…"
-    : counting ? `Проверяем пункты: ${review.clause_done} из ${total}` : "Разбираем договор на пункты…";
+    ? t("rv.queued")
+    : counting ? t("rv.counting", { done: review.clause_done, total }) : t("rv.splitting");
   return (
     <>
       <h2 className={styles.headline} data-testid="review-progress">{title}</h2>
       {counting ? (
-        <div className={styles.progress} role="progressbar" aria-label="Проверено пунктов" aria-valuemin={0}
+        <div className={styles.progress} role="progressbar" aria-label={t("rv.checkedBar")} aria-valuemin={0}
           aria-valuemax={total} aria-valuenow={review.clause_done}>
           <span style={{ width: `${Math.max(3, (100 * review.clause_done) / total)}%` }} />
         </div>
@@ -308,15 +312,16 @@ function Progress({ review }: { review: ReviewDetail }) {
         <span className="indeterminate" role="progressbar" aria-label={title} />
       )}
       <p className={styles.counts}>
-        Каждый пункт сверяется с нормами из блокнота. Страницу можно закрыть — проверка продолжится, и отчёт откроется здесь, когда вы вернётесь.
+        {t("rv.progressNote")}
       </p>
     </>
   );
 }
 
 function ReportSkeleton() {
+  const { t } = useT();
   return (
-    <Loading label="Загружаем последнюю проверку…" style={{ display: "grid", gap: 14 }}>
+    <Loading label={t("rv.loadingLast")} style={{ display: "grid", gap: 14 }}>
       <Skeleton w="40%" h={14} />
       <Skeleton w="75%" h={26} />
       <Skeleton w="55%" h={14} />
@@ -335,12 +340,13 @@ function ReportSkeleton() {
 function FindingItem({ f, selected, onSelect, children }: {
   f: Finding; selected: Selected | null; onSelect: (s: Selected) => void; children?: React.ReactNode;
 }) {
+  const { t } = useT();
   const body = f.clause_text.replace(/^\s*\d+(\.\d+)*\.?\s*/, "");
   return (
     <li className={styles.finding} data-verdict={f.verdict} data-decision={f.decision} data-finding-id={f.id} data-testid="finding">
       <div className={styles.meta}>
         <span className={styles.clauseNo}>{f.path.split(" > ").at(-1)}</span>
-        <span className={styles.verdict}>{VERDICT[f.verdict]}</span>
+        <span className={styles.verdict}>{t(VERDICT[f.verdict])}</span>
       </div>
       <p className={styles.clause}>
         {splitQuote(body, f.quote).map((s, i) =>
@@ -370,32 +376,34 @@ function FindingItem({ f, selected, onSelect, children }: {
 
 /** A compliant rewrite of a conflicting clause, ready to paste into the contract (#263). */
 function Suggestion({ text, clause }: { text: string; clause: string }) {
+  const { t } = useT();
   return (
     <div className={styles.suggestion} data-testid="review-suggestion">
       <div className={styles.suggestionHead}>
-        <span className={styles.suggestionLabel}>Как переписать</span>
+        <span className={styles.suggestionLabel}>{t("rv.rewrite")}</span>
         <button type="button" className="btn btn-quiet" data-print="hide" data-testid="review-suggestion-copy"
-          aria-label={`Скопировать новую редакцию: ${clause}`}
-          onClick={() => void copyText(text, "Новая редакция скопирована")}>
-          Скопировать
+          aria-label={t("rv.copyRewrite", { clause })}
+          onClick={() => void copyText(text, t("rv.rewriteCopied"))}>
+          {t("ans.copy")}
         </button>
       </div>
       <p className={styles.suggestionText}>{text}</p>
-      <p className={styles.suggestionNote}>Черновик ИИ по найденной норме. Проверьте перед подписанием.</p>
+      <p className={styles.suggestionNote}>{t("rv.rewriteNote")}</p>
     </div>
   );
 }
 
 function History({ reviews, currentId, onOpen }: { reviews: Review[]; currentId?: string; onOpen: (id: string) => void }) {
+  const { t } = useT();
   if (reviews.length < 2) return null;
   return (
-    <nav className={styles.history} aria-label="Прошлые проверки">
-      <h3>Прошлые проверки</h3>
+    <nav className={styles.history} aria-label={t("rv.history")}>
+      <h3>{t("rv.history")}</h3>
       <ul>
         {reviews.map((r) => (
           <li key={r.id}>
             <button type="button" onClick={() => onOpen(r.id)} aria-current={r.id === currentId}>
-              {r.source_title} — {historyStatus(r)}
+              {r.source_title} — {historyStatus(r, t)}
             </button>
           </li>
         ))}
@@ -404,47 +412,48 @@ function History({ reviews, currentId, onOpen }: { reviews: Review[]; currentId?
   );
 }
 
-function startLabel(busy: boolean, running: boolean): string {
-  if (busy) return "Запускаем…";
-  return running ? "Идёт проверка…" : "Проверить договор";
+function startLabel(busy: boolean, running: boolean, t: T): string {
+  if (busy) return t("rv.starting");
+  return running ? t("rv.running") : t("rv.start");
 }
 
-function historyStatus(r: Review): string {
-  if (r.status === "done") return `нарушений: ${r.conflicts}`;
-  if (r.status === "failed") return "не удалась";
-  return "идёт проверка…";
+function historyStatus(r: Review, t: T): string {
+  if (r.status === "done") return t("rv.histConflicts", { n: r.conflicts });
+  if (r.status === "failed") return t("rv.histFailed");
+  return t("rv.histRunning");
 }
 
-function failReason(code: string | null | undefined): string {
-  if (code === "no_clauses_found") return "в нём не нашлось пунктов. Проверьте, что это текст договора.";
-  if (code === "llm_unavailable") return "модель сейчас недоступна, попробуйте через минуту. Проверка не списана с лимита.";
-  if (code === "timed_out") return "проверка не завершилась вовремя. Она не списана с лимита — запустите её ещё раз.";
-  return "внутренняя ошибка, попробуйте ещё раз. Проверка не списана с лимита.";
+function failReason(code: string | null | undefined, t: T): string {
+  if (code === "no_clauses_found") return t("rv.failNoClauses");
+  if (code === "llm_unavailable") return t("rv.failLlm");
+  if (code === "timed_out") return t("rv.failTimeout");
+  return t("rv.failOther");
 }
 
 /** Save the finished report as PDF (browser print dialog) or copy it as plain text. */
 function ReportActions({ review }: { review: ReviewDetail }) {
+  const { t, tn } = useT();
   if (review.status !== "done") return null;
   return (
     <div className={styles.reportActions} data-print="hide">
       <button type="button" className="btn btn-quiet" onClick={() => window.print()} data-testid="report-pdf">
-        Сохранить отчёт в PDF
+        {t("rv.pdf")}
       </button>
-      <button type="button" className="btn btn-quiet" onClick={() => void copyText(reviewToText(review), "Отчёт скопирован")}
+      <button type="button" className="btn btn-quiet" onClick={() => void copyText(reviewToText(review, t, tn), t("rv.copied"))}
         data-testid="report-copy">
-        Скопировать текстом
+        {t("rv.copyText")}
       </button>
     </div>
   );
 }
 
-function reviewToText(r: ReviewDetail): string {
+function reviewToText(r: ReviewDetail, t: T, tn: TN): string {
   const items = r.findings.map((f) => {
     const why = f.explanation.map((s) => s.text + (s.citations.length ? ` [${s.citations.map((c) => `${c.source_title}, ${c.path}`).join("; ")}]` : "")).join(" ");
-    const fix = f.suggestion ? `\n  Как переписать: «${f.suggestion}»` : "";
-    const mine = f.decision !== "open" ? `\n  Решение: ${DECISION_RU[f.decision]}` : "";
-    const note = f.note ? `\n  Заметка: ${f.note}` : "";
-    return `${f.path}: ${VERDICT[f.verdict]}\n  «${f.clause_text.trim()}»${why ? `\n  ${why}` : ""}${fix}${mine}${note}`;
+    const fix = f.suggestion ? `\n  ${t("rv.txtRewrite")}: «${f.suggestion}»` : "";
+    const mine = f.decision !== "open" ? `\n  ${t("rv.txtDecision")}: ${t(DECISION_KEY[f.decision])}` : "";
+    const note = f.note ? `\n  ${t("rv.txtNote")}: ${f.note}` : "";
+    return `${f.path}: ${t(VERDICT[f.verdict])}\n  «${f.clause_text.trim()}»${why ? `\n  ${why}` : ""}${fix}${mine}${note}`;
   });
-  return [`Проверка: ${r.source_title}`, reviewHeadline(r), "", ...items, "", "ZanNote — не является юридической консультацией."].join("\n");
+  return [`${t("rv.txtReview")}: ${r.source_title}`, reviewHeadline(r, t, tn), "", ...items, "", `— ${t("ans.textFooter")}`].join("\n");
 }

@@ -16,6 +16,8 @@ import { summary } from "@/lib/dashboard";
 import { hasSessionHint, useMe } from "@/lib/useMe";
 import { useT } from "@/lib/i18n/client";
 import { toast } from "@/lib/toast";
+import { takeUndo, type Deleted } from "@/lib/undo";
+import type { T } from "@/lib/i18n/core";
 import type { components } from "@/lib/api/schema";
 import styles from "./app.module.css";
 
@@ -46,6 +48,12 @@ export default function Notebooks() {
     setDash(d.data ?? EMPTY_DASH);
   }, []);
   useEffect(() => { void load(); }, [load]);
+  // deleted from inside the notebook: the undo is offered here, where the user landed
+  useEffect(() => {
+    const d = takeUndo();
+    // the toaster (in the layout, after the page) starts listening in its own effect: wait one tick
+    if (d) setTimeout(() => offerUndo(d, t, load), 0);
+  }, [t, load]);
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
@@ -138,6 +146,18 @@ function RenameDialog({ nb, onClose, onDone }: { nb: Notebook; onClose: () => vo
   );
 }
 
+/** #317: a delete is one click away from being undone. */
+function offerUndo(nb: Deleted, t: T, reload: () => Promise<void>) {
+  toast(t("dash.deleted", { title: nb.title }), {
+    label: t("common.undo"),
+    run: async () => {
+      const r = await api.POST("/v1/notebooks/{notebook_id}/restore", { params: { path: { notebook_id: nb.id } } });
+      toast(r.error ? errorText(r.error) : t("dash.restored", { title: nb.title }));
+      await reload();
+    },
+  });
+}
+
 function RemoveDialog({ nb, meId, onClose, onDone }: { nb: Notebook; meId: string; onClose: () => void; onDone: () => Promise<void> }) {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -153,15 +173,7 @@ function RemoveDialog({ nb, meId, onClose, onDone }: { nb: Notebook; meId: strin
     await onDone();
     onClose();
     if (!owner) return toast(t("dash.left", { title: nb.title }));
-    // #317: a delete is one click away from being undone
-    toast(t("dash.deleted", { title: nb.title }), {
-      label: t("common.undo"),
-      run: async () => {
-        const r = await api.POST("/v1/notebooks/{notebook_id}/restore", { params: { path: { notebook_id: nb.id } } });
-        toast(r.error ? errorText(r.error) : t("dash.restored", { title: nb.title }));
-        await onDone();
-      },
-    });
+    offerUndo(nb, t, onDone);
   }
   return (
     <Dialog title={owner ? t("dash.deleteTitle") : t("dash.leaveTitle")} onClose={onClose}>

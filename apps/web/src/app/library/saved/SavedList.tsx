@@ -10,9 +10,11 @@ import { toast } from "@/lib/toast";
 import { hasSessionHint, useMe } from "@/lib/useMe";
 import ui from "@/components/ui.module.css";
 import styles from "./saved.module.css";
+import { useT } from "@/lib/i18n/client";
 
 export function SavedList() {
   useMe(); // a guest is sent to log in and comes back here
+  const { t } = useT();
   const [items, setItems] = useState<SavedArticle[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   // removed rows stay in place with «Вернуть» until the page is left
@@ -44,13 +46,13 @@ export function SavedList() {
     return (
       <div className={styles.empty}>
         <ErrorLine text={err} />
-        <button type="button" className="btn btn-quiet" onClick={() => void load()}>Повторить</button>
+        <button type="button" className="btn btn-quiet" onClick={() => void load()}>{t("common.retry")}</button>
       </div>
     );
   }
   if (items === null) {
     return (
-      <Loading label="Загружаем сохранённые статьи…">
+      <Loading label={t("saved.loading")}>
         <div className={styles.list} aria-hidden="true">
           {[70, 55, 62].map((w) => <Skeleton key={w} w={`${w}%`} h={18} />)}
         </div>
@@ -60,9 +62,9 @@ export function SavedList() {
   if (items.length === 0) {
     return (
       <div className={styles.empty} data-testid="saved-empty">
-        <p><strong>Пока ничего не сохранено.</strong></p>
-        <p>Откройте закон в библиотеке и нажмите «☆ Сохранить» рядом со статьёй — она появится здесь.</p>
-        <Link href="/library" className="btn">Открыть библиотеку</Link>
+        <p><strong>{t("saved.none")}</strong></p>
+        <p>{t("saved.noneHint")}</p>
+        <Link href="/library" className="btn">{t("saved.openLibrary")}</Link>
       </div>
     );
   }
@@ -74,8 +76,8 @@ export function SavedList() {
           <ul>
             {g.items.map((s) => removed.has(s.id) ? (
               <li key={s.id} className={styles.removed} data-testid="saved-removed">
-                «{articleLabel(s.path)}» убрана из сохранённых.
-                <button type="button" className={ui.linkBtn} onClick={() => void restore(s)} data-testid="saved-undo">Вернуть</button>
+                {t("saved.removed", { label: articleLabel(s.path) })}
+                <button type="button" className={ui.linkBtn} onClick={() => void restore(s)} data-testid="saved-undo">{t("saved.undo")}</button>
               </li>
             ) : (
               <SavedItem key={s.id} s={s} onRemove={() => void remove(s)} onChange={replace} />
@@ -88,6 +90,7 @@ export function SavedList() {
 }
 
 function SavedItem({ s, onRemove, onChange }: { s: SavedArticle; onRemove: () => void; onChange: (s: SavedArticle) => void }) {
+  const { t, tag } = useT();
   const [editing, setEditing] = useState(false);
   return (
     <li className={styles.item} data-testid="saved-item">
@@ -99,19 +102,20 @@ function SavedItem({ s, onRemove, onChange }: { s: SavedArticle; onRemove: () =>
         <p className={styles.note} data-testid="saved-note">{s.note}</p>
       ) : null}
       <div className={styles.actions}>
-        <span>сохранено {formatDate(s.created_at)}</span>
+        <span>{t("saved.on", { date: formatDate(s.created_at, tag) })}</span>
         {!editing && (
           <button type="button" className={ui.linkBtn} onClick={() => setEditing(true)} data-testid="saved-note-edit">
-            {s.note ? "Изменить заметку" : "Добавить заметку"}
+            {s.note ? t("saved.editNote") : t("saved.addNote")}
           </button>
         )}
-        <button type="button" className={ui.linkBtn} onClick={onRemove} data-testid="saved-remove">Убрать</button>
+        <button type="button" className={ui.linkBtn} onClick={onRemove} data-testid="saved-remove">{t("saved.remove")}</button>
       </div>
     </li>
   );
 }
 
 function NoteEditor({ s, onDone }: { s: SavedArticle; onDone: (s: SavedArticle | null) => void }) {
+  const { t } = useT();
   const [text, setText] = useState(s.note ?? "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -121,20 +125,20 @@ function NoteEditor({ s, onDone }: { s: SavedArticle; onDone: (s: SavedArticle |
     const { data, error } = await api.PATCH("/v1/saved-articles/{saved_id}", { params: { path: { saved_id: s.id } }, body: { note: text } });
     setBusy(false);
     if (error || !data) return setErr(errorText(error)); // the typed text stays in the box
-    toast("Заметка сохранена");
+    toast(t("saved.noteSaved"));
     onDone(data);
   }
   return (
     <form onSubmit={save} className={styles.noteForm}>
-      <label htmlFor={`note-${s.id}`} className="sr-only">Заметка к статье</label>
+      <label htmlFor={`note-${s.id}`} className="sr-only">{t("saved.noteLabel")}</label>
       <textarea id={`note-${s.id}`} value={text} maxLength={2000} rows={3} autoFocus onChange={(e) => setText(e.target.value)}
-        placeholder="Например: для спора с работодателем, п. 2" data-testid="saved-note-input" />
+        placeholder={t("saved.notePlaceholder")} data-testid="saved-note-input" />
       <ErrorLine text={err} />
       <div className={styles.actions}>
         <button type="submit" className="btn btn-quiet" disabled={busy} aria-busy={busy} data-testid="saved-note-save">
-          {busy ? "Сохраняем…" : "Сохранить заметку"}
+          {busy ? t("common.saving") : t("saved.saveNote")}
         </button>
-        <button type="button" className={ui.linkBtn} onClick={() => onDone(null)}>Отмена</button>
+        <button type="button" className={ui.linkBtn} onClick={() => onDone(null)}>{t("common.cancel")}</button>
       </div>
     </form>
   );

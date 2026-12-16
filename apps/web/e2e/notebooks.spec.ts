@@ -24,3 +24,32 @@ test("create and delete a notebook; the deletion survives a reload", async ({ pa
   await page.waitForLoadState("networkidle");
   await expect(page.getByTestId("nb-delete")).toHaveCount(0);
 });
+
+/** #317: a deleted notebook is one click from coming back — the undo toast, then the trash. */
+test("undo a delete from the toast, then restore from the trash", async ({ page }) => {
+  await registerNew(page, "e2e-trash");
+  await page.getByTestId("nb-title").fill("Корзина");
+  await page.getByTestId("nb-create").click();
+  await expect(page).toHaveURL(/\/app\/n\//);
+
+  // deleted from inside the notebook: the list page it lands on offers «Отменить»
+  await page.getByTestId("ws-delete").click();
+  await page.getByTestId("remove-confirm").click();
+  await expect(page).toHaveURL(/\/app$/);
+  await expect(page.getByTestId("nb-delete")).toHaveCount(0);
+  await page.getByTestId("toast-action").click();
+  await expect(page.getByTestId("nb-delete")).toHaveCount(1);
+
+  // deleted from the list, no undo: it waits in the trash and comes back from there
+  await page.getByTestId("nb-delete").click();
+  await page.getByTestId("remove-confirm").click();
+  await expect(page.getByTestId("nb-delete")).toHaveCount(0);
+  await page.getByTestId("trash").locator("summary").click();
+  await expect(page.getByTestId("trash")).toContainText("Корзина");
+  await page.getByTestId("trash-restore").click();
+  await expect(page.getByTestId("nb-delete")).toHaveCount(1);
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByTestId("nb-delete")).toHaveCount(1);
+  await expect(page.getByTestId("trash")).toHaveCount(0);
+});

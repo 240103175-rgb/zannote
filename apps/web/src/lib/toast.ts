@@ -1,3 +1,4 @@
+import { pickLang, translate } from "./i18n/core";
 /** Fire-and-forget toast: any component calls toast("…"), the <Toaster/> in the layout shows it. */
 export const TOAST_EVENT = "zn-toast";
 
@@ -24,7 +25,12 @@ function legacyCopy(text: string): boolean {
   return ok;
 }
 
-export async function copyText(text: string, done = "Скопировано"): Promise<void> {
+/** Texts outside React: the page's language is on <html lang>. */
+function pageT(key: "copy.done" | "copy.failed"): string {
+  return translate(pickLang(typeof document === "undefined" ? undefined : document.documentElement.lang), key);
+}
+
+export async function copyText(text: string, done = pageT("copy.done")): Promise<void> {
   try {
     await navigator.clipboard.writeText(text);
     toast(done);
@@ -32,5 +38,5 @@ export async function copyText(text: string, done = "Скопировано"): P
   } catch {
     /* fall through to the legacy path */
   }
-  toast(legacyCopy(text) ? done : "Не удалось скопировать — выделите текст вручную");
+  toast(legacyCopy(text) ? done : pageT("copy.failed"));
 }

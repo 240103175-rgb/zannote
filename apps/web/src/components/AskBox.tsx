@@ -3,6 +3,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { api, errorText, type Answer } from "@/lib/api/client";
 import { ErrorLine } from "./ErrorLine";
+import { useT } from "@/lib/i18n/client";
 import styles from "./AskBox.module.css";
 
 const MAX = 2000;
@@ -21,6 +22,7 @@ export const AskBox = memo(function AskBox({ notebookId, disabledReason, seed, o
   notebookId: string; disabledReason: string | null; seed?: Seed | null;
   onAsk: (question: string) => void; onAnswer: (a: Answer) => void; onFail: () => void; className?: string;
 }) {
+  const { t } = useT();
   const [q, setQ] = useState("");
   const [asking, setAsking] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -60,7 +62,7 @@ export const AskBox = memo(function AskBox({ notebookId, disabledReason, seed, o
     if (!data) {
       onFail();
       setQ((now) => now || text); // give the question back unless a new one is already being typed
-      return setErr(error === "network" ? "Нет связи с сервером. Проверьте интернет и отправьте ещё раз." : errorText(error));
+      return setErr(error === "network" ? t("ask.offline") : errorText(error));
     }
     onAnswer(data);
   }
@@ -68,20 +70,20 @@ export const AskBox = memo(function AskBox({ notebookId, disabledReason, seed, o
   return (
     <div className={className}>
       <form className={styles.row} onSubmit={ask}>
-        <label htmlFor="q" className="sr-only">Вопрос</label>
+        <label htmlFor="q" className="sr-only">{t("ask.label")}</label>
         <textarea ref={box} id="q" rows={2} minLength={3} maxLength={MAX} required value={q}
           onChange={(e) => setQ(e.target.value)} disabled={disabled} aria-describedby="q-hint"
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}
-          placeholder={disabledReason ?? "Например: можно ли уволить на больничном?"}
-          title="Клавиша / — быстро перейти к вопросу" data-testid="question" />
+          placeholder={disabledReason ?? t("ask.placeholder")}
+          title={t("ask.shortcut")} data-testid="question" />
         <button className="btn" type="submit" disabled={asking || disabled} aria-busy={asking} data-testid="ask">
-          {asking ? "Отвечаем…" : "Спросить"}
+          {asking ? t("ask.asking") : t("ask.ask")}
         </button>
       </form>
       <ErrorLine text={err} />
       <p id="q-hint" className={styles.hint}>
-        <span className="hide-sm"><kbd>Enter</kbd> — отправить, <kbd>Shift</kbd>+<kbd>Enter</kbd> — новая строка.</span>
-        {q.length > MAX - 300 && <span className={styles.count}> {q.length} / {MAX} символов</span>}
+        <span className="hide-sm"><kbd>Enter</kbd> — {t("ask.send")}, <kbd>Shift</kbd>+<kbd>Enter</kbd> — {t("ask.newline")}.</span>
+        {q.length > MAX - 300 && <span className={styles.count}> {t("ask.chars", { n: q.length, max: MAX })}</span>}
       </p>
     </div>
   );
