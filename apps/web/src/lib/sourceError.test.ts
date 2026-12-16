@@ -10,4 +10,8 @@ describe("sourceError", () => {
   it("keeps the 404 hint for adilet links", () => {
     expect(sourceError("fetch_http_404")).toMatch(/не найден/);
   });
+  it("explains a refused link and an endless redirect in words, not as a raw code (#332)", () => {
+    expect(sourceError("private_address")).not.toMatch(/private_address/);
+    expect(sourceError("too_many_redirects")).toMatch(/Сайт с документом/);
+  });
 });
