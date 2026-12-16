@@ -20,8 +20,15 @@ kubectl -n "$NS" get secret "$ES" -o go-template='{{range $k, $v := .data}}{{$k}
 
 kubectl -n "$NS" rollout restart "deploy/${REL}-worker"
 if kubectl -n "$NS" get rollout "${REL}-api" >/dev/null 2>&1; then
-  kubectl -n "$NS" patch rollout "${REL}-api" --type merge \
-    -p "{\"spec\":{\"restartAt\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}}"
+  # #313: not spec.restartAt — Argo Rollouts restarts through the eviction API, and with one api
+  # replica the PDB (minAvailable 1) never allows it, so the restart hung forever. Delete the
+  # pods one by one instead (delete ignores the PDB); the ReplicaSet recreates each with the
+  # fresh secret. With one replica the API is down for the pod's start-up (~30 s).
+  for pod in $(kubectl -n "$NS" get pod -l "app=api,release=${REL}" -o name); do
+    kubectl -n "$NS" delete "$pod" --wait=true
+    sleep 5
+    kubectl -n "$NS" wait pod -l "app=api,release=${REL}" --for=condition=Ready --timeout=240s
+  done
 else
   kubectl -n "$NS" rollout restart "deploy/${REL}-api"
 fi
