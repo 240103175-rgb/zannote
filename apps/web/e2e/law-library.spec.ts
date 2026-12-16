@@ -36,7 +36,8 @@ test("library: search by article number, open the article, copy a citation, back
   await expect(target).toContainText("не должна превышать 40 часов");
   // #297: in the dark theme the highlighted article must stay readable (WCAG AA, 4.5:1)
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
-  const ratio = await target.evaluate((el) => {
+  // the article fades its background in (400 ms), so wait for the settled colours
+  const contrast = () => target.evaluate((el) => {
     const rgb = (c: string) => (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
     const lum = ([r, g, b]: number[]) => {
       const f = (v: number) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
@@ -46,7 +47,7 @@ test("library: search by article number, open the article, copy a citation, back
     const [a, b] = [lum(rgb(getComputedStyle(text).color)), lum(rgb(getComputedStyle(el).backgroundColor))];
     return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
   });
-  expect(ratio).toBeGreaterThanOrEqual(4.5);
+  await expect.poll(contrast, { timeout: 5_000 }).toBeGreaterThanOrEqual(4.5);
   await page.evaluate(() => document.documentElement.removeAttribute("data-theme"));
   await target.getByTestId("article-copy-cite").click();
   await expect(page.getByText("Цитата скопирована")).toBeVisible();
