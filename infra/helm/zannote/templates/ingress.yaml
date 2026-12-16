@@ -59,9 +59,9 @@ metadata:
     nginx.ingress.kubernetes.io/enable-cors: "true"
     nginx.ingress.kubernetes.io/cors-allow-origin: {{ printf "https://%s" (index $.Values.hosts.web 0) | quote }}
     nginx.ingress.kubernetes.io/cors-allow-credentials: "true"
-    # #317/#324: PUT/PATCH/DELETE are allowed through the OWASP CRS by rule 900200 in the
+    # #317/#324/#326: PUT/PATCH/DELETE pass the OWASP CRS: rule 911100 is removed in the
     # controller's global modsecurity-snippet (infra/platform/ingress-nginx.values.yaml); a
-    # per-location snippet runs after the CRS and cannot do it.
+    # global snippet holds no quotes (they would end the nginx string).
     {{- if $prefix }}
     nginx.ingress.kubernetes.io/use-regex: "true"
     nginx.ingress.kubernetes.io/rewrite-target: /$2
