@@ -12,12 +12,12 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: pgvector/pgvector:0.8.0-pg16
+        image: mirror.gcr.io/pgvector/pgvector:0.8.0-pg16
         env: { POSTGRES_USER: zannote, POSTGRES_PASSWORD: zannote, POSTGRES_DB: zannote_test }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U zannote" --health-interval 5s --health-retries 10
       redis:
-        image: redis:7.4-alpine
+        image: mirror.gcr.io/library/redis:7.4-alpine
         ports: ["6379:6379"]
     defaults: { run: { working-directory: apps/api } }
     steps:
@@ -71,11 +71,11 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: pgvector/pgvector:0.8.0-pg16
+        image: mirror.gcr.io/pgvector/pgvector:0.8.0-pg16
         env: { POSTGRES_USER: zannote, POSTGRES_PASSWORD: zannote, POSTGRES_DB: zannote }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U zannote" --health-interval 5s --health-retries 10
-      redis: { image: "redis:7.4-alpine", ports: ["6379:6379"] }
+      redis: { image: "mirror.gcr.io/library/redis:7.4-alpine", ports: ["6379:6379"] }
     env: { ZN_ENV: local, ZN_LLM_MODE: fake, ZN_POLAR_MODE: fake, ZN_TELEGRAM_MODE: fake, ZN_ADMINS: e2e-admin@zannote.kz, ZN_REGISTER_LIMIT_PER_MINUTE: "200", ZN_ADMIN_LOGIN_LIMIT_PER_MINUTE: "200" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
