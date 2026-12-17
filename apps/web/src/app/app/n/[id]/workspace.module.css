@@ -27,3 +27,8 @@
 
 /* #321: navigation, not content — no accidental highlight */
 .crumb { -webkit-user-select: none; user-select: none; }
+
+/* #367: earlier answers load above the thread */
+.earlier { justify-self: center; align-self: center; background: none; border: 1px solid var(--rule); border-radius: 999px; padding: 6px 16px; font: 600 0.82rem var(--sans); color: var(--graphite); cursor: pointer; }
+.earlier:hover:not(:disabled) { color: var(--ink); border-color: var(--ink); }
+.earlier:disabled { opacity: 0.6; cursor: progress; }
