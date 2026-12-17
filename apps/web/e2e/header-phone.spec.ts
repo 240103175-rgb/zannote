@@ -25,6 +25,6 @@ test("phone header controls are one size, round buttons are circles", async ({ p
       expect(s[id], `${path} ${id}`).toEqual({ w: 36, h: 36 });
     }
     expect(s["lang-switch"]?.h, `${path} lang-switch`).toBe(36);
-    await page.locator("header").screenshot({ path: info.outputPath(`header${path.replace(/\//g, "-")}.png`) });
+    await page.locator("header", { has: page.getByTestId("nav-search") }).screenshot({ path: info.outputPath(`header${path.replace(/\//g, "-")}.png`) });
   }
 });
