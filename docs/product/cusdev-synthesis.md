@@ -1,5 +1,10 @@
 # CusDev synthesis (fill after ≥ 15 interviews)
 
+> **Status 17.12.2026: 1 of 15 interviews is logged, so no hypothesis is confirmed or rejected.**
+> First signal (P01, accountant): checking one contract took about 30 minutes and was "not hard"; she
+> read it herself and then passed it to a lawyer. This does not support H1 for her, and it hints that
+> for some accountants the lawyer, not a law search, is the current workaround.
+
 ## Hypotheses vs evidence
 | Hypothesis | Kill threshold | Evidence (count / 15, interview IDs) | Verdict |
 |---|---|---|---|
