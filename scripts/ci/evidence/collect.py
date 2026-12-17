@@ -16,6 +16,7 @@ import secrets
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import UTC, datetime
@@ -215,6 +216,28 @@ def am_counter(integration: str) -> str:
     return f"{integration}: sent={v(res)} failed={v(fail)}"
 
 
+def inject(alerts: list[dict]) -> int:
+    """POST to Alertmanager through a port-forward: the API-server service proxy refuses the body."""
+    pf = subprocess.Popen(["kubectl", "-n", OBS, "port-forward", "svc/kube-prometheus-stack-alertmanager",
+                           "19093:9093"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        for _ in range(20):
+            time.sleep(1)
+            try:
+                req = urllib.request.Request("http://127.0.0.1:19093/api/v2/alerts", method="POST",
+                                             data=json.dumps(alerts).encode(),
+                                             headers={"Content-Type": "application/json"})
+                with urllib.request.urlopen(req, timeout=10) as r:
+                    return r.status
+            except urllib.error.HTTPError as e:
+                return e.code
+            except OSError:
+                continue
+        return 0
+    finally:
+        pf.terminate()
+
+
 def alert_section() -> None:
     w("\n## 3. Alert path drill (synthetic alert, not an incident)")
     before = [am_counter("webhook"), am_counter("telegram")]
@@ -227,7 +250,7 @@ def alert_section() -> None:
     path = f"{OUT}/alert.json"
     with open(path, "w") as f:
         json.dump(alert, f)
-    w(f"Injected at {now()}: " + sh("kubectl", "create", "--raw", f"{AM}/api/v2/alerts", "-f", path).strip()[:200])
+    w(f"Injected at {now()}: HTTP {inject(alert)}")
     seen = None
     for _ in range(36):  # up to ~3 min
         time.sleep(5)
@@ -245,8 +268,17 @@ def alert_section() -> None:
               for a in (alerts if isinstance(alerts, list) else [])
               if a.get("labels", {}).get("drill") == "true"]
     block("Alertmanager: active drill alert", json.dumps(drills, ensure_ascii=False))
-    logs = sh("kubectl", "-n", OBS, "logs", "deploy/oncall-responder", "--since=5m", "--tail=40")
-    block("AI on-call responder log (last 5 min, tokens redacted)", redact(logs)[-3000:])
+    handled = None
+    for _ in range(24):  # the counter loop above already waited; poll the responder up to 2 more min
+        logs = sh("kubectl", "-n", OBS, "logs", "deploy/oncall-responder", "--since=10m")
+        if "page handled alert=GameDayDrillSyntheticPage" in logs:
+            handled = round(time.time() - t0)
+            break
+        time.sleep(5)
+    w(f"\nResponder logged `page handled` for the drill alert: "
+      f"{'within ' + str(handled) + ' s of injection (upper bound: polling)' if handled is not None else 'NOT seen'}")
+    keep = [ln for ln in logs.splitlines() if "/healthz" not in ln]
+    block("AI on-call responder log (last 10 min, health checks dropped, tokens redacted)", redact("\n".join(keep))[-3000:])
 
 
 def wait_ready(ns: str, app: str, old: str, t0: float) -> tuple[float | None, list[str]]:
