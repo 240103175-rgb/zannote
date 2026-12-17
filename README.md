@@ -23,6 +23,10 @@ on port 3000. For live Gemini answers, add a Codespaces secret `ZN_GEMINI_API_KE
 | Dev (mobile-deployed) | https://dev.zannote.kz |
 | Observability | https://obs.zannote.kz (protected) |
 
+## University submission (17.12.2026)
+- Requirement-by-requirement status and a conservative score (not the official grade): [`docs/qa/FINAL_COMPLIANCE_REPORT.md`](docs/qa/FINAL_COMPLIANCE_REPORT.md); full evidence in [`docs/qa/UNIVERSITY_REQUIREMENTS_AUDIT.md`](docs/qa/UNIVERSITY_REQUIREMENTS_AUDIT.md).
+- Defense deck: [`presentation/final_presentation.pdf`](presentation/final_presentation.pdf); part summaries: `presentation/product-info.md`, `dev-info.md`, `infra-info.md`.
+
 ## Architecture
 ```mermaid
 flowchart LR
