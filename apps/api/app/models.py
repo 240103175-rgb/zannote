@@ -278,6 +278,8 @@ class Subscription(Base):
     status: Mapped[str] = mapped_column(String(30), default="active")
     current_period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancel_at_period_end: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # Polar's own modified_at of the last applied event: a late, older event must not win.
+    polar_modified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Payment(Base):

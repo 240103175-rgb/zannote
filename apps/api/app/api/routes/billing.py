@@ -8,7 +8,7 @@ from typing import Any
 
 import structlog
 from fastapi import APIRouter, HTTPException, Request, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -196,15 +196,32 @@ async def apply_subscription_event(
         "polar_subscription_id": data.get("id"),
         "current_period_end": datetime.fromisoformat(period_end) if period_end else None,
         "cancel_at_period_end": bool(data.get("cancel_at_period_end", False)),
+        "polar_modified_at": _parse_time(data.get("modified_at")),
     }
+    stmt = insert(Subscription).values(**values)
+    stored = Subscription.polar_modified_at
     await session.execute(
-        insert(Subscription)
-        .values(**values)
-        .on_conflict_do_update(
+        stmt.on_conflict_do_update(
             index_elements=[Subscription.user_id],
             set_={k: v for k, v in values.items() if k != "user_id"},
+            # Polar does not guarantee delivery order: an event older than the one already
+            # applied is recorded (idempotency row) but must not roll the plan back.
+            where=or_(
+                stored.is_(None),
+                stmt.excluded.polar_modified_at.is_(None),
+                stored <= stmt.excluded.polar_modified_at,
+            ),
         )
     )
+
+
+def _parse_time(value: Any) -> datetime | None:
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(str(value))
+    except ValueError:
+        return None
 
 
 @router.post(
