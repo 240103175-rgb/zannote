@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import enum
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
     Computed,
+    Date,
     DateTime,
     Enum,
     Float,
@@ -501,6 +502,14 @@ class LibraryLaw(Base):
     content_sha256: Mapped[str | None] = mapped_column(String(64))
     hidden: Mapped[bool] = mapped_column(default=False, server_default="false")
     created_at: Mapped[datetime] = _now()
+    # legal metadata (#356), entered by an admin from the official source; NULL = not known
+    official_ref: Mapped[str | None] = mapped_column(Text)
+    adopted_on: Mapped[date | None] = mapped_column(Date)
+    effective_on: Mapped[date | None] = mapped_column(Date)
+    last_amended_on: Mapped[date | None] = mapped_column(Date)
+    legal_status: Mapped[str | None] = mapped_column(String(20))
+    meta_source_url: Mapped[str | None] = mapped_column(Text)
+    meta_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class WebhookEvent(Base):

@@ -6,13 +6,15 @@ Every /v1/admin route needs an account listed in ZN_ADMINS (403 `admin_only` oth
 
 from __future__ import annotations
 
-from typing import Any
+from datetime import date
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field, HttpUrl, model_validator
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import AdminDep, SessionDep, SettingsDep
+from app.api.routes.library import LawMetaOut, law_meta_out
 from app.integrations.fetcher import is_adilet
 from app.models import Plan
 from app.schemas import PlanList, PlanOut
@@ -96,6 +98,17 @@ class AdminLawIn(BaseModel):
         if (self.url is None) == (self.text is None):
             raise ValueError("give either url or text")
         return self
+
+
+class AdminLawMetaIn(BaseModel):
+    """Every field as checked on the official source; leave a field empty when it is not known."""
+
+    official_ref: str | None = Field(default=None, max_length=300)
+    adopted_on: date | None = None
+    effective_on: date | None = None
+    last_amended_on: date | None = None
+    legal_status: Literal["in_force", "repealed", "unknown"] = "unknown"
+    meta_source_url: HttpUrl | None = None
 
 
 class AdminLawPatch(BaseModel):
@@ -203,3 +216,19 @@ async def admin_edit_law(
         session, slug, title=body.title, summary=body.summary, hidden=body.hidden
     )
     return await _admin_laws(session)
+
+
+@router.put(
+    "/v1/admin/library/{slug}/meta", response_model=LawMetaOut, operation_id="adminSetLawMeta"
+)
+async def admin_set_law_meta(
+    slug: str, body: AdminLawMetaIn, _: AdminDep, session: SessionDep
+) -> LawMetaOut:
+    if await library.find_law(session, slug) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "law_not_found")
+    values = body.model_dump()
+    values["meta_source_url"] = str(body.meta_source_url) if body.meta_source_url else None
+    if values["meta_source_url"] and not is_adilet(values["meta_source_url"]):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "not_an_adilet_url")
+    row = await library.set_meta(session, slug, values)
+    return law_meta_out(row)

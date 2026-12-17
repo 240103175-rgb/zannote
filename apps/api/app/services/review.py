@@ -55,6 +55,7 @@ from app.services.answering import validate_citations
 from app.services.clauses import Clause, split_contract
 from app.services.contract_intel import classify, is_risky, language_of, missing_topics
 from app.services.ingestion import embed_or_defer
+from app.services.law_meta import article_meta
 from app.services.retrieval import Retrieved, hybrid_search, is_sufficient
 
 log = structlog.get_logger()
@@ -342,6 +343,8 @@ async def _retrieve(
             top_k=settings.review_top_k,
             exclude_sources=[review.source_id],
         )
+        # a repealed article is not a norm to judge against (#356)
+        chunks = [c for c in chunks if not article_meta(c.text, c.path).repealed]
         if is_sufficient(chunks, settings.min_similarity):
             to_judge.append((clause, chunks))
         else:
@@ -804,6 +807,7 @@ def _finding_out(f: ClauseFinding, info: dict[uuid.UUID, Any]) -> FindingOut:
                         source_title=info[cid].title,
                         path=info[cid].path,
                         snippet=info[cid].text[:240],
+                        **_status(info[cid].text, info[cid].path),
                         source_uri=info[cid].uri,
                         source_added_at=info[cid].created_at,
                     )
@@ -933,3 +937,8 @@ async def decide_many(
     if findings:
         await workspace.decide(session, review, findings, user_id=user_id, decision=decision)
     return len(findings)
+
+
+def _status(text: str, path: str) -> dict[str, object]:
+    m = article_meta(text, path)
+    return {"repealed": m.repealed, "amended_on": m.amended_on}

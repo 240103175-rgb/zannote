@@ -12,7 +12,16 @@ from sqlalchemy.exc import IntegrityError
 from app.api.deps import SessionDep, UserDep, require_role
 from app.integrations.fetcher import is_adilet
 from app.models import Chunk, Role, Source, SourceFile, SourceKind, SourceStatus
-from app.schemas import ChunkOut, SourceList, SourceOut, SourceTextIn, SourceUrlIn
+from app.schemas import (
+    ChunkOut,
+    DocxPreviewOut,
+    PreviewBlock,
+    SourceList,
+    SourceOut,
+    SourceTextIn,
+    SourceUrlIn,
+)
+from app.services import docx_preview
 from app.services.ingestion import parse_docx, parse_pdf, sha256_text
 from app.workers.queue import enqueue_ingest
 
@@ -37,6 +46,22 @@ async def _create(
         raise HTTPException(status.HTTP_409_CONFLICT, "source_already_in_notebook") from exc
     await enqueue_ingest(request.app, source.id)
     return SourceOut.model_validate(source)
+
+
+async def _read(file: UploadFile) -> bytes:
+    data = await file.read(MAX_UPLOAD + 1)
+    if len(data) > MAX_UPLOAD:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "file_too_large")
+    return data
+
+
+async def _parse(filename: str | None, data: bytes) -> tuple[SourceKind, str]:
+    name = (filename or "document").lower()
+    if name.endswith(".pdf") or data[:4] == b"%PDF":
+        return SourceKind.pdf, await asyncio.to_thread(parse_pdf, data)
+    if name.endswith(".docx"):
+        return SourceKind.docx, await asyncio.to_thread(parse_docx, data)
+    raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "unsupported_file_type")
 
 
 @router.get("/sources", response_model=SourceList, operation_id="listSources")
@@ -103,16 +128,8 @@ async def upload_source_file(
     title: Annotated[str | None, Form(max_length=500)] = None,
 ) -> SourceOut:
     await require_role(session, notebook_id, user, Role.editor)
-    data = await file.read(MAX_UPLOAD + 1)
-    if len(data) > MAX_UPLOAD:
-        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "file_too_large")
-    name = (file.filename or "document").lower()
-    if name.endswith(".pdf") or data[:4] == b"%PDF":
-        kind, text = SourceKind.pdf, await asyncio.to_thread(parse_pdf, data)
-    elif name.endswith(".docx"):
-        kind, text = SourceKind.docx, await asyncio.to_thread(parse_docx, data)
-    else:
-        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "unsupported_file_type")
+    data = await _read(file)
+    kind, text = await _parse(file.filename, data)
     if len(text.strip()) < 20:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "no_extractable_text")
     source = Source(
@@ -205,4 +222,78 @@ async def get_source_file(
             "Cache-Control": "private, no-store",
             "X-Content-Type-Options": "nosniff",
         },
+    )
+
+
+def _norm(text: str) -> str:
+    """Same words in the same order; spacing and line breaks may differ between extractions."""
+    return " ".join(text.split())
+
+
+async def _stored(
+    session: SessionDep, notebook_id: uuid.UUID, source_id: uuid.UUID
+) -> tuple[Source, SourceFile | None]:
+    source = await session.get(Source, source_id)
+    if source is None or source.notebook_id != notebook_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "source_not_found")
+    return source, await session.get(SourceFile, source_id)
+
+
+@router.put(
+    "/sources/{source_id}/file", response_model=SourceOut, operation_id="reuploadSourceFile"
+)
+async def reupload_source_file(
+    notebook_id: uuid.UUID,
+    source_id: uuid.UUID,
+    user: UserDep,
+    session: SessionDep,
+    file: Annotated[UploadFile, File()],
+) -> SourceOut:
+    """Attach the original file to a document added before originals were stored (#356).
+
+    The file must contain the same text the document already has (spacing aside), so
+    the analysis, comments and history stay valid and no other file can be slipped in.
+    """
+    await require_role(session, notebook_id, user, Role.editor)
+    source, stored = await _stored(session, notebook_id, source_id)
+    if stored is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "file_exists")
+    data = await _read(file)
+    kind, text = await _parse(file.filename, data)
+    if _norm(text) != _norm(source.raw_text or ""):
+        raise HTTPException(status.HTTP_409_CONFLICT, "file_mismatch")
+    session.add(
+        SourceFile(
+            source_id=source.id,
+            filename=(file.filename or "document")[:300],
+            mime=FILE_MIME[kind],
+            size=len(data),
+            data=data,
+        )
+    )
+    await session.commit()
+    return SourceOut.model_validate(source)
+
+
+@router.get(
+    "/sources/{source_id}/preview", response_model=DocxPreviewOut, operation_id="previewSourceFile"
+)
+async def preview_source_file(
+    notebook_id: uuid.UUID, source_id: uuid.UUID, user: UserDep, session: SessionDep
+) -> DocxPreviewOut:
+    """The stored DOCX as structured blocks the web app draws itself (no HTML from the file)."""
+    await require_role(session, notebook_id, user, Role.viewer)
+    _, stored = await _stored(session, notebook_id, source_id)
+    if stored is None or stored.mime != FILE_MIME[SourceKind.docx]:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "file_not_found")
+    try:
+        blocks, truncated = await asyncio.to_thread(docx_preview.preview, stored.data)
+    except docx_preview.PreviewTooLargeError as exc:
+        raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "file_too_large") from exc
+    except Exception as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "preview_failed") from exc
+    return DocxPreviewOut(
+        blocks=[PreviewBlock.model_validate(b.__dict__) for b in blocks],
+        truncated=truncated,
+        limits=list(docx_preview.LIMITS),
     )

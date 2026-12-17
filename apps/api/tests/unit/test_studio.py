@@ -230,3 +230,21 @@ def test_xlsx_cells_are_text_only() -> None:
 
     cell = _cell('=HYPERLINK("x")<b>\x07')
     assert cell.startswith('<c t="inlineStr">') and "&lt;b&gt;" in cell and "\x07" not in cell
+
+
+def test_article_status_is_read_from_the_official_text() -> None:
+    from datetime import date
+
+    from app.services.law_meta import article_meta
+
+    gone = article_meta("Статья 12. Исключена Законом РК от 04.07.2018 № 171-VI.", "Статья 12.")
+    assert gone.repealed and gone.amended_on is None
+    amended = article_meta(
+        "Статья 68. Нормальная продолжительность рабочего времени\n"
+        "Сноска. Статья 68 с изменениями, внесенными законами РК от 04.07.2018 № 171-VI; "
+        "от 21.01.2021 № 12-VII.\n1. Не более 40 часов в неделю."
+    )
+    assert not amended.repealed and amended.amended_on == date(2021, 1, 21)
+    # a date in the body is not an amendment, and a word "исключение" is not a repeal
+    plain = article_meta("Статья 5. Исключение из правил действует с 01.01.2020.")
+    assert not plain.repealed and plain.amended_on is None
