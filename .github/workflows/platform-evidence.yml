@@ -1,0 +1,62 @@
+# Evidence pack from the live cluster: DEV state, OpenTelemetry signals (metrics, traces, logs,
+# Grafana screenshots), and opt-in drills: a synthetic page through Alertmanager → AI on-call →
+# Telegram, and DEV-only pod deletions. Prod workloads and data are never modified.
+# The result is pushed to the branch evidence/platform-<run id> for review before it goes into docs.
+name: platform-evidence
+on:
+  workflow_dispatch:
+    inputs:
+      alert_drill: { description: "Inject one synthetic drill page into Alertmanager", type: boolean, default: false }
+      dev_drill: { description: "Delete one dev api pod and one dev worker pod (DEV only)", type: boolean, default: false }
+permissions: { contents: write, id-token: write }
+concurrency: { group: platform-evidence, cancel-in-progress: false }
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production  # the workload identity federation trusts this environment only
+    env:
+      YC_CI_SA_ID: "${{ vars.YC_CI_SA_ID || 'b2boh1cob3qvhigngogo' }}"
+      YC_CLUSTER_ID: "${{ vars.YC_CLUSTER_ID || 'b87v30it557gnkhm6bpk' }}"
+      OUT: evidence
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - id: yc
+        uses: ./.github/actions/yc-oidc
+        with: { service-account-id: "${{ env.YC_CI_SA_ID }}" }
+      - name: Kubeconfig
+        env: { YC_TOKEN: "${{ steps.yc.outputs.iam-token }}" }
+        run: scripts/ci/k8s-credentials.sh
+      - name: DEV and observability evidence
+        env:
+          ALERT: "${{ inputs.alert_drill }}"
+          DRILL: "${{ inputs.dev_drill }}"
+        run: |
+          sections="dev otel"
+          [ "$ALERT" = "true" ] && sections="$sections alert"
+          [ "$DRILL" = "true" ] && sections="$sections drill"
+          python3 scripts/ci/evidence/collect.py $sections
+      - name: Grafana screenshots
+        run: |
+          GF_USER=$(kubectl -n observability get secret grafana-admin -o jsonpath='{.data.user}' | base64 -d)
+          GF_PASS=$(kubectl -n observability get secret grafana-admin -o jsonpath='{.data.password}' | base64 -d)
+          echo "::add-mask::$GF_PASS"
+          npm i --no-save --prefix /tmp/pw playwright@1.66.0 >/dev/null
+          (cd /tmp/pw && npx playwright install --with-deps chromium >/dev/null)
+          cp scripts/ci/evidence/grafana-shots.mjs /tmp/pw/
+          GF_USER="$GF_USER" GF_PASS="$GF_PASS" OUT="$PWD/evidence" TRACE_ID="$(cat evidence/trace_id)" node /tmp/pw/grafana-shots.mjs
+      - name: Secret check on the evidence
+        run: |
+          if grep -rIE "bot[0-9]{6,}:[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{20,}|postgres(ql)?://[^ ]*:[^ ]*@|ghp_[A-Za-z0-9]{20,}" evidence; then
+            echo "secret-looking text in the evidence, not publishing"; exit 1; fi
+      - name: Push the evidence branch
+        run: |
+          B="evidence/platform-${GITHUB_RUN_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$B"
+          mkdir -p docs/infra/evidence/run-${GITHUB_RUN_ID}
+          cp evidence/*.md evidence/*.png docs/infra/evidence/run-${GITHUB_RUN_ID}/ 2>/dev/null || true
+          git add docs/infra/evidence
+          git commit -m "evidence: platform-evidence run ${GITHUB_RUN_ID}"
+          git push origin "$B"
