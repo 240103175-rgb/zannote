@@ -13,7 +13,7 @@ const explore = (type, expr) =>
 const shots = [
   ["01-red-prod", `${base}/d/zannote-red?orgId=1&var-namespace=zannote-prod&from=now-3h&to=now&kiosk`],
   ["02-use-prod", `${base}/d/zannote-use?orgId=1&var-namespace=zannote-prod&from=now-3h&to=now&kiosk`],
-  ["03-k8s-pods-prod", `${base}/d/85a562078cdf77779eaa1add43ccad1e/kubernetes-compute-resources-namespace-pods?orgId=1&var-namespace=zannote-prod&from=now-3h&to=now&kiosk`],
+  ["03-k8s-pods-prod", explore("prometheus", { expr: 'sum by (namespace, pod) (kube_pod_status_ready{namespace=~"zannote-(prod|dev)",condition="true"})', range: true })],
   ["04-tempo-trace", explore("tempo", { queryType: "traceql", query: TRACE_ID })],
   ["05-loki-trace-logs", explore("loki", { expr: `{namespace="zannote-prod"} |= "${TRACE_ID}"` })],
   ["06-red-dev", `${base}/d/zannote-red?orgId=1&var-namespace=zannote-dev&from=now-3h&to=now&kiosk`],
