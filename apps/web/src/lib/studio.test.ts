@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL, byRisk, cut, heat, hits, matches, overall, progress, quoteRange, related, severityCounts, spans, step, type StudioFinding } from "./studio";
+import { ALL, byRisk, cut, heat, hits, matches, nextOpen, overall, progress, quoteRange, related, severityCounts, spans, step, type StudioFinding } from "./studio";
 
 const text = "1.1. Срок 6 месяцев.\n1.2. Неделя 57 часов.\n1.3. Прочее.";
 const at = (s: string) => [text.indexOf(s), text.indexOf(s) + s.length] as const;
@@ -81,5 +81,23 @@ describe("studio 2 helpers", () => {
   it("filters bookmarks and lists related findings", () => {
     expect([a, b, c].filter((f) => matches(f, { ...ALL, kind: "bookmarked" })).map((f) => f.id)).toEqual(["c"]);
     expect(related(b, [a, b, c]).map((f) => f.id)).toEqual(["a"]);
+  });
+});
+
+describe("nextOpen (#404 sequential review)", () => {
+  const list = [
+    { id: "a", decision: "accepted" }, { id: "b", decision: "open" },
+    { id: "c", decision: "dismissed" }, { id: "d", decision: "open" },
+  ];
+  it("goes to the next undecided finding after the current one", () => {
+    expect(nextOpen(list, "b")?.id).toBe("d");
+    expect(nextOpen(list, "a")?.id).toBe("b");
+  });
+  it("wraps around and never returns the current one", () => {
+    expect(nextOpen(list, "d")?.id).toBe("b");
+    expect(nextOpen([{ id: "x", decision: "open" }], "x")).toBeNull();
+  });
+  it("is null when everything is decided", () => {
+    expect(nextOpen(list.map((f) => ({ ...f, decision: "accepted" })), "a")).toBeNull();
   });
 });

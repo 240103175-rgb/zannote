@@ -10,6 +10,7 @@ import { toast } from "@/lib/toast";
 import { shortTitle, splitQuote } from "@/lib/text";
 import { ErrorLine } from "@/components/ErrorLine";
 import { LawPanel } from "./LawPanel";
+import { ReviewBar } from "./ReviewBar";
 import { findingLabel } from "./NavList";
 import { CommentsPanel } from "./Panels";
 import { statusKey, type Ctx } from "./Studio";
@@ -24,25 +25,34 @@ const CLAUSE_NO = /^\s*\d+(\.\d+)*\.?\s*/;
 export function Inspector({ ctx, f }: { ctx: Ctx; f: Finding | null }) {
   const { t } = useT();
   const [source, setSource] = useState<Citation | null>(null);
+  // #404: the law opens from the header bar too; the panel scrolls itself, the contract stays put
+  const openSource = (c: Citation) => {
+    setSource(c);
+    requestAnimationFrame(() => document.querySelector('[data-testid="studio-source"]')?.scrollIntoView({ block: "nearest" }));
+  };
+  const closeSource = () => {
+    setSource(null);
+    requestAnimationFrame(() => document.querySelector('[data-testid="studio-inspector"]')?.scrollIntoView({ block: "nearest" }));
+  };
   if (!f) return <p className={`muted ${styles.pad}`} data-testid="studio-pick">{t("st.pick")}</p>;
   return (
     <div className={styles.inspector} data-testid="studio-inspector" data-finding-id={f.id} data-verdict={f.verdict}>
       <Head ctx={ctx} f={f} />
       <ClauseText f={f} />
-      <Why f={f} source={source} onCite={setSource} />
-      {source && <LawPanel notebookId={ctx.notebookId} citation={source} onClose={() => setSource(null)} signedOn={ctx.review.signed_on} />}
+      <Why f={f} source={source} onCite={openSource} />
+      {source && <LawPanel notebookId={ctx.notebookId} citation={source} onClose={closeSource} signedOn={ctx.review.signed_on} />}
       <Calculations f={f} />
       <TextBlock title={t("st.consequences")} text={f.consequences} />
       <TextBlock title={t("st.needsInfo")} text={f.needs_info} />
       <Wording f={f} />
       <Alternatives ctx={ctx} f={f} />
       <Status f={f} />
-      {ctx.canEdit && <Actions ctx={ctx} f={f} />}
       <Related ctx={ctx} f={f} />
       <AskAI ctx={ctx} f={f} onCite={setSource} />
       <Block title={t("st.tabComments")} id="finding-comments">
         <CommentsPanel ctx={ctx} rev={0} findings={[f]} findingId={f.id} compact />
       </Block>
+      <ReviewBar ctx={ctx} f={f} onSource={openSource} />
     </div>
   );
 }
@@ -239,84 +249,6 @@ function Status({ f }: { f: Finding }) {
       {f.decision !== "open" && <strong>{t(statusKey(f.decision))}</strong>}
       {f.decision === "dismissed" && f.reject_reason && <span data-content> · {t("st.rejectedWhy", { reason: f.reject_reason })}</span>}
       {f.note && <p data-content>{t("st.noteLabel")}: {f.note}</p>}
-    </div>
-  );
-}
-
-function Actions({ ctx, f }: { ctx: Ctx; f: Finding }) {
-  const { t } = useT();
-  const [mode, setMode] = useState<"none" | "edit" | "reject">("none");
-  const [text, setText] = useState(f.edited_text ?? f.suggestion ?? f.clause_text);
-  const [reason, setReason] = useState("");
-  const [busy, setBusy] = useState(false);
-  const run = async (p: Parameters<Ctx["decide"]>[1]) => {
-    setBusy(true);
-    const ok = await ctx.decide(f, p);
-    setBusy(false);
-    if (ok) setMode("none");
-  };
-  if (mode === "edit") {
-    return (
-      <div className={styles.editBox}>
-        <label htmlFor="studio-edit">{t("st.yourWording")}</label>
-        <textarea id="studio-edit" value={text} onChange={(e) => setText(e.target.value)} rows={6} maxLength={4000}
-          data-testid="studio-edit-text" />
-        <div className={styles.dialogBtns}>
-          <button type="button" className="btn btn-quiet" onClick={() => setMode("none")}>{t("st.cancel")}</button>
-          <button type="button" className="btn" disabled={busy || !text.trim()} aria-busy={busy} data-testid="studio-edit-save"
-            onClick={() => void run({ decision: "edited", edited_text: text })}>{t("st.save")}</button>
-        </div>
-      </div>
-    );
-  }
-  if (mode === "reject") {
-    return (
-      <div className={styles.editBox}>
-        <label htmlFor="studio-reason">{t("st.rejectReason")}</label>
-        <input id="studio-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={2000} data-testid="studio-reason" />
-        <div className={styles.dialogBtns}>
-          <button type="button" className="btn btn-quiet" onClick={() => setMode("none")}>{t("st.cancel")}</button>
-          <button type="button" className="btn" disabled={busy} aria-busy={busy} data-testid="studio-reject-save"
-            onClick={() => void run({ decision: "dismissed", reject_reason: reason })}>{t("st.reject")}</button>
-        </div>
-      </div>
-    );
-  }
-  return <Buttons f={f} busy={busy} run={run} setMode={setMode} />;
-}
-
-type Btn = { show: boolean; key: Key; tip: Key; id: string; icon: string; go: () => void; main?: boolean };
-
-/** Compact decision controls (#364): icon + word, a tooltip saying what happens, a busy state;
- * every one goes to the API and the status line above shows the stored decision. */
-function Buttons({ f, busy, run, setMode }: {
-  f: Finding; busy: boolean; run: (p: Parameters<Ctx["decide"]>[1]) => Promise<void>; setMode: (m: "edit" | "reject") => void;
-}) {
-  const { t } = useT();
-  const d = f.decision;
-  const comment = () => {
-    const box = document.getElementById("finding-comments");
-    box?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    box?.querySelector<HTMLElement>("textarea, input")?.focus({ preventScroll: true });
-  };
-  const items: Btn[] = [
-    { show: !!f.suggestion && d !== "accepted", key: "st.accept", tip: "dc.accept.tip", id: "accept", icon: "✓", go: () => void run({ decision: "accepted" }), main: true },
-    { show: true, key: "st.edit", tip: "dc.edit.tip", id: "edit", icon: "✎", go: () => setMode("edit") },
-    { show: d !== "dismissed", key: "st.reject", tip: "dc.reject.tip", id: "reject", icon: "✕", go: () => setMode("reject") },
-    { show: true, key: "dc.comment", tip: "dc.comment.tip", id: "comment", icon: "💬", go: comment },
-    { show: d !== "deferred", key: "st.defer", tip: "dc.defer.tip", id: "defer", icon: "⏱", go: () => void run({ decision: "deferred" }) },
-    { show: d !== "verify", key: "st.verify", tip: "dc.verify.tip", id: "verify", icon: "⚖", go: () => void run({ decision: "verify" }) },
-    { show: d !== "open", key: "st.reopen", tip: "dc.reopen.tip", id: "reopen", icon: "↺", go: () => void run({ decision: "open" }) },
-  ];
-  return (
-    <div className={styles.decide} role="group" aria-label={t("dc.group")} aria-busy={busy} data-print="hide">
-      {items.filter((x) => x.show).map((x) => (
-        <button key={x.id} type="button" className={styles.decideBtn} data-main={x.main || undefined} data-kind={x.id}
-          disabled={busy && x.id !== "comment"} onClick={x.go} title={t(x.tip)} data-testid={`studio-${x.id}`}>
-          <span aria-hidden="true" className={styles.decideIcon}>{x.icon}</span>{t(x.key)}
-        </button>
-      ))}
-      {busy && <span className={styles.decideBusy} role="status">{t("dc.saving")}</span>}
     </div>
   );
 }

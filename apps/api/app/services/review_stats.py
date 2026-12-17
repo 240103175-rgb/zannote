@@ -10,6 +10,8 @@ Units:
 - missing: a provision the contract lacks; a finding with no clause.
 - finding: clause findings + missing findings.
 - issue: a finding that needs the user's decision: a risk severity or a missing provision.
+- unverified: a finding whose legal basis is not established: the model could not judge the
+  clause (severity "verify") or the user marked it "verify with a lawyer" (#404).
 """
 
 from __future__ import annotations
@@ -48,6 +50,8 @@ def tally(c: dict[str, Any], f: Any) -> None:
     by_sev, by_dec = c.setdefault("sev", {}), c.setdefault("dec", {})
     by_sev[sev] = by_sev.get(sev, 0) + 1
     by_dec[decision] = by_dec.get(decision, 0) + 1
+    if sev == "verify" or decision == "verify":
+        c["unverified"] = c.get("unverified", 0) + 1
     if sev in RISKS or kind == "missing":
         c["issues"] = c.get("issues", 0) + 1
         if decision != "open":
@@ -75,6 +79,7 @@ def stats(c: dict[str, Any], clause_total: int) -> dict[str, Any]:
         "issues_decided": decided,
         "issues_open": issues - decided,
         "critical": c.get("sev", {}).get("critical", 0),
+        "unverified": c.get("unverified", 0),
         "by_severity": {s: c.get("sev", {}).get(s, 0) for s in SEVERITIES},
         "by_decision": {d: dec.get(d, 0) for d in DECISIONS},
     }

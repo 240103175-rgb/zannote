@@ -49,6 +49,32 @@ async def start_review(
     return await svc.render_review(session, review)
 
 
+@router.post(
+    "/reviews/{review_id}/findings/{finding_id}/undo",
+    response_model=ReviewDetailOut,
+    operation_id="undoFindingDecision",
+)
+async def undo_finding_decision(
+    notebook_id: uuid.UUID,
+    review_id: uuid.UUID,
+    finding_id: uuid.UUID,
+    user: UserDep,
+    session: SessionDep,
+) -> ReviewDetailOut:
+    """Revert the finding's latest decision (#404); stored and logged, works after a reload.
+
+    409 `nothing_to_undo` when no decision on this finding is left to revert."""
+    await require_role(session, notebook_id, user, Role.editor)
+    try:
+        review = await svc.undo_finding(session, notebook_id, review_id, finding_id, user.id)
+    except svc.FindingNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "finding_not_found") from None
+    except WorkspaceError as e:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from None
+    await session.refresh(review)
+    return await svc.render_review(session, review)
+
+
 @router.get("/reviews", response_model=ReviewList, operation_id="listReviews")
 async def list_reviews(
     notebook_id: uuid.UUID,

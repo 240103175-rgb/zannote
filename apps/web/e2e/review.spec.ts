@@ -69,6 +69,7 @@ test("contract review opens the studio, cites the article in place and keeps one
   await card.getByTestId("open-studio").click();
   await expect(page).toHaveURL(/\/review\//);
   await page.getByTestId("studio-item").filter({ hasText: "48 часов" }).click();
+  await page.getByTestId("bar-more").locator("summary").click(); // #404: rarer actions live in the bar menu
   await page.getByTestId("studio-reopen").click();
   await expect(page.getByTestId("studio-decided")).toHaveText(`Решено 0 из ${issues}`);
 });

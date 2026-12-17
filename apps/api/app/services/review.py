@@ -877,15 +877,9 @@ class FindingNotFoundError(LookupError):
     """No such finding in this review of this notebook."""
 
 
-async def decide_finding(
-    session: AsyncSession,
-    notebook_id: uuid.UUID,
-    review_id: uuid.UUID,
-    finding_id: uuid.UUID,
-    patch: FindingPatch,
-    user_id: uuid.UUID,
-) -> ContractReview:
-    """Record the user's call on a finding and/or their note (#273). The caller checks the role."""
+async def _finding_in(
+    session: AsyncSession, notebook_id: uuid.UUID, review_id: uuid.UUID, finding_id: uuid.UUID
+) -> tuple[ClauseFinding, ContractReview]:
     row = (
         await session.execute(
             select(ClauseFinding, ContractReview)
@@ -899,7 +893,31 @@ async def decide_finding(
     ).one_or_none()
     if row is None:
         raise FindingNotFoundError(finding_id)
-    finding, review = row
+    return row[0], row[1]
+
+
+async def undo_finding(
+    session: AsyncSession,
+    notebook_id: uuid.UUID,
+    review_id: uuid.UUID,
+    finding_id: uuid.UUID,
+    user_id: uuid.UUID,
+) -> ContractReview:
+    finding, review = await _finding_in(session, notebook_id, review_id, finding_id)
+    await workspace.undo_decision(session, review, finding, user_id)
+    return review
+
+
+async def decide_finding(
+    session: AsyncSession,
+    notebook_id: uuid.UUID,
+    review_id: uuid.UUID,
+    finding_id: uuid.UUID,
+    patch: FindingPatch,
+    user_id: uuid.UUID,
+) -> ContractReview:
+    """Record the user's call on a finding and/or their note (#273). The caller checks the role."""
+    finding, review = await _finding_in(session, notebook_id, review_id, finding_id)
     if patch.bookmarked is not None and patch.bookmarked != finding.bookmarked:
         finding.bookmarked = patch.bookmarked
         workspace.record(session, review.id, user_id, "bookmark", finding.id, new=patch.bookmarked)
