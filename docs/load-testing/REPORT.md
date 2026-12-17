@@ -13,6 +13,12 @@ GitHub-hosted runner: smoke [49495659279](https://github.com/240103175-rgb/zanno
 Raw k6 summaries and Prometheus snapshots are in `load-testing/results/{smoke,1k,5k}-*`.
 10K and above were **not run**; see "Cluster runs" below for why.
 
+**Decision (17.12.2026, #421):** no further tiers before the deadline. The 5K run already found the
+breaking point of the current cluster; 10K on the same single node would only re-measure that
+saturation while slowing down prod, which shares the node, and 25K+ needs infrastructure that is
+off today (see "Untested tiers"). The 10K–100K rows below stay empty on purpose: every number in
+this report was measured, nothing is extrapolated into the table.
+
 ## Method (Little's Law)
 | Symbol | Value | Meaning |
 |---|---|---|
@@ -70,6 +76,42 @@ one Managed PostgreSQL host (s3-c2-m8) and Valkey (hm3-c2-m8). dev runs `ZN_LLM_
   `apps_nodes` and the cloud's compute quota, or move dev to its own node group. Then rerun 5K → 10K
   and compare.
 
+## Reading the 1K and 5K numbers (plain language)
+| Column | 1K | 5K | What it says |
+|---|---|---|---|
+| Target users → VUs | 1,000 → 102 | 5,000 → 503 | about 10 % of the users are active at the same moment (Little's Law above); 2–3 of them are real Chromium browsers |
+| Achieved RPS | 16.0 | 51.7 | requests the server actually completed; each user pauses ~8 s between actions |
+| Read p50 / p95 / p99 | 245 / 316 / 378 ms | 1,455 / 7,473 / 13,665 ms | half / 95 % / 99 % of reads (list, open notebook, sources, cited chunk) were faster than this |
+| Ask p95 | 1,080 ms | 8,993 ms | a full question path with retrieval and the DB; Gemini is faked, so this is our server only |
+| LCP / FCP | 1.3 s | 1.1 s | the page shell paints fast even under load; the data inside it arrives later (skeletons) |
+| Errors | 0 % | 0.39 % (115 / 29,385) | requests that failed or timed out; 22 UI errors in the browsers at 5K |
+| DB connections | 17 | 90 | grow with pods but stay bounded by the per-pod pools and Odyssey: the DB is not the limit |
+| API pods (HPA) | 4 desired, 3 running | 4 desired, more wanted, Pending | HPA asked for more copies; at 5K there was no room on the node to start them |
+
+**In one sentence:** at 1K the site is fast (the ~240 ms floor is the network from the GitHub
+runner outside Kazakhstan), at 5K it stays up — 99.6 % of requests succeed — but a reader waits
+1.5 s for half of the pages and 7.5 s or more for one in twenty, more than 20× the 300 ms read SLO.
+
+**Why:** CPU, not code or the database. One 2-vCPU apps node at 50 % guaranteed share runs prod
+and dev together. At 5K the HPA wanted api at 274 %, web at 100 % and worker at 450 % of their CPU
+targets; the new pods stayed `Pending` (`FailedScheduling: Insufficient memory`) and the cluster
+autoscaler could not add a node ("1 in backoff after failed scale-up").
+
+## Untested tiers: why, and what each would take
+| Tier | Status | Why not run | What it needs |
+|---|---|---|---|
+| 10K (≈ 1,000 VUs, ≈ 120 RPS) | not run | same single node as 5K: it would re-measure the saturation found at 5K and slow down prod, which shares that node | apps node group allowed to grow (`apps_nodes.max`, cloud vCPU/RAM quota) or dev on its own node group; the `load-test` workflow already supports `10k` |
+| 25K (≈ 2,500 VUs, ≈ 300 RPS) | not run | more VUs and browsers than one GitHub-hosted runner can drive; the `load-test` workflow stops at `10k` by design and 25K+ is meant for the in-cluster k6-operator (the dev per-IP limit, 500 rps, would not be the cap) | the in-cluster k6-operator load-generator pool (`loadgen_nodes_max > 0`, preemptible) plus the above |
+| 50K / 75K / 100K (≈ 5,000–10,000 VUs, ≈ 600–1,200 RPS) | not run | same as 25K, at a larger scale | the above, a cloud quota increase (support request), and watching `pg_stat_activity_count` and Odyssey from 25K up |
+
+**Rough sizing for the next run (an extrapolation from 1K, not a measurement):** 1K held about
+16 RPS on one node at 50 % vCPU, i.e. about one effective vCPU. If the API scales roughly linearly,
+10K (≈ 120 RPS) needs on the order of 8 effective vCPUs for api/web/worker, and 100K (≈ 1,200 RPS)
+on the order of 75, before the database or the pooler becomes the next limit. The first step is
+to give dev its own node group, rerun 5K, then 10K, and replace this estimate with measurements.
+Costs: `docs/infra/finops.md` (Kazakhstan price list); the load-test LLM cost is $0 at every tier
+(`ZN_LLM_MODE=fake`).
+
 ## Local baseline — 1K tier on one 4-vCPU machine (not the cluster)
 Real runs of the same `hybrid.js` on 13.12.2026 against a production build of the stack on one
 4 vCPU / 16 GB box (Next.js `next start`, uvicorn 2 workers, arq worker, Postgres 16 + pgvector,
@@ -95,9 +137,10 @@ is about the failures, not the latency.
 | k6/browser INP 1.0–1.4 s on keyboard events | same journey in Playwright on the same Chrome: 0 interactions > 100 ms | INP recorded, not gated; LCP/FCP gated |
 | Missing favicon produced a console 404 on every page | `ui_errors` counter | added `app/icon.svg` |
 
-## Bottleneck & tuning log (fill per tier, with before/after graphs)
-For each bottleneck: the tier where it appeared, Grafana panel screenshot (before), root cause
-(trace id from Tempo), the fix (PR link with `Closes #`), and screenshot (after).
+## Bottleneck & tuning log
+Each row is a real finding. Before/after is given as measured numbers from the k6 summaries in
+`load-testing/results/`; Grafana screenshots of the 15.12 cluster runs were not saved, so there are
+none here.
 
 | Tier | Symptom (metric) | Root cause | Fix (PR) | Before → after |
 |---|---|---|---|---|

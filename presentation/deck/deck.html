@@ -229,17 +229,18 @@
 <section class="slide">
   <p class="kicker">4 · Нагрузка 1K → 100K</p>
   <h2>Гибрид: протокольные VU + настоящий Chromium</h2>
-  <p style="font-size:17px">Little's Law: C = 0.1·U одновременных сессий, think time 8 с → ~0.12 запр/с на сессию. Персоны: читатели 60 %, авторы 25 %, power 10 %, async 5 %. <b>/health не трогаем.</b> LLM в режиме fake — $0 на любом уровне.</p>
-  <table style="font-size:15px">
+  <p style="font-size:15px;margin:0 0 10px">Little's Law: C = 0.1·U одновременных сессий, think time 8 с → ~0.12 запр/с на сессию. Персоны: читатели 60 %, авторы 25 %, power 10 %, async 5 %. <b>/health не трогаем.</b> LLM в режиме fake — $0 на любом уровне.</p>
+  <table style="font-size:13px">
     <tr><th>Уровень</th><th>VU (прот. + браузер)</th><th>RPS</th><th>read p95</th><th>ask p95</th><th>LCP p75</th><th>ошибки</th><th>поды API</th></tr>
     <tr><td>1K — локальный baseline (4 vCPU)</td><td class="num">100 + 2</td><td class="num" id="l1-rps">17</td><td class="num" id="l1-read">16–30 мс</td><td class="num" id="l1-ask">41–79 мс</td><td class="num" id="l1-lcp">~100 мс (p50)</td><td class="num" id="l1-err">0.12 % → 0</td><td>2 воркера uvicorn</td></tr>
-    <tr><td>1K · 5K · 10K — dev.zannote.kz</td><td class="num">100 · 500 · 1 000</td><td colspan="6">1K: 16 RPS, read p95 316 мс, ask p95 1.1 с, LCP p95 1.3 с, <span class="ok">0 % ошибок</span>, HPA 1→3 · 5K: 51.7 RPS, read p95 7.5 с, 0.39 % ошибок, поды Pending · <span class="bad">10K не запускали</span></td></tr>
-    <tr><td>25K · 50K · 75K · 100K — k6-operator</td><td class="num">2 500 … 10 000</td><td colspan="6"><span class="bad">не запускали</span>: один узел apps, автоскейлер не может добавить узел; нужна платная квота</td></tr>
+    <tr><td>1K — кластер, dev.zannote.kz</td><td class="num">100 + 2</td><td class="num">16</td><td class="num">316 мс</td><td class="num">1,1 с</td><td class="num">1,3 с</td><td class="num">0 %</td><td>1 → 3 (HPA)</td></tr>
+    <tr><td><b>5K — кластер: точка отказа</b></td><td class="num">500 + 3</td><td class="num">52</td><td class="num"><b>7,5 с</b></td><td class="num"><b>9,0 с</b></td><td class="num">1,1 с</td><td class="num">0,39 %</td><td>новые поды в Pending</td></tr>
+    <tr><td>10K · 25K · 50K · 75K · 100K</td><td class="num">1 000 … 10 000</td><td colspan="6">не прогоняли: узел уже насыщен на 5K и делится с продом; для 25K+ нужен генератор нагрузки в кластере и квота облака</td></tr>
   </table>
-  <div class="card" style="margin-top:16px;font-size:17px">
-    <h3>Узкие места и исправления</h3>
-    <p id="bottleneck"><b>1K, локально:</b> 10 из 8 619 запросов падали с EOF сразу после паузы пользователя. Причина: uvicorn закрывал keep-alive через 5 с, а клиент (и ingress-nginx в кластере, 60 с) переиспользовал соединение → в проде это спорадические 502. Фикс: keep-alive 75 с &gt; 60 с + тест-инвариант → <b>0 ошибок</b> на той же нагрузке.</p>
-    <p><b>5K, кластер:</b> один узел 2 vCPU на prod и dev, новые поды Pending, scale-up узлов падает. Postgres не узкое место (соединения 17 → 90 через пулер).</p>
+  <div class="card" style="margin-top:12px;font-size:14px;padding:14px 20px">
+    <h3 style="font-size:17px;margin:0 0 6px">Узкие места и исправления</h3>
+    <p id="bottleneck" style="margin:0 0 6px"><b>1K, локально:</b> 10 из 8 619 запросов падали с EOF после паузы: uvicorn закрывал keep-alive через 5 с, ingress держал 60 с → спорадические 502. Фикс: keep-alive 75 с + тест-инвариант → <b>0 ошибок</b>.</p>
+    <p style="margin:0"><b>5K, кластер:</b> не код и не база (соединений 17 → 90, в пределах пулов), а CPU единственного узла 2 vCPU × 50 %, общего для прода и dev: HPA просил поды, они в Pending, автоскейлер упёрся в квоту. Дальше: отдельный узел для dev, повтор 5K → 10K.</p>
   </div>
   <div class="foot"><span>load-testing/ · docs/load-testing/REPORT.md</span><span>7 / 9</span></div>
 </section>
