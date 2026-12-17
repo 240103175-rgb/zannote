@@ -65,3 +65,38 @@ test("admin edits the landing page and sees it live", async ({ page }, info) => 
   await page.getByTestId("admin-tab-plans").click();
   await expect(page.getByTestId("plan-pro")).toBeVisible();
 });
+
+/** #388: official law metadata is edited in the admin area, logged, and health shows real checks. */
+test("admin fills in law metadata, the change is logged, health is measured", async ({ page }, info) => {
+  await signInAdmin(page);
+  await page.goto("/admin");
+  await page.getByTestId("admin-tab-meta").click();
+  const row = page.locator('[data-testid="meta-row"][data-slug="marriage-family-code"]');
+  await expect(row.getByTestId("meta-missing")).toContainText("Не заполнено");
+  const ref = `Кодекс РК (e2e ${Date.now()})`;
+  await row.getByTestId("meta-edit").click();
+  await row.getByLabel("Реквизиты акта").fill(ref);
+  await row.getByTestId("meta-save").click();
+  await expect(page.getByText("Сведения сохранены и записаны в журнал")).toBeVisible();
+  await expect(row.getByTestId("meta-missing")).not.toContainText("реквизиты акта");
+  await page.screenshot({ path: info.outputPath("admin-meta.png"), fullPage: true });
+
+  await page.getByTestId("admin-tab-audit").click();
+  const entry = page.getByTestId("audit-row").filter({ hasText: ref }).first();
+  await expect(entry).toContainText("Сведения об акте");
+  await expect(entry).toContainText("marriage-family-code");
+  await page.screenshot({ path: info.outputPath("admin-audit.png"), fullPage: true });
+
+  await page.getByTestId("admin-tab-health").click();
+  await expect(page.getByTestId("admin-health")).toContainText("База данных");
+  await expect(page.getByTestId("admin-health")).toContainText("работает");
+  await expect(page.getByTestId("health-not-measured")).toContainText("Cloudflare");
+  await page.screenshot({ path: info.outputPath("admin-health.png"), fullPage: true });
+
+  // clean up: the field is empty again ("not known"), and that is logged too
+  await page.getByTestId("admin-tab-meta").click();
+  await row.getByTestId("meta-edit").click();
+  await row.getByLabel("Реквизиты акта").fill("");
+  await row.getByTestId("meta-save").click();
+  await expect(row.getByTestId("meta-missing")).toContainText("реквизиты акта");
+});
