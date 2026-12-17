@@ -2,6 +2,7 @@ import { isLang, translate, type Key, type Lang } from "../i18n/core";
 import { MESSAGES } from "../i18n/messages";
 import createClient from "openapi-fetch";
 import type { components, paths } from "./schema";
+import { fmtDate, fmtNumber } from "../i18n/format";
 
 export type Notebook = components["schemas"]["NotebookOut"];
 export type Source = components["schemas"]["SourceOut"];
@@ -108,13 +109,13 @@ export function errorText(error: unknown): string {
 export const PLAN_RU: Record<string, string> = { free: "Бесплатный", pro: "Pro", team: "Команда" };
 
 export function formatKzt(n: number): string {
-  return `${n.toLocaleString("ru-RU").replace(/\u00a0/g, " ")} ₸`;
+  return `${fmtNumber("ru-RU", n)} ₸`;
 }
 
 export function formatDate(iso: string | null | undefined, tag = "ru-RU"): string {
   if (!iso) return "—";
   // "13 декабря 2026 г." -> "13 декабря 2026" (sentences add their own full stop)
-  return new Date(iso).toLocaleDateString(tag, { day: "numeric", month: "long", year: "numeric" }).replace(/\s*(г\.|ж\.)$/, "");
+  return fmtDate(tag, iso, { day: "numeric", month: "long", year: "numeric" }).replace(/\s*(г\.|ж\.)$/, "");
 }
 
 /** Only same-site relative paths — never `//evil.com` or `https://…` (open redirect guard). */

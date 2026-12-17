@@ -11,6 +11,7 @@ import type { Key, T } from "@/lib/i18n/core";
 import { ErrorLine } from "./ErrorLine";
 import { Loading, Skeleton } from "./Skeleton";
 import styles from "./ReviewPanel.module.css";
+import { fmtDate } from "@/lib/i18n/format";
 
 type Law = { slug: string; title: string; url: string; ready: boolean };
 
@@ -166,7 +167,7 @@ function ReviewList({ notebookId, reviews, highlight }: { notebookId: string; re
             data-current={r.id === highlight || undefined}>
             <div className={styles.cardHead}>
               <span className={styles.doc} data-content>{r.title ?? r.source_title}</span>
-              <span className="muted">{new Date(r.created_at).toLocaleDateString(tag)}</span>
+              <span className="muted">{fmtDate(tag, r.created_at)}</span>
             </div>
             <p className={styles.counts} data-testid="review-summary">{cardLine(r, t)}</p>
             {r.status === "done" && (
