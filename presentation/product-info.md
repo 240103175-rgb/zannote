@@ -45,8 +45,10 @@ computed**.
 ## Iteration cycles < 24 h (`CHANGELOG.md`)
 The only feedback so far comes from the team owner testing the live site, not from external users:
 
-| # | Feedback (issue opened, UTC) | Shipped (PR merged, UTC) | Δ |
-|---|---|---|---|
-| 1 | Phone header icons uneven, hero wording — #405, 17.12 12:39 | PR #408, 17.12 12:58 | 19 min |
-| 2 | Review: undo after reload, unverified counter — #404, 17.12 11:52 | PR #406, 17.12 12:52 | 60 min |
-| 3 | Positioning wording out of date — #414, 17.12 13:55 | PR #418, 17.12 14:21 | 26 min |
+| # | Feedback (issue opened, UTC) | PR merged | In prod (deploy-prod) | Feedback → prod |
+|---|---|---|---|---|
+| 1 | Phone header icons, hero wording — #405, 12:39 | #408, 12:58 | 13:41 (run 50064091541, after fix #412) | 1 h 02 min |
+| 2 | Review undo after reload, counter — #404, 11:52 | #406, 12:52 | 13:41 (run 50064091541, after fix #412) | 1 h 49 min |
+| 3 | Positioning wording — #414, 13:55 | #418, 14:21 | 14:33 (run 50074597224) | 38 min |
+
+Details and tests: `docs/product/feedback-to-ship.md`.
