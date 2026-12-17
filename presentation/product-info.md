@@ -35,12 +35,10 @@ Architecture overview: ![app](diagrams/1-application.png)
 
 University target: ≥ 20 external users or ≥ 5 pilot teams → **at least 14 more external users needed**.
 
-## Unit economics (`docs/product/unit-economics.md`)
-Computed from list prices: LLM ≈ **$0.00196 per question** (3 600 in + 350 out tokens, Gemini 2.5
-Flash, thinking off); embedding ≈ $0.009 per 60K-token document; the free tier is capped at about
-$0.12 per user per month. Plan mix, usage and FX are **assumptions** (labelled as such). Infra
-cost from the billing console is not filled in yet, so gross margin and CAC payback are **not
-computed**.
+## Unit economics (`docs/product/financial-model.md`)
+**Actual:** infra 27 272 ₸ for 13–17.12, all covered by the grant, so 0 ₸ was paid (`docs/infra/finops/`). Run-rate ≈ 200 000 ₸/month. LLM ≈ $0.00196 per question. **Revenue 0.**
+
+**Modeled, with labelled assumptions** (3 % conversion, ARPPU 6 190 ₸, 5 % fees): 1K / 10K / 100K users → gross margin −29 % / 52 % / 68 %. Break-even ≈ 1 370 users. CAC is not measurable.
 
 ## Iteration cycles < 24 h (`CHANGELOG.md`)
 The only feedback so far comes from the team owner testing the live site, not from external users:

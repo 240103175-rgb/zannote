@@ -46,3 +46,9 @@ Terraform CI refuses to auto-apply a plan with deletions (#439).
 **Not done yet (no numbers are shown because none were measured):** backup/restore drill
 (RTO/RPO) needs an authorized temporary restore cluster, and the weekly `pg_dump` described earlier was never implemented (`backup-restore-drill.md`) ·
 alert → phone time: Telegram token missing · 10K+ load tiers.
+
+## FinOps (actual billing, 13–17.12)
+The owner's billing export, sanitized: `docs/infra/finops/billing-2026-12-13_17.md`.
+- Consumption: **27 272 ₸**, of which Compute 30.8 %, the K8s master 21.3 %, PostgreSQL 21.1 % and Valkey 19.3 %.
+- The grant covered **100 %**; **0 ₸ payable**.
+- Run-rate ≈ **200 000 ₸/month**; this is a forecast. The optimization list and the 1K/10K/100K model are in `docs/product/financial-model.md`.
