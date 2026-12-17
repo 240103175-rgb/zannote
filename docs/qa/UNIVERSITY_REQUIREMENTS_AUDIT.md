@@ -42,7 +42,7 @@ Checks re-run for this audit, today:
 |---|---|---|---|---|---|---|---|
 | Product validation (30 %) | §2 | 2 | 1 | 8 | 0 | 2 | No interviews, no external users, no LOIs, no paid conversions; the gstack reviews ran after V1 |
 | AI-native development (40 %) | §3, §4 | 15 | 4 | 3 | 0 | 1 | Phone→dev pipeline never run end-to-end; 11 of 19 external skills have no usage evidence |
-| Infrastructure (30 %) | §5, §6 | 10 | 2 | 5 | 0 | 3 | Load 10K–100K not run (capacity); no game day, postmortem or backup drill; Terraform plan preview in CI skipped |
+| Infrastructure (30 %) | §5, §6 | 12 | 0 | 7 | 0 | 1 | Load 10K–100K not run (capacity); alert never reached a phone (Telegram token placeholder); no backup restore; Terraform plan preview off by owner decision |
 
 ---
 
@@ -92,8 +92,8 @@ Checks re-run for this audit, today:
 | D11 | Orchestrator: persisted state, conditional transitions | ✅ | `agents/orchestrator/` (`store.py` SQLite run/event tables, `graph.py` `next_node()`); ADR-0004; `agents/tests/test_orchestrator.py` covers every edge and resume after restart — **28 tests pass today** | — | no |
 | D12 | Orchestrator: retry, token and cost budgets | ✅ (unit level) | `graph.Budget`: 4 Dev↔QA iterations, 400k tokens, $3 per run. Escalation tested in `test_orchestrator.py` | Never exercised by a real run | no |
 | D13 | Worktrees, QA loop, human approval gate, evidence PR | 🟡 | `tools.Git.worktree()`, the `qa` node, `await_approval` and `nodes._pr_body()` exist and are unit-tested. **No real run produced a PR** | One real run (D14) | yes |
-| D14 | **Phone-to-Dev pipeline** (Telegram → validation → spec → review → code → QA → PR → DEV deploy → Telegram reply with URL, issue, PR, tests, tokens, cost, run id) | 👥 | Code: `agents/telegram_devbot/bot.py`, `docs/agents/TELEGRAM_BOT.ru.md`. The `phone-triggered` label is used only on issue #8, which is the task to *build* the bot. **No real phone-triggered run exists**, so `presentation/dev-info.md` has no run id and none is invented. Blocked by: a Telegram bot token, an agent CLI login on a host that runs the bot, an LLM budget (the Gemini budget is spent), and `deploy-dev` being reachable | The owner runs the bot once from a laptop (steps in §7) and commits the trace and screenshots | **yes** |
-| D15 | Auto DEV deploy | 🟡 | `deploy-dev.yml` (`workflow_dispatch`, called by the orchestrator): 1 success (run 49493373480, 15.12), 3 earlier failures. dev.zannote.kz is not reachable from this audit environment (network allowlist), so it was not checked today | Owner opens https://dev.zannote.kz | yes |
+| D14 | **Phone-to-Dev pipeline** (Telegram → validation → spec → review → code → QA → PR → DEV deploy → Telegram reply with URL, issue, PR, tests, tokens, cost, run id) | 👥 | Code: `agents/telegram_devbot/bot.py`, `docs/agents/TELEGRAM_BOT.ru.md`. The `phone-triggered` label is used only on issue #8, which is the task to *build* the bot. **No real phone-triggered run exists**, so `presentation/dev-info.md` has no run id and none is invented. Blocked only by the owner: the orchestrator uses **Claude Code** (not Gemini), so it needs the owner's Claude Code login in a Codespace plus the `@zannote_dev_bot` token. `deploy-dev` itself works and DEV was verified live on 17.12 (D15) | The owner runs `bash scripts/devbot.sh` in a Codespace and sends one task from the phone (§7b) | **yes** |
+| D15 | Auto DEV deploy | ✅ | `deploy-dev.yml` (`workflow_dispatch`, called by the orchestrator). DEV verified live on 17.12 from CI (`docs/infra/evidence/run-50097572783`): https://dev.zannote.kz and `/api/readyz` answer 200; Let's Encrypt cert to 15.03.2027; namespace `zannote-dev` with api 1, web 1, worker 2; Argo CD app `zannote-dev` Healthy | — | no |
 | D16 | LLM evals / red team | ✅ | `retrieval-eval` workflow (8 successful runs); `docs/agents/EVALS.md`, `REDTEAM_LOG.md`; legal benchmark `docs/qa/legal-bench/` | — | no |
 
 ---
@@ -105,7 +105,7 @@ Checks re-run for this audit, today:
 | A1 | Gemini | ✅ (earlier) | Real cited answers verified on prod earlier, and the `studio-smoke` run on 17.12 used real Gemini. **The budget is now spent: no Gemini calls were made for this audit** | — | — |
 | A2 | Polar payments | ◐ | `app/integrations/polar.py`; `tests/integration/test_billing_lifecycle.py` (full subscription cycle with a mocked Polar). The **owner tested the sandbox checkout by hand**. That scope is sandbox only: no real charge was made, and none will be made | — | — |
 | A3 | Google OAuth | 🟡 | `app/integrations/google_oauth.py`, covered by tests. Owner login on prod works (admin access was verified earlier) | — | no |
-| A4 | Telegram (alerts / bot) | 🟡 | `app/integrations/telegram.py`, `routes/telegram.py`; Alertmanager `telegram-direct` receiver | A real alert reaching a phone was never recorded (I4) | yes |
+| A4 | Telegram (alerts / bot) | ◐ | `app/integrations/telegram.py`, `routes/telegram.py`; Alertmanager `telegram-direct` receiver. **The alert bot token in the cluster is still the bootstrap placeholder: 319 of 319 sends failed** (evidence run 50097572783) | Owner stores a bot token (§7) | **yes** |
 | A5 | Timeouts, backoff + full jitter, circuit breakers | ✅ | `app/core/resilience.py` (`RetryPolicy`, `CircuitBreaker`, full jitter); used in `polar.py`, `telegram.py`, `gemini.py`, `fetcher.py`; tests in `tests/unit/test_fetcher_resilience.py` | — | no |
 | A6 | Signed webhooks and idempotency | ✅ | `routes/billing.py`: signature check (bad signature → 401) and an idempotency row per event; tested in `test_billing_lifecycle.py` | — | no |
 | A7 | Mocks and contract tests | ✅ | `tests/unit/test_integration_contracts.py` (17 tests), `fake_judge.py`, `ZN_LLM_MODE=fake` | — | no |
@@ -122,8 +122,8 @@ Checks re-run for this audit, today:
 | I4 | Managed Kubernetes and registry | ✅ | Yandex Managed K8s kz1 plus Container Registry (`infra/terraform/kubernetes.tf`); 86 successful prod deploys | — | no |
 | I5 | Hardened Dockerfiles and Trivy | ✅ | Trivy fs and image scans in `ci.yml` (fail on CRITICAL/HIGH); non-root images | — | no |
 | I6 | Probes, limits, HPA, PDB | ✅ | `templates/api.yaml`, `worker-web.yaml`, `scaling.yaml`. The HPA was seen scaling the api 1 → 3 in the 1K test | — | no |
-| I7 | DEV / PROD separation | ◐ | Separate namespaces, Argo CD apps and Lockbox secrets. **Same node**: dev shares the only apps node with prod (grant footprint). No staging exists; it is only proposed | Separate node group (paid) | budget |
-| I8 | Terraform, remote state, plan previews | ◐ | `infra/terraform/` with an S3 backend (`zannote-tfstate`, native lockfile) declared in `versions.tf`. Applies were run by the owner from a laptop. The `infra` workflow's plan job is **skipped** (24 skipped, 2 failed) because the CI service account for Terraform is not configured, so no PR shows a plan preview | Configure the CI service account (owner decision) | yes |
+| I7 | DEV / PROD separation | ◐ | Verified 17.12 (`docs/infra/evidence/`): separate namespaces, Argo CD apps and Lockbox secrets (`zannote-dev-secrets` / `zannote-prod-secrets`); dev has its **own database name** on the shared managed cluster (hashes differ), `ZN_LLM_MODE=fake`, `ZN_POLAR_MODE=fake`; "DEV uses the prod database: False". **Same node and same DB cluster** as prod (grant footprint); no staging | Separate node group / DB cluster (paid) | budget |
+| I8 | Terraform, remote state, plan previews | ◐ | `infra/terraform/` with an S3 backend (`zannote-tfstate`, native lockfile). CI runs `fmt -check`, `init -backend=false`, `validate` on every PR (green). **Root cause of the missing plan preview:** the `plan-apply` job runs only `if: vars.YC_TF_SA_ID != ''`, and that variable and the `TFSTATE_*` secrets are not set, by the owner's decision: state is applied from the owner's laptop. Hardened on 17.12 (#439): if it is enabled, a plan with any delete is never auto-applied on `main` (fails) and only warns on PRs | Owner sets the CI service account + state secrets | yes |
 | I9 | OIDC and secrets | ✅ | GitHub OIDC → Yandex IAM in deploy workflows and `infra/billing/apply-budget.sh`; External Secrets + Lockbox (`infra/platform/external-secrets.yaml`); no secrets in git (gitleaks today) | — | no |
 | I10 | Managed PostgreSQL, Odyssey pooler, Valkey | ✅ | Terraform resources; the pooler bounded connections at the 5K test (17 → 90) | — | no |
 | I11 | Queues and safe migrations | ✅ | arq worker; Alembic forward-only migrations as a Helm pre-upgrade job (`migrate-job.yaml`) | — | no |
@@ -137,24 +137,38 @@ Checks re-run for this audit, today:
 
 | # | Requirement | Status | Evidence | Remaining work | Human? |
 |---|---|---|---|---|---|
-| O1 | OTel traces, metrics, logs, correlation | 🟡 | `app/core/telemetry.py`; `infra/observability/` (otel-collector, Tempo, Loki, Promtail, kube-prometheus-stack) | Screenshots from Grafana (obs.zannote.kz is not reachable from here) | yes |
-| O2 | RED/USE dashboards, Grafana protected | 🟡 | `infra/observability/dashboards/`; anonymous access off, login form on (`kube-prometheus-stack.values.yaml`) | Screenshots | yes |
-| O3 | Phone alert within 2 min, read-only AI diagnosis | ◐ | `alerts.yaml`; Alertmanager → `oncall-ai` (`agents/oncall/responder.py`, read-only, tested in `agents/tests/test_oncall.py`) with a `telegram-direct` backup | Never timed end-to-end; needs a controlled failure (O4) | **yes** |
-| O4 | Game day with controlled failure | 👥 | Plan: `docs/infra/GAME_DAY.md`, `RUNBOOKS.md`, `SLO.md`. **Not run.** The safe scenario is to scale the dev api to 0 (dev only, no user data) | Owner runs it and records the times | **yes** |
-| O5 | Postmortem | 👥 | `docs/infra/postmortem-01.md` is an **empty template**. No incident is invented. Real candidate: the 17.12 failed deploy (numeric image tag, #411/#412), where prod stayed up | Write it from the real #411 timeline, or from the game day | yes |
-| O6 | Backup and restore drill | 👥 | Automated daily backups, 14-day PITR and a weekly `pg_dump` (`backup-restore-drill.md`). The **drill log is empty**. A PITR restore creates a new paid cluster, so it was not run without authorization; the prod DB was not touched | Owner authorizes about 1 h of a restore cluster, runs the procedure, then deletes the cluster | **yes + budget** |
+| O1 | OTel traces, metrics, logs, correlation | ◐ | Live 17.12 (`docs/infra/evidence/`): Tempo holds a real request trace (`GET /v1/library`, 7 spans incl. SQL, 28 ms, screenshot `04-tempo-trace.png`); Prometheus RED/USE, K8s, Postgres (pg-exporter) metrics present; **0 of 1194 prod log lines carried a trace_id**: no per-request JSON log. Root-caused and fixed test-first in #448 | Re-run `platform-evidence` after #448 is deployed and attach a Loki line with the same trace id | no |
+| O2 | RED/USE dashboards, Grafana protected | ✅ | Screenshots from the live Grafana (`docs/infra/evidence/run-50097572783/01-red-prod.png`, `02-use-prod.png`, `03-k8s-pods-prod.png`, `06-red-dev.png`): request rate, latency, CPU/memory per pod, throttling, HPA, Postgres connections, pod readiness. Prod p50/p95/p99 = 6/22/80 ms. Grafana requires login (`obs.zannote.kz/login`) | — | no |
+| O3 | Phone alert within 2 min, read-only AI diagnosis | ◐ | **Found broken on 17.12**: the responder had been in `InvalidImageName` for about 3d21h (placeholder image), its secret was missing, and the Telegram token is a placeholder. Repaired by the `oncall-repair` workflow (#446, run 50100169029): the pod is Ready and accepted an Alertmanager webhook (`POST /alertmanager 200`). The drill page injection was fixed in #452. **No page has reached a phone**, so no delivery time is claimed | Owner stores the bot token, then run the drill and screenshot the phone (§7) | **yes** |
+| O4 | Game day with controlled failure | ◐ | **DEV drills run 17.12** (run 50100588088): a deleted dev api pod was replaced in **11.6 s** (dev `/api/readyz`: 503, 503, 200, because dev has 1 replica); a deleted dev worker pod in **3.4 s**; prod pods unchanged. These are drills, not incidents | Alert → phone timing (needs the token) | yes |
+| O5 | Postmortem | ✅ | `docs/infra/postmortem-01.md`: the **real** 17.12 deploy incident (all-digit image tag, #411/#412). Timeline from the Actions and issue/PR API, 49 min from bad merge to fixed deploy, no user impact. It names two gaps: the responder was down, and the deploy step waits 22 min before failing | — | no |
+| O6 | Backup and restore drill | 👥 | Daily automated backups (02:00 Almaty) and 14-day PITR are in Terraform. **Corrected 17.12:** the weekly `pg_dump` described earlier was never implemented, only its bucket exists. The latest backup cannot be read from CI (no Managed PostgreSQL role). A restore needs a new paid cluster: **not run, RTO/RPO not measured** (`backup-restore-drill.md`) | Owner runs `yc managed-postgresql cluster list-backups`; authorizes a ~1 h restore cluster | **yes + budget** |
 
 ---
 
-## 7. Phone-to-Dev: how to produce the real evidence (owner, about 30 min)
+## 7. What only the owner can do (exact steps)
 
-1. On a laptop with `gh auth login` and an agent CLI logged in, run `cd agents && uv sync`.
-2. Set the bot variables in the terminal, **not in chat**: `DEVBOT_TOKEN`, `DEVBOT_ALLOWED_CHATS` and an LLM key with an approved budget. Then start `uv run python -m telegram_devbot.bot`.
-3. From the phone, send a small real task, e.g. «Добавь подсказку к кнопке "Скопировать цитату"».
-4. Wait for the reply with the issue, PR, DEV URL, tests, tokens, cost and run id. Take screenshots of the phone.
-5. Run `uv run python -m orchestrator.cli show <run_id> > trace.txt`. Commit the trace and the screenshots under `presentation/` and fill the run fields in `dev-info.md`.
+### 7a. Phone alerts (about 10 min)
+1. **Get a bot token.** In Telegram, open @BotFather and send `/newbot`, or `/token` for the existing alerts bot. Add the bot to the group "ZanNote Alerts".
+2. **Store the token as a GitHub secret.** On a computer with `gh`, run the command below and paste the token when asked. It is never typed into a chat.
+   ```bash
+   gh secret set ONCALL_TG_TOKEN -R 240103175-rgb/zannote
+   ```
+3. **Apply it.** GitHub → Actions → **oncall-repair** → Run workflow. The token reaches the responder and Alertmanager.
+4. **Send a drill page.** Actions → **platform-evidence** → Run workflow with `alert_drill` ticked. Note the time and take a screenshot of the Telegram message on the phone. The run file shows the injection time; the difference is the delivery time.
 
-If no LLM budget is available, this row stays 👥, and that is what is presented.
+### 7b. Phone → dev run (about 30 min, needs a paid Claude plan with Claude Code)
+1. **Open a Codespace.** GitHub → repository → **Code → Codespaces → Create codespace on main**.
+2. **Start the bot.** In the terminal run `bash scripts/devbot.sh`. Sign in to GitHub and Claude Code when asked, then paste the token of `@zannote_dev_bot` and your chat id. Nothing is shown or saved.
+3. **Send a task from the phone.** When `@zannote_dev_bot is listening` appears, send the bot, in a private chat, a small real task, e.g. «Добавь подсказку к кнопке "Скопировать цитату"».
+4. **Collect the reply.** It carries the issue, PR, DEV URL, tests, retries, tokens, cost and run id. Take screenshots. Then run:
+   ```bash
+   cd agents && uv run python -m orchestrator.cli show <run_id>
+   ```
+   Commit the output and the screenshots under `presentation/`.
+5. **Production stays behind the human gate:** `/approve <run>` or `/decline <run>`.
+
+If the Claude plan or the bot token is not available, D14 stays 👥. No run is shown, and none is invented.
 
 ---
 
