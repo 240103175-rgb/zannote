@@ -6039,6 +6039,18 @@ components:
             - mixed
           - type: 'null'
           title: Language
+        signed_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Signed On
+        starts_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Starts On
         prompt_tokens:
           type: integer
           title: Prompt Tokens
@@ -6319,6 +6331,18 @@ components:
             - mixed
           - type: 'null'
           title: Language
+        signed_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Signed On
+        starts_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Starts On
         prompt_tokens:
           type: integer
           title: Prompt Tokens

@@ -13,7 +13,7 @@ import styles from "./Studio.module.css";
 type Context = components["schemas"]["ChunkContextOut"];
 type Fragment = components["schemas"]["ContextFragment"];
 
-function formatDate(iso: string, tag: string): string {
+export function formatDate(iso: string, tag: string): string {
   return new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString(tag, { day: "numeric", month: "long", year: "numeric" });
 }
 
@@ -22,7 +22,11 @@ function formatDate(iso: string, tag: string): string {
  * cited paragraph is marked and scrolled into view inside the panel (the contract keeps its own
  * scroll position), with where the text comes from and what is known about the act.
  */
-export function LawPanel({ notebookId, citation, onClose }: { notebookId: string; citation: Citation; onClose: () => void }) {
+export function LawPanel({ notebookId, citation, onClose, signedOn }: {
+  notebookId: string; citation: Citation; onClose: () => void;
+  /** #398: the contract's own date, to say when a cited article changed after it */
+  signedOn?: string | null;
+}) {
   const { t } = useT();
   const [ctx, setCtx] = useState<Context | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -66,7 +70,7 @@ export function LawPanel({ notebookId, citation, onClose }: { notebookId: string
             <>
               <div ref={box} className={styles.lawText} data-testid="law-article" tabIndex={0} aria-label={ctx.article}>
                 <p className={styles.lawArticle} data-content>{ctx.article}</p>
-                {ctx.fragments.map((f) => <Frag key={f.id} f={f} />)}
+                {ctx.fragments.map((f) => <Frag key={f.id} f={f} signedOn={signedOn} />)}
               </div>
               <p className={styles.verified} data-testid="law-verified">✓ {t("lp.verified")}</p>
               <Provenance ctx={ctx} />
@@ -79,7 +83,7 @@ export function LawPanel({ notebookId, citation, onClose }: { notebookId: string
   );
 }
 
-function Frag({ f }: { f: Fragment }) {
+function Frag({ f, signedOn }: { f: Fragment; signedOn?: string | null }) {
   const { t, tag } = useT();
   return (
     <div className={styles.lawFrag} data-cited={f.cited} data-repealed={f.repealed || undefined}
@@ -88,8 +92,16 @@ function Frag({ f }: { f: Fragment }) {
       <p data-content>{f.text}</p>
       {f.repealed && <p className={styles.repealedNote} data-testid="source-repealed">{t("st.sourceRepealed")}</p>}
       {f.amended_on && <p className={styles.small}>{t("st.sourceAmended", { date: formatDate(f.amended_on, tag) })}</p>}
+      <AmendedAfter amended={f.amended_on} signed={signedOn} />
     </div>
   );
+}
+
+/** #398: an article amended after the contract's date; we never show a past wording we lack. */
+function AmendedAfter({ amended, signed }: { amended?: string | null; signed?: string | null }) {
+  const { t, tag } = useT();
+  if (!amended || !signed || amended <= signed) return null;
+  return <p className={styles.repealedNote} data-testid="amended-after-signing">{t("st.amendedAfter", { signed: formatDate(signed, tag) })}</p>;
 }
 
 /** Where the text comes from. Import dates are named as such and never shown as the effective date. */

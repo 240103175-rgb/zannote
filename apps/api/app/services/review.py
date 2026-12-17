@@ -53,6 +53,7 @@ from app.schemas import (
 from app.services import contract_math, quota, review_stats, studio, workspace
 from app.services.answering import validate_citations
 from app.services.clauses import Clause, split_contract
+from app.services.contract_dates import contract_dates
 from app.services.contract_intel import (
     classify,
     drop_consumer_law,
@@ -837,6 +838,7 @@ async def render_review(session: AsyncSession, review: ContractReview) -> Review
         "source_kind": src.kind.value if src else None,
         "has_file": bool(src and src.size),
         "language": language_of(src.raw_text or "") if src else None,
+        **contract_dates((src.raw_text or "") if src else ""),
     }
     findings = list(
         await session.scalars(

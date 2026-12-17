@@ -2902,6 +2902,10 @@ export interface components {
             has_file: boolean;
             /** Language */
             language?: ("ru" | "kk" | "mixed") | null;
+            /** Signed On */
+            signed_on?: string | null;
+            /** Starts On */
+            starts_on?: string | null;
             /**
              * Prompt Tokens
              * @default 0
@@ -3074,6 +3078,10 @@ export interface components {
             has_file: boolean;
             /** Language */
             language?: ("ru" | "kk" | "mixed") | null;
+            /** Signed On */
+            signed_on?: string | null;
+            /** Starts On */
+            starts_on?: string | null;
             /**
              * Prompt Tokens
              * @default 0

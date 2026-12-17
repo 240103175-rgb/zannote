@@ -30,7 +30,7 @@ export function Inspector({ ctx, f }: { ctx: Ctx; f: Finding | null }) {
       <Head ctx={ctx} f={f} />
       <ClauseText f={f} />
       <Why f={f} source={source} onCite={setSource} />
-      {source && <LawPanel notebookId={ctx.notebookId} citation={source} onClose={() => setSource(null)} />}
+      {source && <LawPanel notebookId={ctx.notebookId} citation={source} onClose={() => setSource(null)} signedOn={ctx.review.signed_on} />}
       <Calculations f={f} />
       <TextBlock title={t("st.consequences")} text={f.consequences} />
       <TextBlock title={t("st.needsInfo")} text={f.needs_info} />
