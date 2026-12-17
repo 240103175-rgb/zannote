@@ -10,6 +10,7 @@ import { AddLawToNotebook, ArticleTools, FindInLaw, SavedLink, SavedProvider, Sc
 import styles from "../library.module.css";
 import { getT } from "@/lib/i18n/server";
 import { LANG_TAG, formatNumber, type T } from "@/lib/i18n/core";
+import { canonical, jsonLd, lawJsonLd } from "@/lib/seo";
 
 const API = process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
@@ -30,7 +31,10 @@ async function load(slug: string): Promise<LawText | null> {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const law = await load((await params).slug);
   const { t } = await getT();
-  return law ? { title: t("law.metaTitle", { title: law.title }), description: law.summary } : {};
+  // one canonical URL per law: ?article=…&from=… views are the same page (#369)
+  return law
+    ? { title: t("law.metaTitle", { title: law.title }), description: law.summary, alternates: canonical(`/library/${encodeURIComponent(law.slug)}`) }
+    : {};
 }
 
 /** Back to where the reader came from (search results), or to the library. Same-site only. */
@@ -56,6 +60,7 @@ export default async function LawPage({ params, searchParams }: Props) {
     <>
       <SiteHeader right={<UserMenu />} />
       <main id="main" className={`wrap ${styles.page}`}>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(lawJsonLd(SITE, law)) }} />
         <nav className={styles.crumbs} aria-label={t("lib.crumbs")}>
           <Link href="/library">{t("lib.library")}</Link><span>›</span><span data-content>{law.title}</span>
         </nav>

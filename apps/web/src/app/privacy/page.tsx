@@ -5,10 +5,11 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { UserMenu } from "@/components/UserMenu";
 import doc from "../doc.module.css";
 import { LegalLangNote } from "@/components/LegalLangNote";
+import { canonical } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
-  return { title: t("meta.privacy") };
+  return { title: t("meta.privacy"), alternates: canonical("/privacy") };
 }
 
 export default function Privacy() {

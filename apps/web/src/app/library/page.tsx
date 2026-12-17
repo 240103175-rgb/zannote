@@ -7,6 +7,7 @@ import { LibrarySearch } from "./LibrarySearch";
 import styles from "./library.module.css";
 import { getT } from "@/lib/i18n/server";
 import { formatNumber } from "@/lib/i18n/core";
+import { canonical } from "@/lib/seo";
 
 const API = process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -14,7 +15,7 @@ type Law = { slug: string; title: string; summary: string; ready: boolean; chunk
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
-  return { title: t("lib.metaTitle"), description: t("lib.metaDesc") };
+  return { title: t("lib.metaTitle"), description: t("lib.metaDesc"), alternates: canonical("/library") };
 }
 export const revalidate = 300;
 
