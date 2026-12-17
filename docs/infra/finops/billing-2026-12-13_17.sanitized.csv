@@ -1,0 +1,150 @@
+date,service,sku,unit,quantity,cost_kzt,grant_credit_kzt
+2026-12-13,Cloud DNS,Cloud DNS. DNS-зона,zone*hour,3.9631,1.64,-1.64
+2026-12-13,Cloud DNS,Cloud DNS. Публичные DNS-запросы — рекурсивные запросы внешних имен,1m*request,0.0050,0.00,0.00
+2026-12-13,Compute Cloud,Быстрый диск (SSD),gbyte*hour,638.7183,87.56,-87.56
+2026-12-13,Compute Cloud,"Вычислительные ресурсы обычной ВМ, Intel Ice Lake, 50% vCPU",core*hour,21.2394,112.19,-112.19
+2026-12-13,Compute Cloud,"Вычислительные ресурсы обычной ВМ, Intel Ice Lake, RAM",gbyte*hour,42.4789,98.99,-98.99
+2026-12-13,Container Registry,Container Registry. Хранилище,gbyte*hour,0.0405,0.00,-0.00
+2026-12-13,Key Management Service,Key Management Service. Использование одной версии симметричного ключа,key_version*hour,4.0900,0.14,-0.14
+2026-12-13,Key Management Service,Key Management Service. Криптографические операции,10k*request,0.0239,0.57,-0.57
+2026-12-13,Load Balancer,Network Load Balancer. Сетевой балансировщик нагрузки,hour,2.7075,17.53,-17.53
+2026-12-13,Lockbox Service,Lockbox. Операции с секретом,10k*request,0.0008,0.02,-0.02
+2026-12-13,Lockbox Service,Lockbox. Хранение версии секрета,secret_version*hour,6.2108,1.29,-1.29
+2026-12-13,Managed Service for Kubernetes,"Managed Service for Kubernetes®. Вычислительные ресурсы мастера, RAM",gbyte*hour,29.2422,111.71,-111.71
+2026-12-13,Managed Service for Kubernetes,"Managed Service for Kubernetes®. Вычислительные ресурсы мастера, vCPU",core*hour,7.3106,106.87,-106.87
+2026-12-13,Managed Service for Kubernetes,Managed Service for Kubernetes®. Зональный мастер,master*hour,3.6553,0.00,0.00
+2026-12-13,Managed Service for PostgreSQL,"Managed Service for PostgreSQL. Вычислительные ресурсы хостов, Intel Ice Lake, 100% vCPU",core*hour,8.1778,110.53,-110.53
+2026-12-13,Managed Service for PostgreSQL,"Managed Service for PostgreSQL. Вычислительные ресурсы хостов, Intel Ice Lake, RAM",gbyte*hour,32.7111,118.58,-118.58
+2026-12-13,Managed Service for PostgreSQL,Managed Service for PostgreSQL. Хранилище на сетевых SSD-дисках,gbyte*hour,81.7778,12.25,-12.25
+2026-12-13,Managed Service for Valkey,"Managed Service for Valkey™. Вычислительные ресурсы хостов, Intel Ice Lake, 100% vCPU",core*hour,8.1778,102.49,-102.49
+2026-12-13,Managed Service for Valkey,"Managed Service for Valkey™. Вычислительные ресурсы хостов, Intel Ice Lake, RAM",gbyte*hour,32.7111,108.41,-108.41
+2026-12-13,Managed Service for Valkey,Managed Service for Valkey™. Хранилище на сетевых SSD-дисках,gbyte*hour,65.4222,9.80,-9.80
+2026-12-13,Object Storage,Стандартное хранилище — операции GET,10k*request,0.0040,0.00,0.00
+2026-12-13,Object Storage,Стандартное хранилище — операции HEAD,10k*request,0.0004,0.00,0.00
+2026-12-13,Object Storage,Стандартное хранилище — операции LIST,1k*request,0.0010,0.00,0.00
+2026-12-13,Object Storage,Стандартное хранилище — операции PUT,1k*request,0.0020,0.00,0.00
+2026-12-13,Virtual Private Cloud,Входящий трафик в Object Storage из интернета,gbyte,0.0000,0.00,0.00
+2026-12-13,Virtual Private Cloud,Входящий трафик из интернета,gbyte,1.7854,0.00,0.00
+2026-12-13,Virtual Private Cloud,Исходящий трафик,gbyte,0.0563,0.00,0.00
+2026-12-13,Virtual Private Cloud,Исходящий трафик из Object Storage,gbyte,0.0000,0.00,0.00
+2026-12-13,Virtual Private Cloud,Публичный IP-адрес (динамический или статический),fip*hour,8.4714,17.11,-17.11
+2026-12-13,Virtual Private Cloud,Публичный IP-адрес сетевого балансировщика,fip*hour,2.7072,5.47,-5.47
+2026-12-13,Virtual Private Cloud,Резервирование неактивного публичного статического IP-адреса,fip*hour,1.3831,3.58,-3.58
+2026-12-13,Yandex Cloud Logging,Cloud Logging. Запись данных,gbyte,0.2649,0.00,0.00
+2026-12-13,Yandex Cloud Logging,Cloud Logging. Хранение данных,gbyte*hour,0.1717,0.00,0.00
+2026-12-14,Cloud DNS,Cloud DNS. DNS-зона,zone*hour,23.9994,9.94,-9.94
+2026-12-14,Cloud DNS,Cloud DNS. Публичные DNS-запросы — рекурсивные запросы внешних имен,1m*request,0.1138,0.00,0.00
+2026-12-14,Compute Cloud,Быстрый диск (SSD),gbyte*hour,4752.0000,651.44,-651.44
+2026-12-14,Compute Cloud,"Вычислительные ресурсы обычной ВМ, Intel Ice Lake, 50% vCPU",core*hour,144.0000,760.63,-760.63
+2026-12-14,Compute Cloud,"Вычислительные ресурсы обычной ВМ, Intel Ice Lake, RAM",gbyte*hour,288.0000,671.14,-671.14
+2026-12-14,Container Registry,Container Registry. Хранилище,gbyte*hour,41.3397,1.43,-1.43
+2026-12-14,Key Management Service,Key Management Service. Использование одной версии симметричного ключа,key_version*hour,23.9994,0.79,-0.79
+2026-12-14,Key Management Service,Key Management Service. Криптографические операции,10k*request,0.1539,3.67,-3.67
+2026-12-14,Load Balancer,Network Load Balancer. Сетевой балансировщик нагрузки,hour,24.0000,155.36,-155.36
+2026-12-14,Lockbox Service,Lockbox. Операции с секретом,10k*request,0.0093,0.27,-0.27
+2026-12-14,Lockbox Service,Lockbox. Хранение версии секрета,secret_version*hour,48.0000,9.94,-9.94
+2026-12-14,Managed Service for Kubernetes,"Managed Service for Kubernetes®. Вычислительные ресурсы мастера, RAM",gbyte*hour,192.0000,733.49,-733.49
+2026-12-14,Managed Service for Kubernetes,"Managed Service for Kubernetes®. Вычислительные ресурсы мастера, vCPU",core*hour,48.0000,701.70,-701.70
+2026-12-14,Managed Service for Kubernetes,Managed Service for Kubernetes®. Зональный мастер,master*hour,24.0000,0.00,0.00
+2026-12-14,Managed Service for PostgreSQL,"Managed Service for PostgreSQL. Вычислительные ресурсы хостов, Intel Ice Lake, 100% vCPU",core*hour,48.0000,648.77,-648.77
+2026-12-14,Managed Service for PostgreSQL,"Managed Service for PostgreSQL. Вычислительные ресурсы хостов, Intel Ice Lake, RAM",gbyte*hour,192.0000,696.00,-696.00
+2026-12-14,Managed Service for PostgreSQL,Managed Service for PostgreSQL. Хранилище на сетевых SSD-дисках,gbyte*hour,480.0000,71.88,-71.88
+2026-12-14,Managed Service for Valkey,"Managed Service for Valkey™. Вычислительные ресурсы хостов, Intel Ice Lake, 100% vCPU",core*hour,48.0000,601.54,-601.54
+2026-12-14,Managed Service for Valkey,"Managed Service for Valkey™. Вычислительные ресурсы хостов, Intel Ice Lake, RAM",gbyte*hour,192.0000,636.34,-636.34
+2026-12-14,Managed Service for Valkey,Managed Service for Valkey™. Хранилище на сетевых SSD-дисках,gbyte*hour,384.0000,57.50,-57.50
+2026-12-14,Object Storage,Стандартное хранилище — операции GET,10k*request,0.0010,0.00,0.00
+2026-12-14,Object Storage,Стандартное хранилище — операции HEAD,10k*request,0.0001,0.00,0.00
+2026-12-14,Virtual Private Cloud,Входящий трафик из интернета,gbyte,0.0313,0.00,0.00
+2026-12-14,Virtual Private Cloud,Исходящий трафик,gbyte,0.0161,0.00,0.00
+2026-12-14,Virtual Private Cloud,Исходящий трафик из Object Storage,gbyte,0.0000,0.00,0.00
+2026-12-14,Virtual Private Cloud,Публичный IP-адрес (динамический или статический),fip*hour,48.0000,96.94,-96.94
+2026-12-14,Virtual Private Cloud,Публичный IP-адрес сетевого балансировщика,fip*hour,24.0000,48.47,-48.47
+2026-12-14,Yandex Cloud Logging,Cloud Logging. Запись данных,gbyte,1.9239,0.00,0.00
+2026-12-14,Yandex Cloud Logging,Cloud Logging. Хранение данных,gbyte*hour,11.0636,0.00,0.00
+2026-12-15,Cloud DNS,Cloud DNS. DNS-зона,zone*hour,23.9989,9.94,-9.94
+2026-12-15,Cloud DNS,Cloud DNS. Публичные DNS-запросы — авторитетные запросы,1m*request,0.0083,2.20,-2.20
+2026-12-15,Cloud DNS,Cloud DNS. Публичные DNS-запросы — рекурсивные запросы внешних имен,1m*request,0.0740,0.00,0.00
+2026-12-15,Compute Cloud,Быстрый диск (SSD),gbyte*hour,4752.0000,651.44,-651.44
+2026-12-15,Compute Cloud,"Вычислительные ресурсы обычной ВМ, Intel Ice Lake, 50% vCPU",core*hour,144.0000,760.63,-760.63
+2026-12-15,Compute Cloud,"Вычислительные ресурсы обычной ВМ, Intel Ice Lake, RAM",gbyte*hour,288.0000,671.14,-671.14
+2026-12-15,Container Registry,Container Registry. Хранилище,gbyte*hour,86.4319,2.98,-2.98
+2026-12-15,Key Management Service,Key Management Service. Использование одной версии симметричного ключа,key_version*hour,23.9994,0.79,-0.79
+2026-12-15,Key Management Service,Key Management Service. Криптографические операции,10k*request,0.1608,3.84,-3.84
+2026-12-15,Load Balancer,Network Load Balancer. Обработка входящего трафика балансировщиком,gbyte,0.1563,0.08,-0.08
+2026-12-15,Load Balancer,Network Load Balancer. Сетевой балансировщик нагрузки,hour,24.0000,155.36,-155.36
+2026-12-15,Lockbox Service,Lockbox. Операции с секретом,10k*request,0.0163,0.47,-0.47
+2026-12-15,Lockbox Service,Lockbox. Хранение версии секрета,secret_version*hour,84.5339,17.51,-17.51
+2026-12-15,Managed Service for Kubernetes,"Managed Service for Kubernetes®. Вычислительные ресурсы мастера, RAM",gbyte*hour,192.0000,733.49,-733.49
+2026-12-15,Managed Service for Kubernetes,"Managed Service for Kubernetes®. Вычислительные ресурсы мастера, vCPU",core*hour,48.0000,701.70,-701.70
+2026-12-15,Managed Service for Kubernetes,Managed Service for Kubernetes®. Зональный мастер,master*hour,24.0000,0.00,0.00
+2026-12-15,Managed Service for PostgreSQL,"Managed Service for PostgreSQL. Вычислительные ресурсы хостов, Intel Ice Lake, 100% vCPU",core*hour,48.0000,648.77,-648.77
+2026-12-15,Managed Service for PostgreSQL,"Managed Service for PostgreSQL. Вычислительные ресурсы хостов, Intel Ice Lake, RAM",gbyte*hour,192.0000,696.00,-696.00
+2026-12-15,Managed Service for PostgreSQL,Managed Service for PostgreSQL. Хранилище на сетевых SSD-дисках,gbyte*hour,480.0000,71.88,-71.88
+2026-12-15,Managed Service for Valkey,"Managed Service for Valkey™. Вычислительные ресурсы хостов, Intel Ice Lake, 100% vCPU",core*hour,48.0000,601.54,-601.54
+2026-12-15,Managed Service for Valkey,"Managed Service for Valkey™. Вычислительные ресурсы хостов, Intel Ice Lake, RAM",gbyte*hour,192.0000,636.34,-636.34
+2026-12-15,Managed Service for Valkey,Managed Service for Valkey™. Хранилище на сетевых SSD-дисках,gbyte*hour,384.0000,57.50,-57.50
+2026-12-15,Object Storage,Стандартное хранилище — операции GET,10k*request,0.0070,0.00,0.00
+2026-12-15,Object Storage,Стандартное хранилище — операции HEAD,10k*request,0.0007,0.00,0.00
+2026-12-15,Virtual Private Cloud,Входящий трафик из интернета,gbyte,0.0721,0.00,0.00
+2026-12-15,Virtual Private Cloud,Исходящий трафик,gbyte,0.4201,0.00,0.00
+2026-12-15,Virtual Private Cloud,Исходящий трафик из Object Storage,gbyte,0.0000,0.00,0.00
+2026-12-15,Virtual Private Cloud,Публичный IP-адрес (динамический или статический),fip*hour,48.0000,96.94,-96.94
+2026-12-15,Virtual Private Cloud,Публичный IP-адрес сетевого балансировщика,fip*hour,24.0000,48.47,-48.47
+2026-12-15,Yandex Cloud Logging,Cloud Logging. Запись данных,gbyte,2.1003,0.00,0.00
+2026-12-15,Yandex Cloud Logging,Cloud Logging. Хранение данных,gbyte*hour,28.7139,0.00,0.00
+2026-12-16,Cloud DNS,Cloud DNS. DNS-зона,zone*hour,23.9992,9.94,-9.94
+2026-12-16,Cloud DNS,Cloud DNS. Публичные DNS-запросы — авторитетные запросы,1m*request,0.0037,0.98,-0.98
+2026-12-16,Cloud DNS,Cloud DNS. Публичные DNS-запросы — рекурсивные запросы внешних имен,1m*request,0.0307,0.00,0.00
+2026-12-16,Compute Cloud,Быстрый диск (SSD),gbyte*hour,4752.0000,651.44,-651.44
+2026-12-16,Compute Cloud,"Вычислительные ресурсы обычной ВМ, Intel Ice Lake, 50% vCPU",core*hour,144.0000,760.63,-760.63
+2026-12-16,Compute Cloud,"Вычислительные ресурсы обычной ВМ, Intel Ice Lake, RAM",gbyte*hour,288.0000,671.14,-671.14
+2026-12-16,Container Registry,Container Registry. Хранилище,gbyte*hour,172.9745,5.97,-5.97
+2026-12-16,Key Management Service,Key Management Service. Использование одной версии симметричного ключа,key_version*hour,23.9994,0.79,-0.79
+2026-12-16,Key Management Service,Key Management Service. Криптографические операции,10k*request,0.1642,3.92,-3.92
+2026-12-16,Load Balancer,Network Load Balancer. Обработка входящего трафика балансировщиком,gbyte,0.0100,0.01,-0.01
+2026-12-16,Load Balancer,Network Load Balancer. Сетевой балансировщик нагрузки,hour,24.0000,155.36,-155.36
+2026-12-16,Lockbox Service,Lockbox. Операции с секретом,10k*request,0.0194,0.56,-0.56
+2026-12-16,Lockbox Service,Lockbox. Хранение версии секрета,secret_version*hour,132.6122,27.47,-27.47
+2026-12-16,Managed Service for Kubernetes,"Managed Service for Kubernetes®. Вычислительные ресурсы мастера, RAM",gbyte*hour,192.0000,733.49,-733.49
+2026-12-16,Managed Service for Kubernetes,"Managed Service for Kubernetes®. Вычислительные ресурсы мастера, vCPU",core*hour,48.0000,701.70,-701.70
+2026-12-16,Managed Service for Kubernetes,Managed Service for Kubernetes®. Зональный мастер,master*hour,24.0000,0.00,0.00
+2026-12-16,Managed Service for PostgreSQL,"Managed Service for PostgreSQL. Вычислительные ресурсы хостов, Intel Ice Lake, 100% vCPU",core*hour,48.0000,648.77,-648.77
+2026-12-16,Managed Service for PostgreSQL,"Managed Service for PostgreSQL. Вычислительные ресурсы хостов, Intel Ice Lake, RAM",gbyte*hour,192.0000,696.00,-696.00
+2026-12-16,Managed Service for PostgreSQL,Managed Service for PostgreSQL. Хранилище на сетевых SSD-дисках,gbyte*hour,480.0000,71.88,-71.88
+2026-12-16,Managed Service for Valkey,"Managed Service for Valkey™. Вычислительные ресурсы хостов, Intel Ice Lake, 100% vCPU",core*hour,48.0000,601.54,-601.54
+2026-12-16,Managed Service for Valkey,"Managed Service for Valkey™. Вычислительные ресурсы хостов, Intel Ice Lake, RAM",gbyte*hour,192.0000,636.34,-636.34
+2026-12-16,Managed Service for Valkey,Managed Service for Valkey™. Хранилище на сетевых SSD-дисках,gbyte*hour,384.0000,57.50,-57.50
+2026-12-16,Virtual Private Cloud,Входящий трафик из интернета,gbyte,0.0370,0.00,0.00
+2026-12-16,Virtual Private Cloud,Исходящий трафик,gbyte,0.1784,0.00,0.00
+2026-12-16,Virtual Private Cloud,Публичный IP-адрес (динамический или статический),fip*hour,48.0000,96.94,-96.94
+2026-12-16,Virtual Private Cloud,Публичный IP-адрес сетевого балансировщика,fip*hour,24.0000,48.47,-48.47
+2026-12-16,Yandex Cloud Logging,Cloud Logging. Запись данных,gbyte,2.1920,285.61,-285.61
+2026-12-16,Yandex Cloud Logging,Cloud Logging. Хранение данных,gbyte*hour,48.8071,0.00,0.00
+2026-12-17,Cloud DNS,Cloud DNS. DNS-зона,zone*hour,21.5394,8.92,-8.92
+2026-12-17,Cloud DNS,Cloud DNS. Публичные DNS-запросы — авторитетные запросы,1m*request,0.0039,1.04,-1.04
+2026-12-17,Cloud DNS,Cloud DNS. Публичные DNS-запросы — рекурсивные запросы внешних имен,1m*request,0.0276,0.00,0.00
+2026-12-17,Compute Cloud,Быстрый диск (SSD),gbyte*hour,4231.5350,580.09,-580.09
+2026-12-17,Compute Cloud,"Вычислительные ресурсы обычной ВМ, Intel Ice Lake, 50% vCPU",core*hour,129.0639,681.73,-681.73
+2026-12-17,Compute Cloud,"Вычислительные ресурсы обычной ВМ, Intel Ice Lake, RAM",gbyte*hour,258.1278,601.53,-601.53
+2026-12-17,Container Registry,Container Registry. Хранилище,gbyte*hour,177.6143,6.13,-6.13
+2026-12-17,Key Management Service,Key Management Service. Использование одной версии симметричного ключа,key_version*hour,21.3753,0.71,-0.71
+2026-12-17,Key Management Service,Key Management Service. Криптографические операции,10k*request,0.1467,3.50,-3.50
+2026-12-17,Load Balancer,Network Load Balancer. Обработка входящего трафика балансировщиком,gbyte,0.0118,0.01,-0.01
+2026-12-17,Load Balancer,Network Load Balancer. Сетевой балансировщик нагрузки,hour,21.3169,137.99,-137.99
+2026-12-17,Lockbox Service,Lockbox. Операции с секретом,10k*request,0.0173,0.50,-0.50
+2026-12-17,Lockbox Service,Lockbox. Хранение версии секрета,secret_version*hour,168.0000,34.80,-34.80
+2026-12-17,Managed Service for Kubernetes,"Managed Service for Kubernetes®. Вычислительные ресурсы мастера, RAM",gbyte*hour,171.8267,656.42,-656.42
+2026-12-17,Managed Service for Kubernetes,"Managed Service for Kubernetes®. Вычислительные ресурсы мастера, vCPU",core*hour,42.9567,627.98,-627.98
+2026-12-17,Managed Service for Kubernetes,Managed Service for Kubernetes®. Зональный мастер,master*hour,21.4783,0.00,0.00
+2026-12-17,Managed Service for PostgreSQL,"Managed Service for PostgreSQL. Вычислительные ресурсы хостов, Intel Ice Lake, 100% vCPU",core*hour,42.5006,574.44,-574.44
+2026-12-17,Managed Service for PostgreSQL,"Managed Service for PostgreSQL. Вычислительные ресурсы хостов, Intel Ice Lake, RAM",gbyte*hour,170.0022,616.26,-616.26
+2026-12-17,Managed Service for PostgreSQL,Managed Service for PostgreSQL. Хранилище на сетевых SSD-дисках,gbyte*hour,425.0056,63.64,-63.64
+2026-12-17,Managed Service for Valkey,"Managed Service for Valkey™. Вычислительные ресурсы хостов, Intel Ice Lake, 100% vCPU",core*hour,42.5006,532.62,-532.62
+2026-12-17,Managed Service for Valkey,"Managed Service for Valkey™. Вычислительные ресурсы хостов, Intel Ice Lake, RAM",gbyte*hour,170.0022,563.44,-563.44
+2026-12-17,Managed Service for Valkey,Managed Service for Valkey™. Хранилище на сетевых SSD-дисках,gbyte*hour,340.0044,50.91,-50.91
+2026-12-17,Virtual Private Cloud,Входящий трафик из интернета,gbyte,0.0676,0.00,0.00
+2026-12-17,Virtual Private Cloud,Исходящий трафик,gbyte,0.3183,0.00,0.00
+2026-12-17,Virtual Private Cloud,Публичный IP-адрес (динамический или статический),fip*hour,42.7061,86.25,-86.25
+2026-12-17,Virtual Private Cloud,Публичный IP-адрес сетевого балансировщика,fip*hour,21.3531,43.13,-43.13
+2026-12-17,Yandex Cloud Logging,Cloud Logging. Запись данных,gbyte,1.9738,380.65,-380.65
+2026-12-17,Yandex Cloud Logging,Cloud Logging. Хранение данных,gbyte*hour,51.9203,0.00,0.00
