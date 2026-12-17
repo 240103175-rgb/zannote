@@ -209,6 +209,8 @@ class AnswerOut(BaseModel):
 
 class AnswerList(BaseModel):
     items: list[AnswerOut]
+    # true when older answers exist: ask again with `before` = the last item's id (#367)
+    has_more: bool = False
 
 
 class PublishOut(BaseModel):
