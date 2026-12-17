@@ -42,6 +42,7 @@ from app.core.telemetry import configure_logging, configure_tracing
 from app.db import get_engine
 
 log = structlog.get_logger()
+_UNLOGGED_ROUTES = frozenset({"/healthz", "/readyz", "/metrics"})
 HTTP_LATENCY = Histogram(
     "zn_http_request_duration_seconds",
     "HTTP latency (RED)",
@@ -138,9 +139,20 @@ def create_app() -> FastAPI:
         response = await call_next(request)
         route = request.scope.get("route")
         path = getattr(route, "path", "unmatched")
-        HTTP_LATENCY.labels(request.method, path, str(response.status_code)).observe(
-            time.perf_counter() - start
-        )
+        elapsed = time.perf_counter() - start
+        HTTP_LATENCY.labels(request.method, path, str(response.status_code)).observe(elapsed)
+        if path not in _UNLOGGED_ROUTES:
+            # One JSON line per request with the trace id, so Loki joins to Tempo (#448).
+            # The route template is logged, never the raw path (ids, slugs) or the query.
+            ctx = trace.get_current_span().get_span_context()
+            log.info(
+                "http_request",
+                method=request.method,
+                route=path,
+                status=response.status_code,
+                duration_ms=round(elapsed * 1000, 1),
+                **({"trace_id": format(ctx.trace_id, "032x")} if ctx.is_valid else {}),
+            )
         return response
 
     @app.exception_handler(CircuitOpenError)
