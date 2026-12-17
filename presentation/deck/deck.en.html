@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ZanNote — project defense</title>
+<!--
+  Source of presentation/final_presentation.en.pdf: 7-minute defense, 4 speakers, 12 slides, strictly in the order of Part A (product → architecture and AI process → one-feature demo → infrastructure and load).
+  Speaker names: edit the SPEAKERS map at the bottom (one place). Script: presentation/SPEAKER_SCRIPT.en.md. English copy of deck.html (#482): keep the two in step.
+  Rebuild: cd presentation/deck && node build.mjs deck.en.html final_presentation.en.pdf
+  Every number on a slide has a source in its footer. Detailed compliance tables live in
+  presentation/product-info.md, dev-info.md and infra-info.md, not here.
+  <span class="todo">…</span> marks a number that still needs evidence; the build counts them.
+-->
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  :root {
+    --ink:#13261f; --muted:#5d6f68; --line:#d9e4df; --canvas:#f5f8f6; --card:#ffffff;
+    --em-900:#0f2e25; --em-800:#16402f; --em-700:#1d5a43; --em-600:#227055; --em-500:#2f8f74;
+    --em-200:#bfe3d5; --em-100:#e3f2ec; --mint:#9fd8c4; --amber:#b7791f; --amber-soft:#fbf3e4;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { font: 19px/1.42 "Helvetica Neue", Arial, sans-serif; color: var(--ink); }
+  .slide { width: 1280px; height: 720px; padding: 52px 72px 56px; position: relative; overflow: hidden;
+           page-break-after: always; background: var(--canvas); display: flex; flex-direction: column; }
+  .slide:last-child { page-break-after: auto; }
+  .slide::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 8px; background: var(--em-600); }
+  .kicker { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--em-600); font-weight: 700; margin: 0 0 8px; }
+  h1, h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 700; margin: 0 0 20px; line-height: 1.12; color: var(--em-900); }
+  h1 { font-size: 62px; } h2 { font-size: 36px; }
+  h3 { margin: 0 0 8px; font-size: 18px; color: var(--em-800); }
+  p { margin: 0 0 10px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 15px; }
+  .foot { position: absolute; left: 72px; right: 72px; bottom: 20px; font-size: 12px; color: var(--muted);
+          display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 8px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; flex: 1; min-height: 0; align-items: start; }
+  .grid-img { display: grid; grid-template-columns: 1.5fr 1fr; gap: 32px; flex: 1; min-height: 0; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; align-items: start; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 22px; }
+  .card.em { background: var(--em-100); border-color: var(--em-200); }
+  ul { margin: 0; padding-left: 20px; } li { margin: 0 0 7px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+  .stat b { display: block; font-family: Georgia, serif; font-size: 38px; color: var(--em-700); line-height: 1.05; margin-bottom: 6px; }
+  .stat span { font-size: 14px; color: var(--muted); display: block; line-height: 1.3; }
+  .imgbox { min-height: 0; display: flex; align-items: center; justify-content: center; }
+  img.shot { max-width: 100%; max-height: 100%; object-fit: contain; display: block; border: 1px solid var(--line);
+             border-radius: 10px; box-shadow: 0 8px 28px rgba(15,46,37,.12); background: #fff; }
+  img.diagram { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+  .tag { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 700; letter-spacing: .04em; }
+  .tag.v { background: var(--em-100); color: var(--em-700); }
+  .tag.e { background: var(--amber-soft); color: var(--amber); }
+  .title { background: var(--em-900); color: #fff; justify-content: center; }
+  .title::before { background: var(--mint); }
+  .title .kicker { color: var(--mint); }
+  .title h1 { color: #fff; max-width: 1060px; }
+  .title p { font-size: 22px; color: #d3e8df; max-width: 960px; }
+  .steps { display: flex; gap: 10px; align-items: stretch; }
+  .steps > div { flex: 1; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 15px; position: relative; }
+  .steps > div b { display: block; color: var(--em-700); font-size: 16px; margin-bottom: 4px; }
+  .steps > div:not(:last-child)::after { content: "→"; position: absolute; right: -12px; top: 40%; color: var(--em-500); font-weight: 700; }
+  .bar { display: grid; grid-template-columns: 200px 1fr 70px; align-items: center; gap: 12px; margin: 0 0 10px; font-size: 15px; }
+  .bar .track { height: 22px; background: var(--em-100); border-radius: 6px; overflow: hidden; }
+  .bar .fill { height: 100%; background: var(--em-500); border-radius: 6px; }
+  .bar .val { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--em-800); text-align: right; }
+  .tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .tier { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .tier.pro { border: 2px solid var(--em-500); }
+  .tier b { font-family: Georgia, serif; font-size: 26px; color: var(--em-800); display: block; }
+  .tier small { color: var(--muted); font-size: 13px; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; background: var(--card); border-radius: 12px; overflow: hidden; }
+  th, td { border-bottom: 1px solid var(--line); padding: 8px 12px; text-align: left; vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); background: #fafcfb; }
+  .num { font-variant-numeric: tabular-nums; }
+  .todo { background: #fff3cd; border: 1px dashed #c98a00; color: #6b4a00; border-radius: 6px; padding: 0 6px; font-size: .85em; }
+  mark { background: #ffe9a8; padding: 0 3px; border-radius: 3px; }
+  .callout { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 11px; font-size: 16px; }
+  .callout i { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--em-600); color: #fff;
+               font-style: normal; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+
+  /* speakers (#480) */
+  .spk { position: absolute; top: 22px; right: 28px; display: flex; align-items: center; gap: 8px; font-size: 13px; z-index: 2;
+         color: var(--muted); background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px 4px 4px; }
+  .spk i { width: 22px; height: 22px; border-radius: 50%; color: #fff; font-style: normal; font-weight: 700; font-size: 12px;
+           display: flex; align-items: center; justify-content: center; }
+  .spk[data-s="1"] i, .team .t1 i { background: #227055; } .spk[data-s="2"] i, .team .t2 i { background: #1f7a8c; }
+  .spk[data-s="3"] i, .team .t3 i { background: #b7791f; } .spk[data-s="4"] i, .team .t4 i { background: #5b4b8a; }
+  .title .spk { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.18); color: #d3e8df; }
+  .team { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 30px; max-width: 1136px; }
+  .team > div { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); border-radius: 14px; padding: 14px 16px; }
+  .team i { width: 26px; height: 26px; border-radius: 50%; color: #fff; font-style: normal; font-weight: 700; font-size: 13px;
+            display: inline-flex; align-items: center; justify-content: center; margin-right: 8px; }
+  .team b { color: #fff; font-size: 16px; } .team p { font-size: 14px !important; color: #a9c7bb !important; margin: 8px 0 0; }
+  .gallery { display: grid; gap: 16px; flex: 1; min-height: 0; align-items: stretch; }
+  .gallery figure { margin: 0; display: flex; flex-direction: column; min-height: 0; }
+  .gallery figure .imgbox { flex: 0 1 auto; }
+  .gallery img.shot { max-height: 470px; }
+  .stack { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+  .stack img.shot { max-height: 205px; }
+  .gallery figcaption { font-size: 14px; color: var(--ink); margin-top: 8px; line-height: 1.3; }
+  .gallery figcaption b { color: var(--em-700); }
+  .quote { border-left: 4px solid var(--em-500); padding: 6px 12px; margin: 0 0 10px; background: var(--em-100); border-radius: 0 8px 8px 0; font-size: 15px; }
+  .quote small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  img.phone { border-radius: 18px; }
+  .vsteps > div { position: relative; padding: 0 0 12px 22px; font-size: 15px; border-left: 2px solid var(--em-200); margin-left: 6px; }
+  .vsteps > div::before { content: ""; position: absolute; left: -7px; top: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--em-500); }
+  .vsteps > div:last-child { border-left-color: transparent; }
+  .vsteps b { display: block; color: var(--em-700); font-size: 16px; }
+  .flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+  .flow > div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 14px 16px; font-size: 14px; line-height: 1.38; position: relative; }
+  .flow > div:not(:last-child)::after { content: "→"; position: absolute; right: -13px; top: 22px; color: var(--em-500); font-weight: 700; font-size: 18px; }
+  .flow em { font-style: normal; display: inline-flex; width: 24px; height: 24px; border-radius: 50%; background: var(--em-600); color: #fff; font-weight: 700; font-size: 13px; align-items: center; justify-content: center; margin-right: 6px; }
+  .flow > div > b:first-of-type { font-size: 17px; color: var(--em-800); display: inline; }
+  .flow > div > b:first-of-type::after { content: ""; display: block; margin-bottom: 8px; }
+  tr.muted td { color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- 0. Title · speaker 1 -->
+<section class="slide title">
+  <div class="spk" data-s="1"></div>
+  <p class="kicker">Final project · AI-Native Production Engineering</p>
+  <h1>ZanNote — contract review against Kazakhstan law</h1>
+  <p>Upload a contract: every clause gets a finding, and every finding links to a specific article of the law.</p>
+  <p style="margin-top:14px;font-size:17px;color:var(--mint)">zannote.kz · github.com/240103175-rgb/zannote</p>
+  <div class="team">
+    <div class="t1"><i>1</i><b data-name="1"></b><p>Part 1 · Product: idea, validation, results</p></div>
+    <div class="t2"><i>2</i><b data-name="2"></b><p>Part 2 · Application architecture<br>Part 3 · One-feature demo</p></div>
+    <div class="t3"><i>3</i><b data-name="3"></b><p>Part 2 · AI-native development process</p></div>
+    <div class="t4"><i>4</i><b data-name="4"></b><p>Part 4 · Infrastructure and load 1K → 100K</p></div>
+  </div>
+</section>
+
+<!-- 1. Origin · speaker 1 -->
+<section class="slide">
+  <div class="spk" data-s="1"></div>
+  <p class="kicker">Part 1 · Product · origin</p>
+  <h2>From “NotebookLM for laws” to contract review</h2>
+  <div class="grid-img" style="grid-template-columns:1fr 1.3fr">
+    <div>
+      <div class="vsteps">
+        <div><b>11.12 · Idea</b>People who work with Kazakhstan law spend hours finding the right article, and general chatbots cite articles that do not exist. v0: a notebook with laws from adilet.zan.kz and cited answers</div>
+        <div><b>12.12 · Finding</b>adilet already offers a free government AI assistant for general questions about the law</div>
+        <div><b>13.12 · gstack CEO review</b>SCOPE REDUCTION mode: one workflow where a general assistant does not help — reviewing <i>your own</i> contract</div>
+        <div><b>Now</b>Every clause → finding → article of the law. Decisions, versions, export</div>
+      </div>
+    </div>
+    <div class="imgbox"><img class="shot" src="assets/landing-en.jpg" alt="zannote.kz home page"></div>
+  </div>
+  <div class="foot"><span>docs/product/office-hours.md · ceo-review.md · docs/adr/0007 · zannote.kz (screenshot 17.12)</span><span class="pg"></span></div>
+</section>
+
+<!-- 2. Validation approach · speaker 1 -->
+<section class="slide">
+  <div class="spk" data-s="1"></div>
+  <p class="kicker">Part 1 · Product · validation approach</p>
+  <h2>gstack, the Mom Test and AI-era experiments</h2>
+  <div class="grid3">
+    <div class="card">
+      <h3>gstack: 4 reviews</h3>
+      <ul class="small">
+        <li><b>Office hours and CEO:</b> narrowed the product to contract review</li>
+        <li><b>Design:</b> the article link did not respond to taps on phones — fixed through failing tests</li>
+        <li><b>Eng:</b> quota was charged for failed reviews; reviews could hang — fixed</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Mom Test: practitioner interviews</h3>
+      <div class="quote">“I read it myself and passed it to the lawyer”<small>P01, accountant</small></div>
+      <div class="quote">“It takes a very long time”<small>P02, commercial director</small></div>
+      <ul class="small">
+        <li>We talked to people who review contracts themselves: an accountant, a commercial director and others; over Telegram and Google Meet</li>
+        <li>Takeaway: review ends up with a lawyer and takes a lot of time</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>AI-era experiments</h3>
+      <ul class="small">
+        <li><b>Anti-wrapper:</b> 12 steps of working with a contract; from step 6 (decisions, versions, export, team) a chat cannot cope</li>
+        <li><b>LLM benchmark:</b> 32 contracts on prod with real Gemini</li>
+        <li><b>Fake door:</b> live pricing page and Polar checkout (sandbox)</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>docs/product/*-review.md · cusdev-log.md · cusdev-notes-ru.md · anti-wrapper.md · docs/qa/legal-bench/</span><span class="pg"></span></div>
+</section>
+
+<!-- 3. Results · speaker 1 -->
+<section class="slide">
+  <div class="spk" data-s="1"></div>
+  <p class="kicker">Part 1 · Product · results</p>
+  <h2>What we measured on 17.12</h2>
+  <div class="grid2">
+    <div class="card">
+      <h3>Users on prod <span class="tag v">read-only</span></h3>
+      <p class="small muted">Team, test and course accounts excluded</p>
+      <div class="bar"><span>Visits</span><div class="track"><div class="fill" style="width:100%"></div></div><span class="val">30</span></div>
+      <div class="bar"><span>Sign-ups</span><div class="track"><div class="fill" style="width:20%"></div></div><span class="val">6</span></div>
+      <div class="bar"><span>Got a result</span><div class="track"><div class="fill" style="width:13.3%"></div></div><span class="val">4</span></div>
+      <div class="bar"><span>Reviewed a contract</span><div class="track"><div class="fill" style="width:6.7%"></div></div><span class="val">2</span></div>
+      <p class="small" style="margin-top:6px"><b>67 %</b> of sign-ups got a result: a contract review or an answer that cites an article.</p>
+    </div>
+    <div>
+      <div class="grid2" style="gap:12px;margin-bottom:14px;flex:none">
+        <div class="stat"><b>37 / 37</b><span>citations in the benchmark exist — no invented articles</span></div>
+        <div class="stat"><b>0.87 / 0.81</b><span>precision and recall of violation detection (automated scoring against a reference labelling)</span></div>
+      </div>
+      <div class="card">
+        <h3>3 “feedback → prod” cycles in one day</h3>
+        <div class="bar" style="grid-template-columns:150px 1fr 80px"><span>#414 Positioning</span><div class="track"><div class="fill" style="width:34.9%"></div></div><span class="val">38 min</span></div>
+        <div class="bar" style="grid-template-columns:150px 1fr 80px"><span>#405 Mobile header</span><div class="track"><div class="fill" style="width:56.9%"></div></div><span class="val">1 h 02</span></div>
+        <div class="bar" style="grid-template-columns:150px 1fr 80px"><span>#404 Undo a decision</span><div class="track"><div class="fill" style="width:100%"></div></div><span class="val">1 h 49</span></div>
+        <p class="small muted" style="margin:0">From issue to prod release, with tests, on product-owner feedback.</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>docs/product/user-metrics-2026-12-17.md · feedback-to-ship.md · docs/qa/legal-bench/LEGAL_BENCHMARK.md</span><span class="pg"></span></div>
+</section>
+
+<!-- 4. Architecture · speaker 2 -->
+<section class="slide">
+  <div class="spk" data-s="2"></div>
+  <p class="kicker">Part 2 · Application architecture</p>
+  <h2>Cite or refuse: no finding without a source</h2>
+  <div class="grid-img">
+    <div class="imgbox"><img class="diagram" src="../diagrams/1-application.png" alt="Application architecture"></div>
+    <div class="small">
+      <ul>
+        <li><b>Next.js 15 → FastAPI.</b> The contract is OpenAPI 3.1 (105 operations); the TS client is generated, and CI fails on drift</li>
+        <li><b>Data:</b> PostgreSQL + pgvector; background jobs run in an arq worker on Valkey</li>
+        <li><b>Search:</b> split by article / paragraph → vector + full-text → RRF → citation validator</li>
+        <li><b>Contract review:</b> clauses → a rule per clause → calculations without the LLM → Gemini assessment → the same validator. LLM failure = “not checked”</li>
+        <li><b>External APIs:</b> Gemini, Google OAuth, Polar, Telegram — timeouts, retries with jitter, circuit breaker</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>docs/specs/ARCHITECTURE.md · docs/specs/openapi.yaml · docs/adr/ (8 ADRs)</span><span class="pg"></span></div>
+</section>
+
+<!-- 5. AI-native pipeline · speaker 3 -->
+<section class="slide">
+  <div class="spk" data-s="3"></div>
+  <p class="kicker">Part 2 · AI-native development process</p>
+  <h2>Specs → Skills → Orchestrator → QA → Mobile / CI-CD</h2>
+  <div class="flow">
+    <div><em>1</em><b>Specs</b>PRD, ARCHITECTURE, DATA_MODEL, ACCEPTANCE, openapi.yaml, 8 ADRs. <b>AGENTS.md</b>: rules and commands for the agent</div>
+    <div><em>2</em><b>Skills</b>19 external, pinned by SHA; 16 applied to real tasks. 3 of our own: contract-drift, invariants, red-team</div>
+    <div><em>3</em><b>Orchestrator</b>intake and validator → PM → eng review → TDD → dev in a git worktree. Budget: 4 iterations · 400k tokens · $3</div>
+    <div><em>4</em><b>QA</b>dev ⇄ QA + red-team; ruff, mypy, eslint, tsc, contract, evals, e2e, gitleaks, semgrep, Trivy</div>
+    <div><em>5</em><b>Mobile / CI-CD</b>Telegram → issue; PR → CI → auto-DEV → human approval → canary to prod</div>
+  </div>
+  <div style="margin-top:16px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 10px"><img class="diagram" src="../diagrams/2-ai-pipeline.png" alt="Orchestrator graph" style="width:100%"></div>
+  <div class="grid3" style="margin-top:14px">
+    <div class="stat"><b>247 · 112 · 33</b><span>automated tests: API, web, agents. Plus Playwright e2e on every PR</span></div>
+    <div class="stat"><b>Issue → PR</b><span>every change: labelled issue → PR “Closes #n” → green CI; pushing to main is blocked</span></div>
+    <div class="stat"><b>#429 → #430</b><span>example: the differential-review skill found a billing bug, fixed through a failing test</span></div>
+  </div>
+  <div class="foot"><span>AGENTS.md · agents/orchestrator · .claude/skills · docs/agents/SKILLS_INVENTORY.md · .github/workflows/</span><span class="pg"></span></div>
+</section>
+
+<!-- 6. Phone → dev · speaker 3 -->
+<section class="slide">
+  <div class="spk" data-s="3"></div>
+  <p class="kicker">Part 2 · Mobile → dev · live runs on 17.12</p>
+  <h2>A task from the phone: Telegram → validator → issue</h2>
+  <div class="gallery" style="grid-template-columns:1fr 1fr 1.15fr">
+    <figure><div class="imgbox"><img class="shot" src="assets/phone-run-05610acd46a2.png" alt="Run 05610acd46a2"></div>
+      <figcaption><b>23:29 — rejected</b> by a PRD rule: new features only after interviews confirm them</figcaption></figure>
+    <figure><div class="imgbox"><img class="shot" src="assets/phone-run-dc1f007dc7cf.png" alt="Run dc1f007dc7cf"></div>
+      <figcaption><b>23:31 — rejected:</b> internal tooling outside the product; the bot gave a reason code</figcaption></figure>
+    <div>
+      <figure style="margin-bottom:14px"><img class="shot" src="assets/phone-run-da5a14db59e9.png" alt="Run da5a14db59e9" style="width:100%">
+        <figcaption><b>23:33 — accepted:</b> the bot created issue #475 and started the spec</figcaption></figure>
+      <div class="card em">
+        <p class="small" style="margin:0">The first run at 23:23 failed: we found a storage bug and fixed it through a failing test (#471 → #472). Rejections happened <b>before</b> any dev tokens were spent — the budget is protected.</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>presentation/dev-info.md · presentation/evidence/ · @zannote_dev_bot · #473 #475</span><span class="pg"></span></div>
+</section>
+
+<!-- 7. Demo · speaker 2 -->
+<section class="slide">
+  <div class="spk" data-s="2"></div>
+  <p class="kicker">Part 3 · One-feature demo</p>
+  <h2>Contract review</h2>
+  <div class="grid-img">
+    <div class="imgbox"><img class="shot" src="assets/studio-overview.png" alt="Contract review on prod"></div>
+    <div>
+      <p class="small muted" style="margin-bottom:14px">Live on zannote.kz, ≈ 70 s. The contract is uploaded in advance: no sign-in, no menus. The contract and UI are in Russian.</p>
+      <div class="callout"><i>1</i><div><b>Risk overview:</b> findings, critical clauses, clauses without a rule, a map by section</div></div>
+      <div class="callout"><i>2</i><div><b>Violation in the text:</b> clause 2.1, “six-day week, 09:00–19:00”</div></div>
+      <div class="callout"><i>3</i><div><b>Calculation and article:</b> 57 h a week against a 40 h limit; Art. 68 of the Labour Code opens alongside</div></div>
+      <div class="callout"><i>4</i><div><b>Decision:</b> accept the fix — it is saved; export the corrected contract</div></div>
+    </div>
+  </div>
+  <div class="foot"><span>docs/qa/prod-2026-12-17/ · apps/web/e2e/ (the flow is tested on every PR)</span><span class="pg"></span></div>
+</section>
+
+<!-- 8. Demo backup · speaker 2 -->
+<section class="slide">
+  <div class="spk" data-s="2"></div>
+  <p class="kicker">Part 3 · Demo · steps 3–4 up close</p>
+  <h2>You can verify every finding yourself</h2>
+  <div class="gallery" style="grid-template-columns:1fr 1fr 1.25fr">
+    <figure><div class="imgbox"><img class="shot" src="assets/finding-detail.jpg" alt="Finding with a calculation"></div>
+      <figcaption><b>Computed by code, not the model:</b> 9.5 h × 6 days = 57 h against a 40 h limit</figcaption></figure>
+    <figure><div class="imgbox"><img class="shot" src="assets/law-panel.jpg" alt="The law alongside"></div>
+      <figcaption><b>The article alongside:</b> the quote is found in the stored text of the law</figcaption></figure>
+    <figure><div class="imgbox"><img class="shot" src="assets/export-menu.jpg" alt="Export menu"></div>
+      <figcaption><b>Result:</b> the corrected contract and a report in DOCX and PDF</figcaption></figure>
+  </div>
+  <div class="foot"><span>docs/qa/prod-2026-12-17/364-finding-detail.png · 364-law-panel.png · export-menu.png</span><span class="pg"></span></div>
+</section>
+
+<!-- 9. Infrastructure · speaker 4 -->
+<section class="slide">
+  <div class="spk" data-s="4"></div>
+  <p class="kicker">Part 4 · Infrastructure</p>
+  <h2>Yandex Cloud kz1 · Kubernetes · Terraform</h2>
+  <div class="grid-img">
+    <div class="imgbox"><img class="diagram" src="../diagrams/3-infrastructure.png" alt="Infrastructure"></div>
+    <div class="small">
+      <ul>
+        <li><b>kz1:</b> a .kz domain must point to an IP in Kazakhstan (ADR-0003)</li>
+        <li><b>Terraform:</b> all infrastructure as code; Managed K8s, PostgreSQL + Odyssey, Valkey, Lockbox</li>
+        <li><b>Security:</b> SSL Labs A+, HSTS, CSP, ModSecurity, rate limits, Trivy, keyless OIDC</li>
+        <li><b>CI/CD:</b> Argo CD, canary with auto-rollback; DEV and prod are separated</li>
+        <li><b>OTel:</b> traces, metrics and logs share one trace_id; API p95 on prod is 22 ms</li>
+        <li><b>Reliability:</b> AI on-call (read-only); in a DEV drill the pod recovered in 11.6 s; postmortem of a real incident</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>infra/ · docs/infra/tls-proof.md · docs/infra/evidence/ · docs/infra/postmortem-01.md</span><span class="pg"></span></div>
+</section>
+
+<!-- 10. Load 1K → 100K · speaker 4 -->
+<section class="slide">
+  <div class="spk" data-s="4"></div>
+  <p class="kicker">Part 4 · Load 1K → 100K</p>
+  <h2>k6 + real Chromium: where it breaks and what we did</h2>
+  <div class="grid2" style="grid-template-columns:1.15fr 1fr">
+    <div>
+      <table>
+        <tr><th>Tier</th><th>Target RPS</th><th>RPS</th><th>Read p95</th><th>Errors</th></tr>
+        <tr><td>1K</td><td class="num">≈ 12</td><td class="num">16.0</td><td class="num">316 ms</td><td class="num">0.00 %</td></tr>
+        <tr><td><b>5K</b></td><td class="num">≈ 60</td><td class="num">51.7</td><td class="num"><b>7.47 s</b></td><td class="num">0.39 %</td></tr>
+        <tr class="muted"><td>10K</td><td class="num">≈ 120</td><td colspan="3">scenario and thresholds ready — runs on a dedicated node</td></tr>
+        <tr class="muted"><td style="white-space:nowrap">25K–100K</td><td class="num" style="white-space:nowrap">300–1 200</td><td colspan="3">ready in code — runs via k6-operator in the cluster</td></tr>
+      </table>
+      <p class="small" style="margin-top:10px">10 % of users active at once (Little’s law). LCP p75: 1.28 s (1K), 1.10 s (5K). LLM in test mode, $0.</p>
+    </div>
+    <div>
+      <div class="card em" style="margin-bottom:12px">
+        <h3>Breaking point — 5K</h3>
+        <p class="small" style="margin:0">Not the database (connections 17 → 90, within the pooler), but the CPU of the single 2 vCPU node shared by prod and DEV. HPA requested pods; they stayed Pending on the cloud quota.</p>
+      </div>
+      <div class="card">
+        <h3>Optimizations</h3>
+        <ul class="small">
+          <li><b>#88:</b> uvicorn keep-alive 5 → 75 s — dropped connections at 1K (local): 10 → 0</li>
+          <li><b>#191, #195:</b> trimmed DEV requests, Recreate rollout — room for prod pods</li>
+          <li><b>Next:</b> a separate DEV node, more nodes and quota, k6-operator for 25K+</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>docs/load-testing/REPORT.md · load-testing/hybrid.js · run 49498622357</span><span class="pg"></span></div>
+</section>
+
+<!-- 11. Close + Q&A · speaker 1 -->
+<section class="slide title">
+  <div class="spk" data-s="1"></div>
+  <p class="kicker">Summary</p>
+  <h1 style="font-size:50px">Contract review in minutes — and every finding backed by an article of the law</h1>
+  <p>Thank you! Happy to take questions. Each of us answers for their part:</p>
+  <div class="team" style="margin-top:18px">
+    <div class="t1"><i>1</i><b data-name="1"></b><p>Customers, interviews, users, pricing, unit economics</p></div>
+    <div class="t2"><i>2</i><b data-name="2"></b><p>Contract review, citations, API, frontend, payments</p></div>
+    <div class="t3"><i>3</i><b data-name="3"></b><p>Orchestrator, skills, Telegram bot, budgets, benchmark</p></div>
+    <div class="t4"><i>4</i><b data-name="4"></b><p>Cloud, Terraform, monitoring, load, costs</p></div>
+  </div>
+</section>
+
+<script>
+  // Speaker names: put each person's name here; it updates every slide.
+  const SPEAKERS = {
+    1: "Product & Growth",
+    2: "Full-Stack & API",
+    3: "AI & Agents",
+    4: "Platform & SRE",
+  };
+  document.querySelectorAll(".spk").forEach((el) => {
+    const n = el.dataset.s;
+    el.innerHTML = `<i>${n}</i><span>${SPEAKERS[n]}</span>`;
+  });
+  document.querySelectorAll("[data-name]").forEach((el) => { el.textContent = SPEAKERS[el.dataset.name]; });
+  const slides = document.querySelectorAll("section.slide");
+  slides.forEach((s, i) => { const pg = s.querySelector(".pg"); if (pg) pg.textContent = `${i} / ${slides.length - 1}`; });
+</script>
+
+</body>
+</html>

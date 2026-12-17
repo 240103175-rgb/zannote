@@ -4,6 +4,8 @@ The deck follows the course's Part A order: product → application architecture
 
 The full spoken text with timings, and the Q&A cheat sheet with exact numbers, are in [`SPEAKER_SCRIPT.ru.md`](SPEAKER_SCRIPT.ru.md). Source: `deck/deck.html`, built into `final_presentation.pdf`.
 
+The English version has the same 12 slides: `deck/deck.en.html`, built into `final_presentation.en.pdf`, with the script in [`SPEAKER_SCRIPT.en.md`](SPEAKER_SCRIPT.en.md).
+
 | # | Slide | Part A section | Speaker | Time | Visual |
 |---|---|---|---|---|---|
 | 0 | Title and team | — | 1 Product | 0:10 | four roles |
