@@ -18,8 +18,8 @@ This report is built from `docs/qa/UNIVERSITY_REQUIREMENTS_AUDIT.md`. The audit 
 |---|---|---|---|---|---|---|
 | Product (30) | 13 | 2 | 9 | 2 | 12.9 | **11** |
 | Development (40) | 23 | 16 | 6 | 1 | 32.0 | **30** |
-| Infrastructure (30) | 20 | 13 | 6 | 1 | 23.1 | **21** |
-| **Total** | 56 | | | | 68.0 | **62 / 100** |
+| Infrastructure (30) | 20 | 14 | 5 | 1 | 24.0 | **22** |
+| **Total** | 56 | | | | 68.9 | **63 / 100** |
 
 
 ## Market validation methods (the six approved methods)
@@ -61,7 +61,7 @@ Three cycles of under 2 h each, from issue to production, with tests: `docs/prod
 | Phone alert < 2 min (O3, A4) | Alertmanager's Telegram token is a placeholder | `gh secret set ONCALL_TG_TOKEN -R 240103175-rgb/zannote`, then run `oncall-repair` and the alert drill |
 | Backup restore (O6) | Needs a paid temporary cluster | Approve the budget, then `scripts/evidence/restore_drill.sh` |
 | Load 10K–100K (I14) | Cluster capacity and budget | Approve the bigger node pool and the test window |
-| Unit economics, FinOps (P12, I13) | No billing access from CI | Export monthly spend from the Yandex Cloud billing console |
+| Unit economics (P12) | Billing received 17.12 (I13 done); conversion and usage are still assumptions | Real paying users |
 | Anti-wrapper LLM side-by-side | No LLM budget left | Approve a small budget (≈ 100 requests) |
 ## Part 1 — Product (30)
 
@@ -78,7 +78,7 @@ Three cycles of under 2 h each, from issue to production, with tests: `docs/prod
 | P9 | Pricing experiments | **PARTIAL** | see audit row (audit P9) | repo docs + GitHub API | Run a fake-door or price test with real visitors | yes |
 | P10 | Feedback → ship cycles | **PARTIAL** | `presentation/product-info.md`; #404 #405 #406 #408 #414 (audit P10) | repo docs + GitHub API | Record ≥ 2 user-feedback → PR cycles | yes |
 | P11 | ≥ 3 AI-era validation methods with evidence | **PARTIAL** | `EXPERT_REVIEW.csv`, `anti-wrapper.md`, `benchmark-vs-adilet.md`, `concierge-pilot.md`; #417 (audit P11) | repo docs + GitHub API | Run `benchmark-vs-adilet.md` by hand (free, about 1 h) and get one lawyer to fill `EXPERT_REVIEW.csv` | yes |
-| P12 | Unit economics | **PARTIAL** | `docs/product/unit-economics.md`, `unit_economics.py` (audit P12) | repo docs + GitHub API | Fill infra ₸/month from the Yandex billing console (owner access), then rerun the script | yes (billing access) |
+| P12 | Unit economics | **PARTIAL** | `docs/product/financial-model.md`, `docs/infra/finops/`; #476 (audit P12) | billing export + labelled model | Real conversion and usage data | yes |
 | P13 | Positioning: an independent workspace, not an adilet wrapper | **COMPLETE** | #414 #418 (audit P13) | repo docs + GitHub API | — | no |
 
 ## Part 2 — Development (40)
@@ -125,7 +125,7 @@ Three cycles of under 2 h each, from issue to production, with tests: `docs/prod
 | I10 | Managed PostgreSQL, Odyssey pooler, Valkey | **COMPLETE** | see audit row (audit I10) | live cluster via CI (platform-evidence) / Terraform | — | no |
 | I11 | Queues and safe migrations | **COMPLETE** | `migrate-job.yaml` (audit I11) | live cluster via CI (platform-evidence) / Terraform | — | no |
 | I12 | CI/CD and rollback | **COMPLETE** | #412 (audit I12) | live cluster via CI (platform-evidence) / Terraform | — | no |
-| I13 | FinOps and budget alert | **PARTIAL** | `finops.md`, `infra/billing/budget.json` (audit I13) | live cluster via CI (platform-evidence) / Terraform | Fill from the billing console | yes |
+| I13 | FinOps and budget alert | **COMPLETE** | `docs/infra/finops/billing-2026-12-13_17.md`, sanitized CSV; #476 (audit I13) | owner's billing export + Terraform | — | no |
 | I14 | Load 1K → 100K | **PARTIAL** | `docs/load-testing/REPORT.md` (audit I14) | live cluster via CI (platform-evidence) / Terraform | Raise `apps_nodes` and the compute quota (costs money and needs authorization), then rerun 5K → 10K | budget |
 | O1 | OTel traces, metrics, logs, correlation | **COMPLETE** | `GET /v1/library`, `docs/infra/evidence/`; #448; run 50105477463 (audit O1) | live cluster via CI (platform-evidence) / Terraform | — | no |
 | O2 | RED/USE dashboards, Grafana protected | **COMPLETE** | `02-use-prod.png`, `03-k8s-pods-prod.png`, `06-red-dev.png`, `docs/infra/evidence/run-50097572783/01-red-prod.png`; run 50097572783 (audit O2) | live cluster via CI (platform-evidence) / Terraform | — | no |
