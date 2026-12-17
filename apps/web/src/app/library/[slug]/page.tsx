@@ -14,7 +14,12 @@ import { LANG_TAG, formatNumber, type T } from "@/lib/i18n/core";
 const API = process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
-type LawText = { slug: string; title: string; summary: string; url: string; loaded_at: string | null; articles: LawArticle[] };
+type LawMeta = {
+  official_ref?: string | null; adopted_on?: string | null; effective_on?: string | null; last_amended_on?: string | null;
+  legal_status?: "in_force" | "repealed" | "unknown"; meta_source_url?: string | null; meta_checked_at?: string | null;
+  amended_in_text_on?: string | null; repealed_articles?: number; synced_at?: string | null;
+};
+type LawText = { slug: string; title: string; summary: string; url: string; loaded_at: string | null; meta?: LawMeta; articles: LawArticle[] };
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ article?: string; from?: string }> };
 
 async function load(slug: string): Promise<LawText | null> {
@@ -65,6 +70,7 @@ export default async function LawPage({ params, searchParams }: Props) {
           <p className={styles.meta}>
             {t("law.stale")}{lang !== "ru" && <> {t("lib.textLang")}</>}
           </p>
+          <LegalStatus meta={law.meta ?? {}} t={t} tag={LANG_TAG[lang]} />
           <div className={styles.actions}><AddLawToNotebook slug={law.slug} title={law.title} /><SavedLink /></div>
         </header>
         <div className={styles.reader}>
@@ -83,6 +89,8 @@ export default async function LawPage({ params, searchParams }: Props) {
               <article key={a.ord} id={`c-${a.ord}`} className={styles.article} data-article data-testid="law-article">
                 <div className={styles.articlePath}>
                   <span data-content>{a.path}</span>
+                  {a.repealed && <span className={styles.repealed} data-testid="article-repealed">{t("law.repealed")}</span>}
+                  {a.amended_on && <span className={styles.amended}>{t("law.amendedOn", { date: formatDate(a.amended_on, LANG_TAG[lang]) })}</span>}
                   <ArticleTools ord={a.ord} path={a.path} title={law.title} url={`${SITE}/library/${law.slug}?article=${a.ord}`} />
                 </div>
                 <p className={styles.articleText} data-text data-content>{a.text.trim()}</p>
@@ -95,5 +103,28 @@ export default async function LawPage({ params, searchParams }: Props) {
       </main>
       <SiteFooter />
     </>
+  );
+}
+
+/**
+ * The law's legal status (#356). Only what an admin checked on the official source, or what the
+ * official text says in its own footnotes; an unknown field says "not known", never a guess.
+ */
+function LegalStatus({ meta, t, tag }: { meta: LawMeta; t: T; tag: string }) {
+  const d = (v: string | null | undefined) => (v ? formatDate(v, tag) : t("law.unknown"));
+  const status = meta.legal_status ?? "unknown";
+  return (
+    <dl className={styles.legal} data-testid="law-status">
+      <div><dt>{t("law.status")}</dt><dd data-status={status}>{t(`law.status.${status}` as Parameters<T>[0])}</dd></div>
+      <div><dt>{t("law.ref")}</dt><dd>{meta.official_ref || t("law.unknown")}</dd></div>
+      <div><dt>{t("law.adopted")}</dt><dd>{d(meta.adopted_on)}</dd></div>
+      <div><dt>{t("law.effective")}</dt><dd>{d(meta.effective_on)}</dd></div>
+      <div><dt>{t("law.lastAmended")}</dt><dd>{d(meta.last_amended_on)}</dd></div>
+      {meta.amended_in_text_on && <div><dt>{t("law.amendedInText")}</dt><dd>{d(meta.amended_in_text_on)}</dd></div>}
+      {(meta.repealed_articles ?? 0) > 0 && <div><dt>{t("law.repealedCount")}</dt><dd>{meta.repealed_articles}</dd></div>}
+      <div><dt>{t("law.synced")}</dt><dd>{d(meta.synced_at)}</dd></div>
+      <div><dt>{t("law.checked")}</dt><dd>{meta.meta_checked_at ? formatDate(meta.meta_checked_at, tag) : t("law.notChecked")}</dd></div>
+      <p className={styles.legalNote}>{t("law.metaNote")}</p>
+    </dl>
   );
 }

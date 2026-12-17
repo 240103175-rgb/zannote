@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Crumbs } from "@/components/Crumbs";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -165,13 +166,37 @@ function Filters({ view, setView, q, setQ, type, setType, sort, setSort }: {
   );
 }
 
+const SORT_KEYS: readonly ReviewSort[] = ["date", "name", "risk", "progress"];
+
+/** Tab, search, type and sort live in the URL, so «←» from a contract brings them back. */
+function useUrlFilters() {
+  const [f, setF] = useState({ view: "active" as View, q: "", type: "", sort: "date" as ReviewSort });
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    const view = (VIEWS as readonly string[]).includes(p.get("view") ?? "") ? (p.get("view") as View) : "active";
+    const sort = SORT_KEYS.includes(p.get("sort") as ReviewSort) ? (p.get("sort") as ReviewSort) : "date";
+    setF({ view, q: p.get("q") ?? "", type: p.get("type") ?? "", sort });
+    setReady(true);
+  }, []);
+  useEffect(() => {
+    if (!ready) return;
+    const p = new URLSearchParams();
+    if (f.view !== "active") p.set("view", f.view);
+    if (f.q) p.set("q", f.q);
+    if (f.type) p.set("type", f.type);
+    if (f.sort !== "date") p.set("sort", f.sort);
+    const qs = p.toString();
+    window.history.replaceState(window.history.state, "", qs ? `?${qs}` : window.location.pathname);
+  }, [f, ready]);
+  const set = <K extends keyof typeof f>(k: K) => (v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
+  return { ...f, setView: set("view"), setQ: set("q"), setType: set("type"), setSort: set("sort") };
+}
+
 /** Contracts dashboard (#348, #354): every review across the user's notebooks, with real counters. */
 export default function ContractsPage() {
   const { t, tag } = useT();
-  const [view, setView] = useState<View>("active");
-  const [q, setQ] = useState("");
-  const [type, setType] = useState("");
-  const [sort, setSort] = useState<ReviewSort>("date");
+  const { view, setView, q, setQ, type, setType, sort, setSort } = useUrlFilters();
   const [renaming, setRenaming] = useState<Review | null>(null);
   const { items, load } = useReviews(view, q, type);
   const act = useActions(load, setRenaming);
@@ -180,6 +205,7 @@ export default function ContractsPage() {
     <>
       <SiteHeader right={<UserMenu extra={<Link href="/app" className="hide-sm">{t("ws.all")}</Link>} />} />
       <main id="main" className={`wrap ${styles.page}`}>
+        <Crumbs testId="contracts-crumbs" fallback="/app" trail={[{ href: "/app", label: t("crumb.home") }, { label: t("st.contracts") }]} />
         <div className={styles.head}>
           <div>
             <h1>{t("st.contracts")}</h1>

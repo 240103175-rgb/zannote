@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { openStudio } from "./studioSetup";
 
@@ -184,4 +186,39 @@ test("studio on a tablet: analysis opens as a drawer", async ({ page }) => {
   await expect(page.getByTestId("studio-inspector")).toBeHidden();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
+});
+
+test("readiness: server PDF, re-attach the original, DOCX preview, back keeps filters", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await openStudio(page);
+
+  // PDF comes from the server as a file, no print dialog
+  const pdf = page.waitForEvent("download");
+  await expect(async () => {
+    if (!(await page.getByTestId("export-pdf-draft").isVisible())) await page.getByTestId("studio-export").click();
+    await page.getByTestId("export-pdf-draft").click({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  const file = await pdf;
+  expect(file.suggestedFilename()).toMatch(/\.pdf$/);
+  const head = fs.readFileSync(String(await file.path())).subarray(0, 4).toString();
+  expect(head).toBe("%PDF");
+
+  // the contract was pasted as text: attach the same text as a DOCX, the analysis stays
+  await page.getByTestId("studio-view-original").click();
+  await expect(page.getByTestId("studio-original-none")).toBeVisible();
+  // the same text as the pasted contract, saved as Word (e2e/fixtures/contract5.docx)
+  await page.getByTestId("reupload-input").setInputFiles(path.join(__dirname, "fixtures", "contract5.docx"));
+  await expect(page.getByTestId("docx-preview")).toContainText("ТРУДОВОЙ ДОГОВОР", { timeout: 15_000 });
+  await expect(page.getByTestId("docx-limits")).toBeVisible();
+  await expect(page.getByTestId("studio-item").first()).toBeVisible();
+
+  // breadcrumbs: back to the contracts list with its search kept
+  await page.goto("/app/contracts?q=%D0%B4%D0%BE%D0%B3%D0%BE%D0%B2%D0%BE%D1%80");
+  await expect(page.getByTestId("contracts-search")).toHaveValue("договор");
+  await page.getByTestId("contract-row").getByRole("link").first().click();
+  await expect(page.getByTestId("studio")).toHaveAttribute("data-status", "done");
+  await page.getByTestId("studio-crumbs-back").click();
+  await expect(page).toHaveURL(/\/app\/contracts\?q=/);
+  await expect(page.getByTestId("contracts-search")).toHaveValue("договор");
 });

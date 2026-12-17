@@ -332,6 +332,8 @@ function SourceInspector({ ctx, c, onClose }: { ctx: Ctx; c: Citation; onClose: 
       <p className={styles.small} data-content>{c.path}</p>
       {chunk ? <p className={styles.sourceText} data-content>{chunk.text}</p> : err ? <ErrorLine text={err} /> : <p className="muted">{t("st.sourceLoading")}</p>}
       {chunk && <p className={styles.verified}>✓ {t("st.sourceVerified")}</p>}
+      {c.repealed && <p className={styles.repealedNote} data-testid="source-repealed">{t("st.sourceRepealed")}</p>}
+      {c.amended_on && <p className={styles.small}>{t("st.sourceAmended", { date: formatDate(c.amended_on, tag) })}</p>}
       <p className={styles.small}>
         {c.source_added_at && <>{t("st.sourceAdded", { date: formatDate(c.source_added_at, tag) })} </>}
         {t("st.sourceNoDate")}

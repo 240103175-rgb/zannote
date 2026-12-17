@@ -36,6 +36,7 @@ export type Ctx = {
   track: <R>(p: Promise<R>) => Promise<R>;
   findings: Finding[];
   select: (id: string) => void;
+  notebookTitle: string | null;
 };
 
 type Tab = "finding" | "versions" | "activity" | "comments";
@@ -177,7 +178,7 @@ export function Studio({ notebookId, reviewId }: { notebookId: string; reviewId:
 
   const reload = async () => { await Promise.all([load(), loadDraft()]); bump(); };
   const canEdit = nb?.role === "owner" || nb?.role === "editor";
-  const ctx: Ctx = { notebookId, review, canEdit, path, decide, bulk, reload, setReview, bump, saving, track, findings, select };
+  const ctx: Ctx = { notebookId, review, canEdit, path, decide, bulk, reload, setReview, bump, saving, track, findings, select, notebookTitle: titleOf(nb) };
   return (
     <>
       <SiteHeader right={<UserMenu extra={<Link href="/app/contracts" className="hide-sm">{t("st.contracts")}</Link>} />} />
@@ -295,4 +296,8 @@ function useJK(shown: Finding[], selectedId: string | null, select: (id: string)
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [shown, selectedId, select]);
+}
+
+function titleOf(nb: { title: string } | null): string | null {
+  return nb ? nb.title : null;
 }

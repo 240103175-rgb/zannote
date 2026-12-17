@@ -60,3 +60,12 @@
 
 /* #321: navigation, not content — no accidental highlight */
 .card, .back { -webkit-user-select: none; user-select: none; }
+.legal { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 16px; margin: 12px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--sheet); font-size: var(--t-sm); }
+.legal div { display: grid; gap: 2px; }
+.legal dt { color: var(--muted); }
+.legal dd { margin: 0; font-weight: 600; }
+.legal dd[data-status="repealed"] { color: var(--breach); }
+.legal dd[data-status="in_force"] { color: var(--ok); }
+.legalNote { grid-column: 1 / -1; margin: 4px 0 0; color: var(--muted); font-size: 0.85em; }
+.repealed { margin-left: 8px; padding: 1px 6px; border-radius: 6px; background: color-mix(in oklab, var(--breach) 14%, transparent); color: var(--breach); font-size: 0.8em; }
+.amended { margin-left: 8px; color: var(--muted); font-size: 0.8em; }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Crumbs } from "@/components/Crumbs";
 import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
 import { UserMenu } from "@/components/UserMenu";
@@ -92,12 +93,14 @@ export function Compare({ notebookId }: { notebookId: string }) {
     setAt(n);
     box.current?.querySelector(`[data-change="${n}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
   };
-  const exportUrl = `/v1/notebooks/${notebookId}/compare?${new URLSearchParams({ left, right, format: "docx" })}`;
+  const exportUrl = (format: "docx" | "pdf") => `/v1/notebooks/${notebookId}/compare?${new URLSearchParams({ left, right, format })}`;
   return (
     <>
       <SiteHeader right={<UserMenu extra={<Link href="/app/contracts" className="hide-sm">{t("st.contracts")}</Link>} />} />
       <main id="main" className={styles.page} data-testid="compare">
-        <Link href={`/app/n/${notebookId}`} className={styles.crumb}>{t("st.back")}</Link>
+        <Crumbs testId="compare-crumbs" fallback={`/app/n/${notebookId}`} trail={[
+          { href: "/app", label: t("crumb.home") }, { href: `/app/n/${notebookId}`, label: t("crumb.notebook") }, { label: t("st.cmpTitle") },
+        ]} />
         <h1>{t("st.cmpTitle")}</h1>
         <div className={styles.pickers}>
           <Picker id="cmp-left" label={t("st.cmpLeft")} value={left} options={options} onChange={setLeft} />
@@ -114,7 +117,8 @@ export function Compare({ notebookId }: { notebookId: string }) {
                 <label><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} /> {t("st.cmpOnlyChanges")}</label>
                 <button type="button" className="btn btn-quiet" onClick={() => go(-1)} disabled={!changed.length}>{t("st.prev")}</button>
                 <button type="button" className="btn btn-quiet" onClick={() => go(1)} disabled={!changed.length} data-testid="cmp-next">{t("st.next")}</button>
-                <button type="button" className="btn" onClick={() => void download(exportUrl, t("st.exportFailed"))} data-testid="cmp-export">{t("st.cmpExport")}</button>
+                <button type="button" className="btn btn-quiet" onClick={() => void download(exportUrl("pdf"), t("st.exportFailed"))} data-testid="cmp-export-pdf">{t("st.cmpExportPdf")}</button>
+                <button type="button" className="btn" onClick={() => void download(exportUrl("docx"), t("st.exportFailed"))} data-testid="cmp-export">{t("st.cmpExport")}</button>
               </div>
             </div>
             {rows.length === 0 && <p className="muted" data-testid="cmp-none">{t("st.cmpNone")}</p>}

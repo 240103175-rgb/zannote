@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useCallback, useEffect, useRef, useState } from "react";
+import { Crumbs } from "@/components/Crumbs";
 import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SourcesPanel } from "@/components/SourcesPanel";
@@ -101,7 +102,7 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
       <SiteHeader right={<UserMenu extra={<Link href="/app" className="hide-sm">{t("ws.all")}</Link>} />} />
       <main id="main" className={styles.grid}>
         <aside className={styles.sources} aria-label={t("ws.docs")}>
-          <Link href="/app" className={styles.crumb}>{t("ws.back")}</Link>
+          <NbCrumbs nb={nb} />
           <NotebookHeader nb={nb} setNb={setNb} canEdit={canEdit} editing={editingTitle} setEditing={setEditingTitle}
             onShare={() => setSharing(true)} onDelete={() => setDeleting(true)} />
           <SourcesPanel notebookId={id} sources={sources} loaded={ready} canEdit={canEdit}
@@ -364,4 +365,9 @@ function NotebookHeader({ nb, setNb, canEdit, editing, setEditing, onShare, onDe
       </div>
     </>
   );
+}
+
+function NbCrumbs({ nb }: { nb: Notebook | null }) {
+  const { t } = useT();
+  return <Crumbs testId="nb-crumbs" fallback="/app" trail={[{ href: "/app", label: t("crumb.home") }, { label: nb?.title ?? t("crumb.notebook") }]} />;
 }

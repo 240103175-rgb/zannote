@@ -1,6 +1,6 @@
 /** Helpers for reading laws from the built-in library (#270). Pure; unit-tested. */
 
-export type LawArticle = { ord: number; path: string; text: string };
+export type LawArticle = { ord: number; path: string; text: string; repealed?: boolean; amended_on?: string | null };
 export type TocArticle = { ord: number; label: string };
 export type TocChapter = { label: string; articles: TocArticle[] };
 
