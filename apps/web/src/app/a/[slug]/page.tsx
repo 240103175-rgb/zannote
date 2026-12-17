@@ -6,6 +6,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import type { Answer } from "@/lib/api/client";
 import { excerpt } from "@/lib/text";
 import { getT } from "@/lib/i18n/server";
+import { canonical } from "@/lib/seo";
 
 const API = process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -15,13 +16,17 @@ async function load(slug: string): Promise<Answer | null> {
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const a = await load((await params).slug);
+  const { slug } = await params;
+  const a = await load(slug);
   if (!a) return {};
   const { t } = await getT();
   const title = t("pub.metaTitle", { q: a.question });
   const description = a.sentences[0]?.text;
   // shared answers are the growth loop: their link preview shows the question, not the homepage
-  return { title, description, ...sharePreview({ title: a.question, description, type: "article" }) };
+  return {
+    title, description, alternates: canonical(`/a/${encodeURIComponent(slug)}`),
+    ...sharePreview({ title: a.question, description, type: "article" }),
+  };
 }
 
 /** Public, cacheable, indexable answer page: the product's built-in growth loop. */

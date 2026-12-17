@@ -11,7 +11,12 @@ import { comingYear, seasonFor } from "@/lib/season";
 import { loadLanding } from "@/lib/siteContent";
 import { getT } from "@/lib/i18n/server";
 import styles from "./landing.module.css";
+import type { Metadata } from "next";
+import { canonical, jsonLd, organizationJsonLd } from "@/lib/seo";
 
+
+const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+export const metadata: Metadata = { alternates: canonical("/") };
 
 // re-render every minute: the admin's texts (#265) and the seasonal content show up without a deploy
 export const revalidate = 60;
@@ -36,6 +41,8 @@ export default async function Landing() {
           />
         }
       />
+      {/* #369: who we are and where to search, for search engines */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(organizationJsonLd(SITE)) }} />
       {/* #321: a marketing page has nothing to copy — a stray drag highlights nothing */}
       <main id="main" className="noselect">
         {/* #301: the night band — forest black, an emerald glow, the five panels */}
