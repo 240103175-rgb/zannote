@@ -19,7 +19,7 @@
 | Phone → dev | Telegram voice/text → `phone-triggered` issue → PR → dev.zannote.kz | **Not run yet.** Code and unit tests exist (`agents/telegram_devbot`, `agents/tests`); no real phone-triggered run, so no run id is shown. Blocked by an LLM budget and a host to run the bot (steps: `docs/qa/UNIVERSITY_REQUIREMENTS_AUDIT.md` §7) |
 | Prod alert → phone + AI diagnosis | Alertmanager → on-call responder → Telegram | Built and unit-tested (`agents/tests/test_oncall.py`); **no game day run yet**, no screenshots |
 | FinOps | `agents/orchestrator/finops.py`, budget $3/run | $/shipped feature: not measured (no orchestrator run yet) |
-| Skills | `.claude/skills.lock.yaml`, `docs/agents/SKILLS_INVENTORY.md` | 19 external entries installed at pinned SHAs (verified 17.12); 6 with usage evidence; 3 custom skills in CI |
+| Skills | `.claude/skills.lock.yaml`, `docs/agents/SKILLS_INVENTORY.md` | 19 external entries installed at pinned SHAs (verified 17.12); 8 with usage evidence (incl. supply-chain auditor and Terraform style guide, PR #426); 3 custom skills in CI |
 | Traceability | issues + `issue-policy.yml` | ~200 labelled issues, 196 merged PRs with `Closes #n`; 3 early commits without an issue (left as is, no history rewrite) |
 
 ## Phone-triggered run
