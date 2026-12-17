@@ -19,7 +19,7 @@
 | Phone → dev | Telegram voice/text → `phone-triggered` issue → PR → dev.zannote.kz | **First live runs 17.12, 23:29 and 23:31** (`05610acd46a2`, `dc1f007dc7cf`): the necessity validator answered the phone and rejected two requests before any dev tokens were spent. The third, a bug that keeps users from signing in (run `da5a14db59e9`), was **accepted and created the labelled issue #475**. As of 23:35 **no phone run has reached a PR or the DEV deploy.** Details below |
 | Prod alert → phone + AI diagnosis | Alertmanager → on-call responder → Telegram | Unit-tested. On 17.12 the live responder was found down for ~4 days (placeholder image, missing secret) and repaired (#446); it now accepts Alertmanager webhooks. **No page has reached a phone:** the Telegram token is still a placeholder (owner step, audit §7a). DEV pod drills ran: recovery in 11.6 s (api) and 3.4 s (worker) |
 | FinOps | `agents/orchestrator/finops.py`, budget $3/run | $/shipped feature: not measured (no feature has been shipped by an orchestrator run yet) |
-| Skills | `.claude/skills.lock.yaml`, `docs/agents/SKILLS_INVENTORY.md` | 19 external entries installed at pinned SHAs (verified 17.12); 8 with usage evidence (incl. supply-chain auditor and Terraform style guide, PR #426); 3 custom skills in CI |
+| Skills | `.claude/skills.lock.yaml`, `docs/agents/SKILLS_INVENTORY.md` | 19 external entries installed at pinned SHAs (verified 17.12); 16 with usage evidence (#426, #432, #436, #451, #453; the differential-review found a real billing bug, fixed test-first in #430); 3 custom skills in CI |
 | Traceability | issues + `issue-policy.yml` | ~200 labelled issues, 196 merged PRs with `Closes #n`; 3 early commits without an issue (left as is, no history rewrite) |
 
 ## Phone-triggered run
