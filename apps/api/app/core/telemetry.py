@@ -16,6 +16,7 @@ from opentelemetry import trace
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
+from opentelemetry.sdk.trace.sampling import ALWAYS_ON
 
 from app.core.config import Settings
 
@@ -62,10 +63,19 @@ def configure_logging(level: str) -> None:
 
 
 def configure_tracing(settings: Settings) -> None:
+    # Resource.create also merges OTEL_RESOURCE_ATTRIBUTES, which the Helm chart fills with
+    # service.version (image tag), service.instance.id and the k8s pod attributes.
     resource = Resource.create(
-        {"service.name": settings.service_name, "deployment.environment": settings.env}
+        {
+            "service.name": settings.service_name,
+            "service.namespace": "zannote",
+            "deployment.environment.name": settings.env,
+            "deployment.environment": settings.env,  # pre-1.27 name, kept for existing queries
+        }
     )
-    provider = TracerProvider(resource=resource)
+    # Explicit AlwaysOn: the default ParentBased sampler lets any caller switch tracing off with
+    # a `traceparent` header whose sampled flag is 0. Sampling belongs in the collector.
+    provider = TracerProvider(resource=resource, sampler=ALWAYS_ON)
     if settings.otel_endpoint:
         from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
 
