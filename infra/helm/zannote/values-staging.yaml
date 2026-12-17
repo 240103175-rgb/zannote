@@ -1,0 +1,40 @@
+# staging.zannote.kz — PREPARED, NOT DEPLOYED (#400). See docs/ops/STAGING.md before turning it on.
+# Production behaviour (ZN_ENV: prod refuses dev login at boot, secure cookies, prod rate limits)
+# on its own namespace, database and Valkey index, with fake LLM and fake payments so it costs
+# nothing and can never charge a card. It runs on the existing cluster: no new paid resource.
+env: staging
+hosts:
+  web: [staging.zannote.kz]
+  api: staging.zannote.kz   # API under staging.zannote.kz/api, like dev (one host, one certificate)
+apiPathPrefix: /api
+config:
+  ZN_ENV: prod              # production code paths on purpose: staging must behave like prod
+  ZN_PUBLIC_WEB_URL: https://staging.zannote.kz
+  ZN_PUBLIC_API_URL: https://staging.zannote.kz/api
+  ZN_LLM_MODE: fake         # switch to live only with the owner's consent (free Gemini quota)
+  ZN_POLAR_MODE: fake       # "sandbox" needs a Polar sandbox token in the staging Lockbox secret
+  ZN_TELEGRAM_MODE: fake
+  ZN_ADMINS: ""             # fill with a staging account id to open /app/admin there
+externalSecret:
+  lockboxSecretId: REPLACE_WITH_terraform_output_lockbox_staging_secret_id  # an id, not a secret
+api:
+  replicas: 1
+  resources:
+    requests: { cpu: 50m, memory: 160Mi }
+    limits: { cpu: "1", memory: 768Mi }
+  hpa: { min: 1, max: 2, cpu: 70 }
+  canary: { enabled: false }
+  strategy: { type: Recreate }   # one shared apps node: replace in place, no surge
+worker:
+  strategy: { type: Recreate }
+  resources:
+    requests: { cpu: 50m, memory: 160Mi }
+    limits: { cpu: "1", memory: 1Gi }
+  hpa: { min: 1, max: 1, cpu: 70 }
+web:
+  replicas: 1
+  strategy: { type: Recreate }
+  resources:
+    requests: { cpu: 50m, memory: 96Mi }
+    limits: { cpu: 500m, memory: 384Mi }
+  hpa: { min: 1, max: 2, cpu: 70 }
