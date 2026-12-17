@@ -40,9 +40,8 @@ export async function openStudio(page: Page): Promise<void> {
   await page.getByTestId("review-options").locator("summary").click();
   await page.getByTestId("review-perspective").selectOption("employee");
   await page.getByTestId("review-start").click();
-  await expect(page.getByTestId("review")).toHaveAttribute("data-status", "done", { timeout: 20_000 });
-  await page.getByTestId("open-studio").click();
-  await expect(page).toHaveURL(/\/review\//);
+  // #364: a finished review opens the studio by itself
+  await expect(page).toHaveURL(/\/review\//, { timeout: 25_000 });
   await expect(page.getByTestId("studio")).toHaveAttribute("data-status", "done");
 }
 

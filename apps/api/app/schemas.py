@@ -374,6 +374,29 @@ class CalculationOut(BaseModel):
     limit_path: str | None = None
 
 
+class ReviewStats(BaseModel):
+    """The review's counters, computed once on the server (#364); every screen reads these.
+
+    clause = a numbered clause of the contract; missing = a provision the contract lacks;
+    finding = clause findings + missing; issue = a finding that needs a decision (a risk
+    severity or a missing provision)."""
+
+    clauses: int
+    clauses_checked: int
+    clauses_conflict: int
+    clauses_compliant: int
+    clauses_not_covered: int
+    clauses_unchecked: int
+    missing: int
+    findings: int
+    issues: int
+    issues_decided: int
+    issues_open: int
+    critical: int
+    by_severity: dict[str, int]
+    by_decision: dict[str, int]
+
+
 class ReviewOut(BaseModel):
     """Summary of a contract review; `clause_done / clause_total` drives the progress bar."""
 
@@ -402,6 +425,7 @@ class ReviewOut(BaseModel):
     stage: str = "queued"
     by_severity: dict[str, int] = Field(default_factory=dict)
     by_decision: dict[str, int] = Field(default_factory=dict)
+    stats: ReviewStats
     notebook_id: uuid.UUID | None = None
     notebook_title: str | None = None
     # #352: the user's name for the review (null = the document title), dashboard state

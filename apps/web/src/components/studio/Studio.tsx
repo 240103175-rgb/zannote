@@ -152,11 +152,6 @@ export function Studio({ notebookId, reviewId }: { notebookId: string; reviewId:
   const [pane, setPane] = useState<Pane>("doc");
   const [err, setErr] = useState<string | null>(null);
   const { decide, bulk } = useDecisions(path, setReview, bump, loadDraft, setErr, track);
-  // a deep link (?finding=<id>) from the dashboard or the old report opens that finding
-  useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get("finding");
-    if (id) setSelectedId(id);
-  }, []);
   const select = useCallback((id: string) => {
     setSelectedId(id);
     setTab("finding");
@@ -166,6 +161,14 @@ export function Studio({ notebookId, reviewId }: { notebookId: string; reviewId:
     q.set("finding", id);
     window.history.replaceState(null, "", `?${q}`);
   }, [layout]);
+  // a deep link (?finding=<id>) from the dashboard opens that finding, on a phone in its own pane
+  const linked = useRef(false);
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("finding");
+    if (!id || linked.current || !review) return;
+    linked.current = true;
+    select(id);
+  }, [review, select]);
 
   const findings = useMemo(() => (review ? byRisk(review.findings) : []), [review]);
   const shown = useMemo(() => findings.filter((f) => matches(f, filter)), [findings, filter]);

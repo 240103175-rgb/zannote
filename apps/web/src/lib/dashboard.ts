@@ -5,15 +5,19 @@ import { makeT, makeTN, type T, type TN } from "./i18n/core";
 const RU_T = makeT("ru");
 const RU_TN = makeTN("ru");
 
-/** Opens the review filtered to undecided findings of this verdict and scrolls to the finding. */
+/** Opens the finding in the contract studio, the one review screen (#364). */
 export function attentionHref(a: AttentionItem): string {
-  const q = new URLSearchParams({ tab: "review", review: a.review_id, show: a.verdict, status: "open", finding: a.finding_id });
-  return `/app/n/${a.notebook_id}?${q}`;
+  return `${studioHref(a.notebook_id, a.review_id)}?${new URLSearchParams({ finding: a.finding_id })}`;
+}
+
+/** Every link to a review opens the studio, never the notebook's start-a-review tab (#364). */
+export function studioHref(notebookId: string, reviewId: string): string {
+  return `/app/n/${notebookId}/review/${reviewId}`;
 }
 
 export function activityHref(a: ActivityItem): string {
   const nb = `/app/n/${a.notebook_id}`;
-  if (a.kind === "review") return `${nb}?tab=review&review=${a.id}`;
+  if (a.kind === "review") return studioHref(a.notebook_id, a.id);
   if (a.kind === "question" && a.answer_id) return `${nb}?answer=${a.answer_id}`;
   return nb;
 }

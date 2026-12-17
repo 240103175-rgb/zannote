@@ -2,7 +2,6 @@ import { expect, test, type Page } from "@playwright/test";
 import { PASSWORD } from "./auth";
 import { CONTRACT, LABOR_CODE, LABOR_LIMITS } from "./fixtures";
 import { expectNoRussian, registerIn, texts, setLangCookie } from "./lang";
-import { reviewHeadline } from "../src/lib/findings";
 
 /**
  * #336: the main journeys in Kazakh and English. Expected texts come from the same
@@ -25,7 +24,7 @@ async function addText(page: Page, title: string, body: string): Promise<void> {
 }
 
 for (const lang of ["kk", "en"] as const) {
-  const { t, tn } = texts(lang);
+  const { t } = texts(lang);
   const n = NAMES[lang];
 
   test.describe(`interface in ${lang}`, () => {
@@ -101,29 +100,20 @@ for (const lang of ["kk", "en"] as const) {
       await expect(page.getByTestId("review-source").locator("option:checked")).toHaveText(new RegExp(n.contract));
       await expectNoRussian(page, lang, "review tab before a run");
       await page.getByTestId("review-start").click();
-      await expect(page.getByTestId("review")).toHaveAttribute("data-status", "done", { timeout: 20_000 });
-      await expect(page.getByTestId("review-headline")).toHaveText(reviewHeadline({ clause_total: 3, conflicts: 2, unchecked: 0 }, t, tn));
-      await expectNoRussian(page, lang, "review report");
-
-      const conflict = page.locator('[data-testid="finding"][data-verdict="conflict"]').first();
-      await conflict.getByTestId("finding-accept").click();
-      await expect(conflict).toHaveAttribute("data-decision", "accepted");
-      await conflict.getByTestId("finding-note-edit").click();
-      await expectNoRussian(page, lang, "finding note editor");
-      await conflict.getByTestId("finding-note-input").fill(lang === "kk" ? "Қол қоймас бұрын сұрау" : "Ask before signing");
-      await conflict.getByTestId("finding-note-save").click();
-      await page.getByTestId("filter-status-accepted").click();
-      await expect(page.getByTestId("finding")).toHaveCount(1);
-      await expectNoRussian(page, lang, "review filtered by decision");
-
-      // #348: the studio speaks the same language
-      await page.getByTestId("open-studio").click();
+      // #364: the finished review opens the studio, in the same language
+      await expect(page).toHaveURL(/\/review\//, { timeout: 25_000 });
       await expect(page.getByTestId("studio")).toHaveAttribute("data-status", "done");
       await expect(page.getByTestId("ov-issues")).toContainText(t("st.ovIssues"));
       await expectNoRussian(page, lang, "studio");
       await page.getByTestId("studio-item").first().click();
       await expect(page.getByTestId("studio-inspector")).toBeVisible();
       await expectNoRussian(page, lang, "studio inspector");
+      await page.getByTestId("studio-cite").first().click();
+      await expect(page.getByTestId("law-cited")).toBeVisible();
+      await expectNoRussian(page, lang, "law panel");
+      await page.getByTestId("studio-accept").or(page.getByTestId("studio-defer")).first().click();
+      await expect(page.getByTestId("studio-status-line")).toBeVisible();
+      await expectNoRussian(page, lang, "decision saved");
       await page.getByTestId("studio-tab-versions").click();
       await expect(page.getByTestId("version-item").first()).toBeVisible();
       await page.getByTestId("studio-tab-activity").click();

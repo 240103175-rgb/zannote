@@ -139,12 +139,21 @@ async def test_decisions_draft_versions_restore(client: Any) -> None:
     assert r.status_code == 404
     draft = (await client.get(f"{base}/draft", headers=h)).json()["draft"]
     assert "[укажите адрес места работы]" in draft
+    # #364: the counters follow every decision and are the same on reload and in the list
+    st = (await client.get(base, headers=h)).json()["stats"]
+    first = review["stats"]
+    assert first["issues_decided"] == 0 and first["issues"] == first["issues_open"]
+    assert st["issues_decided"] == 1 + len(missing) and st["issues"] == first["issues"]
+    assert st["findings"] == len(review["findings"]) == st["clauses"] + st["missing"]
+    listed = (await client.get(f"/v1/notebooks/{nb}/reviews", headers=h)).json()["items"]
+    assert next(x for x in listed if x["id"] == review["id"])["stats"] == st
     versions = (await client.get(f"{base}/versions", headers=h)).json()["items"]
     assert [v["kind"] for v in versions] == ["bulk", "edit", "initial"]
 
     r = await client.post(f"{base}/versions/1/restore", headers=h)
     assert r.status_code == 200
     assert all(f["decision"] == "open" for f in r.json()["findings"])
+    assert r.json()["stats"]["issues_decided"] == 0
     versions = (await client.get(f"{base}/versions", headers=h)).json()["items"]
     assert (versions[0]["n"], versions[0]["kind"], versions[0]["label"]) == (4, "restore", "1")
     v4 = (await client.get(f"{base}/versions/4", headers=h)).json()

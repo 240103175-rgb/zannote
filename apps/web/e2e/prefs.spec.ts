@@ -36,7 +36,7 @@ test("snow and garland can be switched off in the New Year season", async ({ pag
   await expect(page.getByTestId("garland")).toHaveCount(0);
 });
 
-test("contract review report exports for print and copy", async ({ page }, info) => {
+test("the contract report prints without the app controls", async ({ page }, info) => {
   await registerNew(page, "e2e-print");
   await page.waitForLoadState("networkidle");
   await page.getByTestId("nb-title").fill("Печать отчёта");
@@ -52,13 +52,13 @@ test("contract review report exports for print and copy", async ({ page }, info)
   }
   await page.getByTestId("mode-review").click();
   await page.getByRole("button", { name: "Проверить договор" }).click();
-  await expect(page.getByTestId("review")).toHaveAttribute("data-status", "done", { timeout: 20_000 });
-  await expect(page.getByTestId("review-headline")).toContainText("противореч"); // the contract, not the law
-  await expect(page.getByTestId("report-pdf")).toBeVisible();
+  // #364: the report lives in the studio; printing it hides the app's controls
+  await expect(page).toHaveURL(/\/review\//, { timeout: 25_000 });
+  await expect(page.getByTestId("ov-conflict")).toContainText("2"); // the contract, not the law
+  await expect(page.getByTestId("studio-export")).toBeVisible();
 
   await page.emulateMedia({ media: "print" });
-  await expect(page.getByTestId("report-pdf")).toBeHidden(); // buttons are not printed
-  await expect(page.getByTestId("nb-share")).toBeHidden(); // nor the rest of the app
+  await expect(page.getByTestId("studio-export")).toBeHidden(); // buttons are not printed
   await page.screenshot({ path: info.outputPath("review-print.png"), fullPage: true });
 });
 

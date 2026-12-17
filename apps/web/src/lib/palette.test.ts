@@ -15,7 +15,7 @@ describe("command palette", () => {
 
   it("opens each result where it lives", () => {
     expect(hrefFor({ kind: "notebook", id: nb, notebook_id: nb, notebook_title: "A", title: "A" })).toBe(`/app/n/${nb}`);
-    expect(hrefFor({ kind: "review", id: "r1", notebook_id: nb, notebook_title: "A", title: "x" })).toBe(`/app/n/${nb}?tab=review&review=r1`);
+    expect(hrefFor({ kind: "review", id: "r1", notebook_id: nb, notebook_title: "A", title: "x" })).toBe(`/app/n/${nb}/review/r1`);
     expect(hrefFor({ kind: "question", id: "q1", notebook_id: nb, notebook_title: "A", title: "x", answer_id: "a1" })).toBe(`/app/n/${nb}?answer=a1`);
     const [doc] = hitItems([{ kind: "source", id: "s1", notebook_id: nb, notebook_title: "Спор", title: "Договор" }]);
     expect(doc!.hint).toBe("в блокноте «Спор»");

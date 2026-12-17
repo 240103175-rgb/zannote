@@ -26,7 +26,7 @@ test("home shows unresolved findings and recent activity, and links to the claus
   await page.getByTestId("mode-review").click();
   await page.getByTestId("review-source").selectOption({ label: "Трудовой договор № 17" });
   await page.getByTestId("review-start").click();
-  await expect(page.getByTestId("review")).toHaveAttribute("data-status", "done", { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/review\//, { timeout: 25_000 });
 
   await page.goto("/app");
   const attention = page.getByTestId("attention");
@@ -42,16 +42,15 @@ test("home shows unresolved findings and recent activity, and links to the claus
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath("home-dashboard.png"), fullPage: true });
 
-  // the link opens the review filtered to open conflicts and marks the clause
+  // #364: the link opens that finding in the studio
   const hours = conflicts.filter({ hasText: "п. 3.1" });
   await hours.click();
-  await expect(page).toHaveURL(/tab=review.*show=conflict&status=open&finding=/);
-  await expect(page.getByTestId("review")).toHaveAttribute("data-status", "done");
-  await expect(page.getByTestId("finding")).toHaveCount(2);
-  const found = page.locator('[data-testid="finding"][data-found="true"]');
-  await expect(found).toContainText("48 часов");
-  await found.getByTestId("finding-accept").click();
-  await expect(page.getByTestId("finding")).toHaveCount(1);
+  await expect(page).toHaveURL(/\/review\/[^?]+\?finding=/);
+  // on a phone the finding opens in the inspector pane
+  if (await page.getByTestId("studio-pane-inspect").isVisible()) await page.getByTestId("studio-pane-inspect").click();
+  await expect(page.getByTestId("studio-inspector")).toContainText("48 часов");
+  await page.getByTestId("studio-accept").click();
+  await expect(page.getByTestId("studio-status-line")).toBeVisible();
 
   // a decision takes it off the home page; «Назад» returns there
   await page.goBack();

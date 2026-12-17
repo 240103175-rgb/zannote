@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { api, errorText, formatDate, type Answer, type Chunk, type Citation, type Finding } from "@/lib/api/client";
+import { useMemo, useState } from "react";
+import { api, errorText, type Answer, type Citation, type Finding } from "@/lib/api/client";
 import { useT } from "@/lib/i18n/client";
 import type { Key, T } from "@/lib/i18n/core";
 import { diffWords } from "@/lib/redline";
@@ -9,6 +9,7 @@ import { related, sevOf } from "@/lib/studio";
 import { toast } from "@/lib/toast";
 import { shortTitle, splitQuote } from "@/lib/text";
 import { ErrorLine } from "@/components/ErrorLine";
+import { LawPanel } from "./LawPanel";
 import { findingLabel } from "./NavList";
 import { CommentsPanel } from "./Panels";
 import { statusKey, type Ctx } from "./Studio";
@@ -29,7 +30,7 @@ export function Inspector({ ctx, f }: { ctx: Ctx; f: Finding | null }) {
       <Head ctx={ctx} f={f} />
       <ClauseText f={f} />
       <Why f={f} source={source} onCite={setSource} />
-      {source && <SourceInspector ctx={ctx} c={source} onClose={() => setSource(null)} />}
+      {source && <LawPanel notebookId={ctx.notebookId} citation={source} onClose={() => setSource(null)} />}
       <Calculations f={f} />
       <TextBlock title={t("st.consequences")} text={f.consequences} />
       <TextBlock title={t("st.needsInfo")} text={f.needs_info} />
@@ -39,7 +40,7 @@ export function Inspector({ ctx, f }: { ctx: Ctx; f: Finding | null }) {
       {ctx.canEdit && <Actions ctx={ctx} f={f} />}
       <Related ctx={ctx} f={f} />
       <AskAI ctx={ctx} f={f} onCite={setSource} />
-      <Block title={t("st.tabComments")}>
+      <Block title={t("st.tabComments")} id="finding-comments">
         <CommentsPanel ctx={ctx} rev={0} findings={[f]} findingId={f.id} compact />
       </Block>
     </div>
@@ -109,9 +110,9 @@ function TextBlock({ title, text }: { title: string; text?: string | null }) {
   return <Block title={title}><p data-content>{text}</p></Block>;
 }
 
-function Block({ title, children }: { title: string; children: React.ReactNode }) {
+function Block({ title, children, id }: { title: string; children: React.ReactNode; id?: string }) {
   return (
-    <section className={styles.block}>
+    <section className={styles.block} id={id}>
       <h3>{title}</h3>
       {children}
     </section>
@@ -284,69 +285,39 @@ function Actions({ ctx, f }: { ctx: Ctx; f: Finding }) {
   return <Buttons f={f} busy={busy} run={run} setMode={setMode} />;
 }
 
+type Btn = { show: boolean; key: Key; tip: Key; id: string; icon: string; go: () => void; main?: boolean };
+
+/** Compact decision controls (#364): icon + word, a tooltip saying what happens, a busy state;
+ * every one goes to the API and the status line above shows the stored decision. */
 function Buttons({ f, busy, run, setMode }: {
   f: Finding; busy: boolean; run: (p: Parameters<Ctx["decide"]>[1]) => Promise<void>; setMode: (m: "edit" | "reject") => void;
 }) {
   const { t } = useT();
   const d = f.decision;
-  const items: { show: boolean; key: Key; id: string; go: () => void; main?: boolean }[] = [
-    { show: !!f.suggestion && d !== "accepted", key: "st.accept", id: "accept", go: () => void run({ decision: "accepted" }), main: true },
-    { show: true, key: "st.edit", id: "edit", go: () => setMode("edit") },
-    { show: d !== "dismissed", key: "st.reject", id: "reject", go: () => setMode("reject") },
-    { show: d !== "deferred", key: "st.defer", id: "defer", go: () => void run({ decision: "deferred" }) },
-    { show: d !== "verify", key: "st.verify", id: "verify", go: () => void run({ decision: "verify" }) },
-    { show: d !== "open", key: "st.reopen", id: "reopen", go: () => void run({ decision: "open" }) },
+  const comment = () => {
+    const box = document.getElementById("finding-comments");
+    box?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    box?.querySelector<HTMLElement>("textarea, input")?.focus({ preventScroll: true });
+  };
+  const items: Btn[] = [
+    { show: !!f.suggestion && d !== "accepted", key: "st.accept", tip: "dc.accept.tip", id: "accept", icon: "✓", go: () => void run({ decision: "accepted" }), main: true },
+    { show: true, key: "st.edit", tip: "dc.edit.tip", id: "edit", icon: "✎", go: () => setMode("edit") },
+    { show: d !== "dismissed", key: "st.reject", tip: "dc.reject.tip", id: "reject", icon: "✕", go: () => setMode("reject") },
+    { show: true, key: "dc.comment", tip: "dc.comment.tip", id: "comment", icon: "💬", go: comment },
+    { show: d !== "deferred", key: "st.defer", tip: "dc.defer.tip", id: "defer", icon: "⏱", go: () => void run({ decision: "deferred" }) },
+    { show: d !== "verify", key: "st.verify", tip: "dc.verify.tip", id: "verify", icon: "⚖", go: () => void run({ decision: "verify" }) },
+    { show: d !== "open", key: "st.reopen", tip: "dc.reopen.tip", id: "reopen", icon: "↺", go: () => void run({ decision: "open" }) },
   ];
   return (
-    <div className={styles.actions} data-print="hide">
+    <div className={styles.decide} role="group" aria-label={t("dc.group")} aria-busy={busy} data-print="hide">
       {items.filter((x) => x.show).map((x) => (
-        <button key={x.id} type="button" className={x.main ? "btn" : "btn btn-quiet"} disabled={busy} onClick={x.go}
-          data-testid={`studio-${x.id}`}>
-          {t(x.key)}
+        <button key={x.id} type="button" className={styles.decideBtn} data-main={x.main || undefined} data-kind={x.id}
+          disabled={busy && x.id !== "comment"} onClick={x.go} title={t(x.tip)} data-testid={`studio-${x.id}`}>
+          <span aria-hidden="true" className={styles.decideIcon}>{x.icon}</span>{t(x.key)}
         </button>
       ))}
+      {busy && <span className={styles.decideBusy} role="status">{t("dc.saving")}</span>}
     </div>
-  );
-}
-
-/** The cited norm in full, from the notebook's own knowledge base. */
-function SourceInspector({ ctx, c, onClose }: { ctx: Ctx; c: Citation; onClose: () => void }) {
-  const { t, tag } = useT();
-  const [chunk, setChunk] = useState<Chunk | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    setChunk(null);
-    void api.GET("/v1/notebooks/{notebook_id}/chunks/{chunk_id}", {
-      params: { path: { notebook_id: ctx.notebookId, chunk_id: c.chunk_id } },
-    }).then(({ data, error }) => { if (!live) return; if (data) setChunk(data); else setErr(errorText(error)); });
-    return () => { live = false; };
-  }, [ctx.notebookId, c.chunk_id]);
-  return (
-    <section className={styles.sourceBox} aria-label={t("st.source")} data-testid="studio-source">
-      <div className={styles.sourceHead}>
-        <h3>{t("st.source")}</h3>
-        <button type="button" className={styles.link} onClick={onClose}>{t("common.close")}</button>
-      </div>
-      <p className={styles.sourceTitle} data-content>{c.source_title}</p>
-      <p className={styles.small} data-content>{c.path}</p>
-      {chunk ? <p className={styles.sourceText} data-content>{chunk.text}</p> : err ? <ErrorLine text={err} /> : <p className="muted">{t("st.sourceLoading")}</p>}
-      {chunk && <p className={styles.verified}>✓ {t("st.sourceVerified")}</p>}
-      {c.repealed && <p className={styles.repealedNote} data-testid="source-repealed">{t("st.sourceRepealed")}</p>}
-      {c.amended_on && <p className={styles.small}>{t("st.sourceAmended", { date: formatDate(c.amended_on, tag) })}</p>}
-      <p className={styles.small}>
-        {c.source_added_at && <>{t("st.sourceAdded", { date: formatDate(c.source_added_at, tag) })} </>}
-        {t("st.sourceNoDate")}
-      </p>
-      <div className={styles.tlBtns}>
-        <button type="button" className={styles.link} onClick={() => void copy(`${c.source_title}, ${c.path}`, t("st.copied"))}
-          data-testid="source-copy-cite">{t("st.copyCitation")}</button>
-        {chunk && <button type="button" className={styles.link} onClick={() => void copy(chunk.text, t("st.copied"))}>{t("st.copyText")}</button>}
-        {c.source_uri?.startsWith("https://adilet.zan.kz/") && (
-          <a href={c.source_uri} target="_blank" rel="noreferrer noopener">{t("st.sourceOpen")} ↗</a>
-        )}
-      </div>
-    </section>
   );
 }
 

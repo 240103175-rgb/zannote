@@ -1,17 +1,14 @@
-/* A review reads like a marked-up contract: each clause keeps its number, a rule on the left
-   says what the law thinks of it, and the violating words get a red wavy underline — the
-   same mark a spell-checker uses for "wrong here". The yellow highlighter stays reserved for
-   the law text that proves it (in the viewer). */
+/* #364: the notebook tab starts a review and follows it; the results open in the studio. */
 .panel { display: grid; gap: 20px; align-content: start; }
-.start { display: flex; gap: 10px; align-items: flex-end; }
+.start { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
 .pick { flex: 1; min-width: 0; }
 .pick label { margin-bottom: 6px; }
+@media (max-width: 640px) { .start { flex-direction: column; align-items: stretch; } }
 
-.report { display: grid; gap: 18px; }
-.summary { display: grid; gap: 6px; padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
-.doc { margin: 0; font-size: var(--t-sm); color: var(--graphite); }
+.report { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--sheet); }
+.doc { margin: 0; font-size: var(--t-sm); color: var(--graphite); font-weight: 600; }
 .headline { font-size: var(--t-lg); margin: 0; }
-.counts { margin: 0; color: var(--graphite); font-size: var(--t-sm); }
+.counts { margin: 0; color: var(--graphite); font-size: var(--t-sm); line-height: 1.55; }
 .progress { height: 6px; background: var(--track); border-radius: 999px; overflow: hidden; }
 /* the filled part carries a moving sheen, so a long clause still looks alive between counts */
 .progress span {
@@ -22,104 +19,23 @@
 @keyframes sheen { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .progress span { animation: none; background: var(--sky); } }
 
-.findings { list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; }
-.finding { display: grid; gap: 6px; padding-left: 14px; border-left: 3px solid var(--rule); max-width: 72ch; }
-.finding[data-verdict="conflict"] { border-left-color: var(--danger); }
-.finding[data-verdict="compliant"] { border-left-color: var(--ok); }
-.finding[data-verdict="unchecked"] { border-left-style: dashed; border-left-color: var(--graphite); }
-.meta { display: flex; gap: 12px; align-items: baseline; font-size: var(--t-sm); }
-.clauseNo { font-weight: 700; font-size: var(--t-base); }
-/* same verdict pills as on the landing board */
-.verdict {
-  display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: 650;
-  padding: 3px 9px 3px 7px; border-radius: 999px; color: var(--muted);
-  background: var(--canvas); border: 1px dashed #b8c4d0;
-}
-.verdict::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.finding[data-verdict="conflict"] .verdict { color: var(--breach); background: var(--breach-soft); border: 0; }
-.finding[data-verdict="compliant"] .verdict { color: var(--ok); background: var(--ok-soft); border: 0; }
-.meta { align-items: center !important; }
-.clause { margin: 0; font-family: var(--serif); line-height: 1.7; }
-.breach {
-  background: none; color: inherit;
-  text-decoration: underline wavy var(--danger); text-decoration-thickness: 1.5px; text-underline-offset: 4px;
-}
-.why { margin: 0; font-size: var(--t-sm); line-height: 1.7; color: var(--ink); }
+.needLaws { display: grid; gap: var(--space-3, 12px); justify-items: start; padding: var(--space-4, 16px) 0; }
 
-/* The fix sits under the breach in the "ok" colour: what the clause should say instead. */
-.suggestion {
-  display: grid; gap: 6px; margin-top: 4px; padding: 10px 12px;
-  border-radius: 8px; background: var(--ok-soft); border-left: 3px solid var(--ok);
+.history h3 { font-size: var(--t-base); margin: 0 0 4px; }
+.history > p { margin: 0 0 10px; font-size: var(--t-sm); }
+.cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.card {
+  display: grid; gap: 8px; justify-items: start; padding: 14px 16px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--sheet); transition: border-color 150ms ease;
 }
-.suggestionHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.suggestionHead :global(.btn) { padding: 5px 10px; font-size: var(--t-sm); }
-.suggestionLabel { font-size: var(--t-sm); font-weight: 600; color: var(--ok); }
-.suggestionText { margin: 0; font-family: var(--serif); line-height: 1.7; color: var(--ink); white-space: pre-line; }
-.suggestionNote { margin: 0; font-size: var(--t-xs, 12px); color: var(--graphite); }
-
-.history h3 { font-size: var(--t-base); margin-bottom: 8px; }
-.history ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-.history button { background: none; border: 0; padding: 2px 0; font: inherit; font-size: var(--t-sm); color: var(--seal); cursor: pointer; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
-.history button[aria-current="true"] { color: var(--ink); text-decoration: none; font-weight: 600; }
-@media (max-width: 640px) { .start { flex-direction: column; align-items: stretch; } }
-
-.reportActions { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
-.reportActions :global(.btn) { padding: 9px 14px; font-size: var(--t-sm); }
-
-.needLaws {
-  display: grid;
-  gap: var(--space-3, 12px);
-  justify-items: start;
-  padding: var(--space-4, 16px) 0;
-}
-
-/* #273 — filters by verdict and by the user's decision, and the decision on each finding */
-.filters { display: grid; gap: 8px; }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px;
-  border: 1px solid var(--rule); border-radius: 999px; background: var(--paper, #fff); color: var(--ink);
-  font: 500 var(--t-sm) var(--sans); cursor: pointer; transition: background 150ms ease, border-color 150ms ease;
-}
-.chip:hover { border-color: var(--ink); }
-.chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper, #fff); }
-.chipCount { font-variant-numeric: tabular-nums; opacity: 0.7; }
-.noMatch { margin: 0; color: var(--graphite); font-size: var(--t-sm); }
-
-.decision { display: grid; gap: 6px; margin-top: 4px; }
-.decisionRow { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: var(--t-sm); }
-.decisionBadge {
-  display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px;
-  font-weight: 600; font-size: var(--t-xs, 12px); background: var(--track); color: var(--ink);
-}
-.decision[data-decision="accepted"] .decisionBadge { background: var(--ok-soft); color: var(--ok); }
-.decisionBtn {
-  background: none; border: 0; padding: 2px 0; min-height: 24px; font: inherit; color: var(--sky-ink);
-  cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
-}
-.decisionBtn:hover { color: var(--ink); }
-.decisionBtn[disabled] { cursor: progress; color: var(--muted); }
-.note {
-  margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--track); font-size: var(--t-sm);
-  white-space: pre-wrap; max-width: 64ch;
-}
-.note::before { content: "Ваша заметка: "; font-weight: 600; }
-.noteForm { display: grid; gap: 8px; max-width: 64ch; }
-.noteActions { display: flex; gap: 8px; flex-wrap: wrap; }
-/* a dismissed finding steps back, but stays readable */
-.finding[data-decision="dismissed"] { opacity: 0.62; }
-.finding[data-decision="dismissed"]:hover, .finding[data-decision="dismissed"]:focus-within { opacity: 1; }
-@media print { .decisionBtn { display: none; } }
-/* opened from the home page's "needs attention" list (#290) */
-.finding[data-found="true"] { animation: found 1.6s ease-out; border-radius: 0 10px 10px 0; }
-@keyframes found { from { background: var(--sky-soft); } to { background: transparent; } }
-@media (prefers-reduced-motion: reduce) { .finding[data-found="true"] { animation: none; } }
+.card:hover { border-color: color-mix(in srgb, var(--sky) 45%, var(--line)); }
+.card[data-current="true"] { border-color: var(--sky); box-shadow: 0 0 0 3px var(--sky-soft); }
+.card :global(.btn) { padding: 7px 14px; font-size: var(--t-sm); }
+.cardHead { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; justify-content: space-between; width: 100%; }
 
 /* review options (#348) */
-.options { grid-column: 1 / -1; font-size: var(--t-sm); }
+.options { flex-basis: 100%; font-size: var(--t-sm); }
 .options summary { cursor: pointer; color: var(--sky-ink); }
 .optionGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 .optionGrid label, .focus { display: grid; gap: 4px; }
 .optionGrid select, .focus textarea { width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--sheet); color: var(--ink); font: inherit; }
-.start { flex-wrap: wrap; }
-.options { flex-basis: 100%; }

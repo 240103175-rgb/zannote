@@ -169,19 +169,22 @@ def _finding(doc: _Doc, f: FindingOut, inc: frozenset[str]) -> None:
 
 def _summary(doc: _Doc, r: ReviewDetailOut) -> None:
     doc.heading("Сводка", 2)
-    sev = r.by_severity or {}
+    st = r.stats
+    sev = st.by_severity
     doc.table(
         ("Показатель", "Значение"),
         (
-            ("Пунктов проверено", f"{r.clause_done} из {r.clause_total}"),
-            ("Противоречий", str(r.conflicts)),
-            ("Из них критичных", str(sev.get("critical", 0))),
+            ("Пунктов в договоре", str(st.clauses)),
+            ("Пунктов проверено", str(st.clauses_checked)),
+            ("Пунктов с нарушением", str(st.clauses_conflict)),
+            ("Пунктов соответствует", str(st.clauses_compliant)),
+            ("Пунктов без нормы в блокноте", str(st.clauses_not_covered)),
+            ("Недостающих условий", str(st.missing)),
+            ("Замечаний, требующих решения", str(st.issues)),
+            ("Из них критичных", str(st.critical)),
             ("Высокий риск", str(sev.get("high", 0))),
             ("Средний риск", str(sev.get("medium", 0))),
-            ("Недостающих условий", str(r.missing)),
-            ("Соответствуют", str(r.compliant)),
-            ("Нет нормы в блокноте", str(r.not_covered)),
-            ("Не проверено", str(r.unchecked)),
+            ("Решено", f"{st.issues_decided} из {st.issues}"),
             ("Режим / позиция", f"{r.mode} / {r.perspective}"),
             ("Тип договора", r.contract_type or "—"),
         ),

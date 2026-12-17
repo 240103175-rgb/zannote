@@ -56,8 +56,7 @@ function RowMenu({ r, view, act }: { r: Review; view: View; act: Act }) {
 
 function Row({ r, tag, view, act }: { r: Review; tag: string; view: View; act: Act }) {
   const { t } = useT();
-  const dec = r.by_decision ?? {};
-  const all = Object.values(dec).reduce((a, b) => a + b, 0);
+  const st = r.stats;
   return (
     <tr data-testid="contract-row" data-id={r.id}>
       <td>
@@ -68,7 +67,7 @@ function Row({ r, tag, view, act }: { r: Review; tag: string; view: View; act: A
       <td data-content>{r.notebook_title}</td>
       <td>{t(`st.type.${r.contract_type ?? "other"}` as Key)}</td>
       <td><Risks r={r} /></td>
-      <td>{all ? `${all - (dec.open ?? 0)} / ${all}` : "—"}</td>
+      <td>{st.issues ? `${st.issues_decided} / ${st.issues}` : "—"}</td>
       <td>{new Date(r.created_at).toLocaleDateString(tag)}</td>
       <td>{r.finished_at ? new Date(r.finished_at).toLocaleDateString(tag) : "—"}</td>
       <td><RowMenu r={r} view={view} act={act} /></td>
