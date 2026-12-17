@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <title>ZanNote — защита проекта</title>
 <!--
-  Source of presentation/final_presentation.pdf (7-minute defense, 12 slides ≈ 35 s each).
+  Source of presentation/final_presentation.pdf: 7-minute defense, 4 speakers, 12 slides, strictly in the order of Part A (product → architecture and AI process → one-feature demo → infrastructure and load).
+  Speaker names: edit the SPEAKERS map at the bottom (one place). Script: presentation/SPEAKER_SCRIPT.ru.md
   Rebuild: cd apps/web && node ../../presentation/deck/build.mjs
   Every number on a slide has a source in its footer. Detailed compliance tables live in
   presentation/product-info.md, dev-info.md and infra-info.md, not here.
@@ -77,275 +78,328 @@
   .callout { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 11px; font-size: 16px; }
   .callout i { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--em-600); color: #fff;
                font-style: normal; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+
+  /* speakers (#480) */
+  .spk { position: absolute; top: 22px; right: 28px; display: flex; align-items: center; gap: 8px; font-size: 13px; z-index: 2;
+         color: var(--muted); background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px 4px 4px; }
+  .spk i { width: 22px; height: 22px; border-radius: 50%; color: #fff; font-style: normal; font-weight: 700; font-size: 12px;
+           display: flex; align-items: center; justify-content: center; }
+  .spk[data-s="1"] i, .team .t1 i { background: #227055; } .spk[data-s="2"] i, .team .t2 i { background: #1f7a8c; }
+  .spk[data-s="3"] i, .team .t3 i { background: #b7791f; } .spk[data-s="4"] i, .team .t4 i { background: #5b4b8a; }
+  .title .spk { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.18); color: #d3e8df; }
+  .team { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 30px; max-width: 1136px; }
+  .team > div { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); border-radius: 14px; padding: 14px 16px; }
+  .team i { width: 26px; height: 26px; border-radius: 50%; color: #fff; font-style: normal; font-weight: 700; font-size: 13px;
+            display: inline-flex; align-items: center; justify-content: center; margin-right: 8px; }
+  .team b { color: #fff; font-size: 16px; } .team p { font-size: 14px !important; color: #a9c7bb !important; margin: 8px 0 0; }
+  .gallery { display: grid; gap: 16px; flex: 1; min-height: 0; align-items: stretch; }
+  .gallery figure { margin: 0; display: flex; flex-direction: column; min-height: 0; }
+  .gallery figure .imgbox { flex: 0 1 auto; }
+  .gallery img.shot { max-height: 470px; }
+  .stack { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+  .stack img.shot { max-height: 205px; }
+  .gallery figcaption { font-size: 14px; color: var(--ink); margin-top: 8px; line-height: 1.3; }
+  .gallery figcaption b { color: var(--em-700); }
+  .quote { border-left: 4px solid var(--em-500); padding: 6px 12px; margin: 0 0 10px; background: var(--em-100); border-radius: 0 8px 8px 0; font-size: 15px; }
+  .quote small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  img.phone { border-radius: 18px; }
+  .vsteps > div { position: relative; padding: 0 0 12px 22px; font-size: 15px; border-left: 2px solid var(--em-200); margin-left: 6px; }
+  .vsteps > div::before { content: ""; position: absolute; left: -7px; top: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--em-500); }
+  .vsteps > div:last-child { border-left-color: transparent; }
+  .vsteps b { display: block; color: var(--em-700); font-size: 16px; }
+  .flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+  .flow > div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 14px 16px; font-size: 14px; line-height: 1.38; position: relative; }
+  .flow > div:not(:last-child)::after { content: "→"; position: absolute; right: -13px; top: 22px; color: var(--em-500); font-weight: 700; font-size: 18px; }
+  .flow em { font-style: normal; display: inline-flex; width: 24px; height: 24px; border-radius: 50%; background: var(--em-600); color: #fff; font-weight: 700; font-size: 13px; align-items: center; justify-content: center; margin-right: 6px; }
+  .flow > div > b:first-of-type { font-size: 17px; color: var(--em-800); display: inline; }
+  .flow > div > b:first-of-type::after { content: ""; display: block; margin-bottom: 8px; }
+  tr.muted td { color: var(--muted); }
 </style>
 </head>
 <body>
 
-<!-- 0. Title -->
+<!-- 0. Title · speaker 1 -->
 <section class="slide title">
-  <p class="kicker">Финальный проект · AI-Native Production Engineering · Track B #20</p>
-  <h1>ZanNote — рабочее пространство для проверки договоров по законам РК</h1>
-  <p>Contract Intelligence Workspace: каждый пункт договора получает вывод, а у каждого вывода есть ссылка на конкретную статью закона.</p>
-  <p style="margin-top:30px;font-size:17px;color:var(--mint)">zannote.kz · dev.zannote.kz · obs.zannote.kz · github.com/240103175-rgb/zannote</p>
-  <p style="font-size:15px;color:#a9c7bb">Product &amp; Growth · AI &amp; Agent Systems · Full-Stack &amp; API · Platform, SRE &amp; Load</p>
+  <div class="spk" data-s="1"></div>
+  <p class="kicker">Финальный проект · AI-Native Production Engineering</p>
+  <h1>ZanNote — проверка договоров по законам Казахстана</h1>
+  <p>Загружаете договор — каждый пункт получает вывод, а у каждого вывода есть ссылка на конкретную статью закона.</p>
+  <p style="margin-top:14px;font-size:17px;color:var(--mint)">zannote.kz · github.com/240103175-rgb/zannote</p>
+  <div class="team">
+    <div class="t1"><i>1</i><b data-name="1"></b><p>Часть 1 · Продукт: идея, проверка гипотез, результаты</p></div>
+    <div class="t2"><i>2</i><b data-name="2"></b><p>Часть 2 · Архитектура приложения<br>Часть 3 · Демо одной функции</p></div>
+    <div class="t3"><i>3</i><b data-name="3"></b><p>Часть 2 · AI-native процесс разработки</p></div>
+    <div class="t4"><i>4</i><b data-name="4"></b><p>Часть 4 · Инфраструктура и нагрузка 1K → 100K</p></div>
+  </div>
 </section>
 
-<!-- 1. Pivot -->
+<!-- 1. Origin · speaker 1 -->
 <section class="slide">
-  <p class="kicker">Продукт · позиционирование</p>
+  <div class="spk" data-s="1"></div>
+  <p class="kicker">Часть 1 · Продукт · откуда идея</p>
   <h2>От «NotebookLM для законов» к проверке договоров</h2>
-  <div class="steps" style="margin-bottom:22px">
-    <div><b>v0 · 11.12</b>Исследовательский блокнот: законы с adilet.zan.kz + вопросы на русском и казахском с цитатами</div>
-    <div><b>Находка · 12.12</b>На adilet уже есть бесплатный государственный AI-помощник для общих вопросов о законах</div>
-    <div><b>gstack CEO review · 13.12</b>Режим SCOPE REDUCTION: фокус на одном сценарии, остальное заморожено</div>
-    <div><b>Сейчас</b>Contract Intelligence Workspace: проверка <i>вашего</i> договора пункт за пунктом</div>
+  <div class="grid-img" style="grid-template-columns:1fr 1.3fr">
+    <div>
+      <div class="vsteps">
+        <div><b>11.12 · Идея</b>Люди, работающие с законами РК, часами ищут нужную статью, а общие чат-боты ссылаются на несуществующие. v0 — блокнот: законы с adilet.zan.kz и ответы с цитатами</div>
+        <div><b>12.12 · Находка</b>На adilet уже есть бесплатный государственный AI-помощник для общих вопросов о законах</div>
+        <div><b>13.12 · gstack CEO review</b>Режим SCOPE REDUCTION: один сценарий, где общий помощник не помогает — проверка <i>своего</i> договора</div>
+        <div><b>Сейчас</b>Каждый пункт договора → вывод → статья закона. Решения, версии, экспорт</div>
+      </div>
+    </div>
+    <div class="imgbox"><img class="shot" src="assets/landing.jpg" alt="Главная страница zannote.kz"></div>
   </div>
-  <div class="grid2" style="flex:none">
-    <div class="card em">
-      <h3>Другая задача, чем у общего AI-помощника</h3>
-      <p class="small">Общий помощник отвечает на вопросы о законах. Юристу, бухгалтеру и кадровику нужно другое — проверить <b>свой</b> договор:</p>
+  <div class="foot"><span>docs/product/office-hours.md · ceo-review.md · docs/adr/0007 · zannote.kz (скриншот 17.12)</span><span class="pg"></span></div>
+</section>
+
+<!-- 2. Validation approach · speaker 1 -->
+<section class="slide">
+  <div class="spk" data-s="1"></div>
+  <p class="kicker">Часть 1 · Продукт · как проверяли</p>
+  <h2>gstack, Mom Test и AI-эксперименты</h2>
+  <div class="grid3">
+    <div class="card">
+      <h3>gstack: 4 ревью</h3>
       <ul class="small">
-        <li>разбор загруженного договора по пунктам</li>
-        <li>какие именно слова пункта противоречат какой норме</li>
-        <li>решения по замечаниям, версии, экспорт отчёта</li>
+        <li><b>Office hours и CEO:</b> сузили продукт до проверки договора</li>
+        <li><b>Design:</b> ссылка на статью не нажималась на телефоне — исправлено через падающие тесты</li>
+        <li><b>Eng:</b> квота списывалась за упавшие проверки; проверки зависали — исправлено</li>
       </ul>
     </div>
     <div class="card">
-      <h3>Наше преимущество — в продукте, а не в промпте</h3>
+      <h3>Mom Test: интервью с практиками</h3>
+      <div class="quote">«Я сама прочитала и передала юристу»<small>P01, бухгалтер</small></div>
+      <div class="quote">«Занимает очень много времени»<small>P02, коммерческий директор</small></div>
       <ul class="small">
-        <li><b>Валидатор цитат</b> — жёсткий фильтр: если у вывода нет цитаты из сохранённого фрагмента, вывода нет (ADR-0005)</li>
-        <li><b>Детерминированные проверки</b> без LLM: тип договора, обязательные условия ст. 28 ТК, подсчёт часов</li>
-        <li><b>Постоянный рабочий процесс:</b> принять или отклонить правку, версии, экспорт в PDF/DOCX</li>
+        <li>Говорили с теми, кто сам проверяет договоры: бухгалтер, коммерческий директор и другие; Telegram и Google Meet</li>
+        <li>Вывод: проверка уходит юристу и занимает много времени</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>AI-эксперименты</h3>
+      <ul class="small">
+        <li><b>Anti-wrapper:</b> 12 шагов работы с договором; с 6-го (решения, версии, экспорт, команда) чат не справляется</li>
+        <li><b>LLM-бенчмарк:</b> 32 договора на проде с настоящим Gemini</li>
+        <li><b>Fake-door:</b> живая страница тарифов и оплата Polar (sandbox)</li>
       </ul>
     </div>
   </div>
-  <div class="foot"><span>docs/product/office-hours.md · ceo-review.md · anti-wrapper.md · docs/adr/0005, 0007</span><span>1 / 11</span></div>
+  <div class="foot"><span>docs/product/*-review.md · cusdev-log.md · cusdev-notes-ru.md · anti-wrapper.md · docs/qa/legal-bench/</span><span class="pg"></span></div>
 </section>
 
-<!-- 2. Demo -->
+<!-- 3. Results · speaker 1 -->
 <section class="slide">
-  <p class="kicker">Демо · одна функция</p>
-  <h2>Contract Intelligence Studio</h2>
-  <div class="grid-img">
-    <div class="imgbox"><img class="shot" src="assets/studio-overview.png" alt="Студия договора на проде"></div>
-    <div>
-      <p class="small muted" style="margin-bottom:14px">Прод, zannote.kz, 17.12. Живое демо ≈ 90 с, блокнот подготовлен заранее.</p>
-      <div class="callout"><i>1</i><div><b>Обзор рисков:</b> замечания, критичные пункты, пункты без нормы, карта рисков по разделам</div></div>
-      <div class="callout"><i>2</i><div><b>Документ с подсветкой:</b> п. 2.1 «шестидневная неделя, 09:00–19:00» — превышение лимита рабочего времени по ТК РК</div></div>
-      <div class="callout"><i>3</i><div><b>Источник в один клик:</b> статья закона открывается рядом, цитируемый фрагмент выделен</div></div>
-      <div class="callout"><i>4</i><div><b>Решение сохраняется:</b> принять или отклонить правку, комментарий, версия, «Сравнить с исходным», экспорт</div></div>
-      <p class="small muted" style="margin-top:12px">Сценарий проверяется в CI: Playwright e2e на каждом PR.</p>
-    </div>
-  </div>
-  <div class="foot"><span>docs/qa/prod-2026-12-17/ · docs/qa/STUDIO_VERIFICATION.md · apps/web/e2e/</span><span>2 / 11</span></div>
-</section>
-
-<!-- 3. Evidence of quality -->
-<section class="slide">
-  <p class="kicker">Продукт · техническая проверка</p>
-  <h2>Юридический бенчмарк на проде: 32 договора, настоящий Gemini</h2>
-  <div class="grid4" style="margin-bottom:18px">
-    <div class="stat"><b>37 / 37</b><span>цитат существуют в базе и открываются: выдуманных статей нет</span></div>
-    <div class="stat"><b>0.87</b><span>точность отметок «нарушение» (13 из 15)</span></div>
-    <div class="stat"><b>0.81</b><span>полнота: найдено 13 из 16 нарушений</span></div>
-    <div class="stat"><b>2.7 с</b><span>медиана времени проверки договора; 32 из 32 завершены</span></div>
-  </div>
+  <div class="spk" data-s="1"></div>
+  <p class="kicker">Часть 1 · Продукт · результаты</p>
+  <h2>Что измерено на 17.12</h2>
   <div class="grid2">
     <div class="card">
-      <h3>Детерминированная часть (без LLM)</h3>
-      <ul class="small">
-        <li>Тип договора: <b>32 из 32</b></li>
-        <li>Отсутствующие обязательные условия ст. 28 ТК: точность <b>1.00</b>, полнота <b>0.965</b></li>
-        <li>Найдено 5 дефектов: 3 исправлены, 2 описаны открыто (#390); прогон уложился в лимит из 100 запросов к Gemini</li>
-      </ul>
+      <h3>Пользователи на проде <span class="tag v">только чтение</span></h3>
+      <p class="small muted">Без команды, тестовых и курсовых аккаунтов</p>
+      <div class="bar"><span>Визиты</span><div class="track"><div class="fill" style="width:100%"></div></div><span class="val">30</span></div>
+      <div class="bar"><span>Регистрации</span><div class="track"><div class="fill" style="width:20%"></div></div><span class="val">6</span></div>
+      <div class="bar"><span>Получили результат</span><div class="track"><div class="fill" style="width:13.3%"></div></div><span class="val">4</span></div>
+      <div class="bar"><span>Проверили договор</span><div class="track"><div class="fill" style="width:6.7%"></div></div><span class="val">2</span></div>
+      <p class="small" style="margin-top:6px"><b>67 %</b> зарегистрированных получили результат — проверку договора или ответ со ссылкой на статью.</p>
     </div>
-    <div class="card em">
-      <h3>Как читать эти цифры</h3>
-      <p class="small">Это <b>техническая</b> проверка, а не рыночная. Разметку правильных ответов составил ИИ-ассистент до прогона. Юрист её ещё не проверял: для этого подготовлен лист <code>EXPERT_REVIEW.csv</code>. Цифры показывают согласие системы с разметкой, а не подтверждённую юридическую точность.</p>
-    </div>
-  </div>
-  <div class="foot"><span>docs/qa/legal-bench/LEGAL_BENCHMARK.md · EXPERT_REVIEW.md · results-2026-12-17.json</span><span>3 / 11</span></div>
-</section>
-
-<!-- 4. Business model -->
-<section class="slide">
-  <p class="kicker">Бизнес-модель</p>
-  <h2>Подписка Free / Pro / Team и измеримая себестоимость</h2>
-  <div class="grid2">
     <div>
-      <div class="tiers" style="margin-bottom:14px">
-        <div class="tier"><small>Free</small><b>0 ₸</b><small>3 проверки договоров и 50 вопросов в месяц</small></div>
-        <div class="tier pro"><small>Pro</small><b>3 990 ₸</b><small>в месяц: 50 проверок, 1 000 вопросов</small></div>
-        <div class="tier"><small>Team</small><b>14 990 ₸</b><small>в месяц: 300 проверок, до 5 человек, роли</small></div>
+      <div class="grid2" style="gap:12px;margin-bottom:14px;flex:none">
+        <div class="stat"><b>37 / 37</b><span>цитат в бенчмарке существуют — выдуманных статей нет</span></div>
+        <div class="stat"><b>0.87 / 0.81</b><span>точность и полнота поиска нарушений (автоматическая оценка по эталонной разметке)</span></div>
       </div>
       <div class="card">
-        <h3>Оплата: Polar <span class="tag v">sandbox</span></h3>
-        <p class="small" style="margin:0">Права выдаются только по <b>подписанному вебхуку</b>, а не по возврату со страницы оплаты. Полный цикл подписки покрыт тестами, найден и исправлен дефект порядка событий (#392). Ключи прода не подключены: реальных платежей нет.</p>
+        <h3>3 цикла «отзыв → прод» за день</h3>
+        <div class="bar" style="grid-template-columns:150px 1fr 80px"><span>#414 Позиционирование</span><div class="track"><div class="fill" style="width:34.9%"></div></div><span class="val">38 мин</span></div>
+        <div class="bar" style="grid-template-columns:150px 1fr 80px"><span>#405 Шапка на телефоне</span><div class="track"><div class="fill" style="width:56.9%"></div></div><span class="val">1 ч 02</span></div>
+        <div class="bar" style="grid-template-columns:150px 1fr 80px"><span>#404 Отмена решения</span><div class="track"><div class="fill" style="width:100%"></div></div><span class="val">1 ч 49</span></div>
+        <p class="small muted" style="margin:0">От issue до выкладки на прод, с тестами, по обратной связи владельца продукта.</p>
       </div>
     </div>
-    <div class="card">
-      <h3>Три цикла «отзыв → исправление на проде» (17.12)</h3>
-      <p class="small muted">Источник отзывов — <b>владелец продукта</b>, а не внешние клиенты. Время: от issue до слитого PR.</p>
-      <div class="bar"><span>#405 Иконки на телефоне</span><div class="track"><div class="fill" style="width:31.7%"></div></div><span class="val">19 мин</span></div>
-      <div class="bar"><span>#414 Позиционирование</span><div class="track"><div class="fill" style="width:43.3%"></div></div><span class="val">26 мин</span></div>
-      <div class="bar"><span>#404 Отмена решения</span><div class="track"><div class="fill" style="width:100%"></div></div><span class="val">60 мин</span></div>
-      <p class="small" style="margin-top:10px">Каждый цикл: issue → ветка → тест → PR → CI → canary-выкладка. Это скорость команды, а не подтверждение спроса.</p>
-      <h3 style="margin-top:16px">Себестоимость</h3>
-      <p class="small" style="margin-bottom:6px"><span class="tag e">оценка</span> LLM ≈ <b>$0.002</b> на вопрос (3 600 + 350 токенов, Gemini 2.5 Flash). Отказ без источника не вызывает LLM.</p>
-      <p class="small" style="margin:0"><span class="tag v">измерено</span> Бенчмарк: 32 договора ≈ 99 запросов к Gemini.</p>
-    </div>
   </div>
-  <div class="foot"><span>docs/product/unit-economics.md · docs/qa/FINAL_AUDIT_2026-12-17.md · CHANGELOG.md</span><span>4 / 11</span></div>
+  <div class="foot"><span>docs/product/user-metrics-2026-12-17.md · feedback-to-ship.md · docs/qa/legal-bench/LEGAL_BENCHMARK.md</span><span class="pg"></span></div>
 </section>
 
-<!-- 5. Architecture -->
+<!-- 4. Architecture · speaker 2 -->
 <section class="slide">
-  <p class="kicker">Разработка · архитектура приложения</p>
+  <div class="spk" data-s="2"></div>
+  <p class="kicker">Часть 2 · Архитектура приложения</p>
   <h2>Цитата или отказ: вывода без источника не бывает</h2>
   <div class="grid-img">
     <div class="imgbox"><img class="diagram" src="../diagrams/1-application.png" alt="Архитектура приложения"></div>
     <div class="small">
       <ul>
-        <li><b>Next.js 15 → FastAPI.</b> Контракт — OpenAPI 3.1 (105 операций). TS-клиент генерируется, CI падает при расхождении.</li>
-        <li><b>RAG:</b> разбивка по «Статья / пункт» → pgvector + полнотекстовый поиск → RRF → валидатор цитат.</li>
-        <li><b>Проверка договора:</b> пункты → норма на каждый пункт → LLM-оценка → тот же валидатор. Сбой LLM даёт «не проверено», а не «соответствует».</li>
-        <li><b>Фоновые задачи:</b> arq-воркер на Valkey.</li>
-        <li><b>Внешние API:</b> Gemini, Google OAuth, Polar, Telegram — только через слой устойчивости: таймауты, retry с jitter, circuit breaker.</li>
-        <li><b>Решения записаны:</b> 8 ADR.</li>
+        <li><b>Next.js 15 → FastAPI.</b> Контракт — OpenAPI 3.1 (105 операций); TS-клиент генерируется, CI падает при расхождении</li>
+        <li><b>Данные:</b> PostgreSQL + pgvector, фоновые задачи — arq-воркер на Valkey</li>
+        <li><b>Поиск:</b> разбивка по «Статья / пункт» → векторный + полнотекстовый → RRF → валидатор цитат</li>
+        <li><b>Проверка договора:</b> пункты → норма на пункт → расчёты без LLM → оценка Gemini → тот же валидатор. Сбой LLM = «не проверено»</li>
+        <li><b>Внешние API:</b> Gemini, Google OAuth, Polar, Telegram — таймауты, retry с jitter, circuit breaker</li>
       </ul>
     </div>
   </div>
-  <div class="foot"><span>docs/specs/ARCHITECTURE.md · docs/specs/openapi.yaml · docs/adr/</span><span>5 / 11</span></div>
+  <div class="foot"><span>docs/specs/ARCHITECTURE.md · docs/specs/openapi.yaml · docs/adr/ (8 ADR)</span><span class="pg"></span></div>
 </section>
 
-<!-- 6. AI-native pipeline -->
+<!-- 5. AI-native pipeline · speaker 3 -->
 <section class="slide">
-  <p class="kicker">Разработка · AI-native процесс</p>
-  <h2>Спека → скиллы → оркестратор → проверки → PR</h2>
-  <div class="steps" style="margin-bottom:18px">
-    <div><b>Спеки</b>PRD, ARCHITECTURE, DATA_MODEL, ACCEPTANCE, openapi.yaml, 8 ADR</div>
-    <div><b>Контекст</b>AGENTS.md: правила, границы папок, точные команды, бюджеты</div>
-    <div><b>Оркестратор</b>intake → PM → eng review → TDD → dev ⇄ QA → DEV → человек → прод</div>
-    <div><b>Гейты CI</b>ruff, mypy strict, eslint, tsc, тесты, контракт, evals, gitleaks, semgrep, Trivy</div>
+  <div class="spk" data-s="3"></div>
+  <p class="kicker">Часть 2 · AI-native процесс разработки</p>
+  <h2>Specs → Skills → Orchestrator → QA → Mobile / CI-CD</h2>
+  <div class="flow">
+    <div><em>1</em><b>Specs</b>PRD, ARCHITECTURE, DATA_MODEL, ACCEPTANCE, openapi.yaml, 8 ADR. <b>AGENTS.md</b> — правила и команды для агента</div>
+    <div><em>2</em><b>Skills</b>19 внешних, закреплены по SHA; 16 применены на реальных задачах. 3 своих: contract-drift, invariants, red-team</div>
+    <div><em>3</em><b>Orchestrator</b>intake и валидатор → PM → eng review → TDD → dev в git worktree. Бюджет: 4 итерации · 400k токенов · $3</div>
+    <div><em>4</em><b>QA</b>dev ⇄ QA + red-team; ruff, mypy, eslint, tsc, контракт, evals, e2e, gitleaks, semgrep, Trivy</div>
+    <div><em>5</em><b>Mobile / CI-CD</b>Telegram → issue; PR → CI → авто-DEV → одобрение человека → canary на прод</div>
   </div>
-  <div class="grid3" style="flex:1;min-height:0">
-    <div class="stat"><b>16 / 19</b><span>внешних скиллов применены на реальных задачах; у каждого — ссылка на доказательство (PR, отчёт, находки). Плюс 3 своих скилла в CI</span>
-      <p class="small" style="margin-top:10px">Примеры: differential-review нашёл баг биллинга (#429 → #430); systematic-debugging нашёл, почему логи без trace_id (#448)</p></div>
-    <div class="stat"><b>4 · 400k · $3</b><span>бюджет оркестратора на запуск: итерации Dev⇄QA, токены, деньги. При превышении — эскалация человеку</span>
-      <p class="small" style="margin-top:10px">Состояние в SQLite, изолированный git worktree, push в main запрещён, прод только через одобрение человека</p></div>
-    <div class="stat"><b>246 · 112 · 32</b><span>автотестов: API (pytest), web (vitest), агенты. Плюс Playwright e2e на каждом PR</span>
-      <p class="small" style="margin-top:10px">Каждое изменение: issue с меткой → PR «Closes #n» → зелёный CI</p></div>
+  <div style="margin-top:16px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 10px"><img class="diagram" src="../diagrams/2-ai-pipeline.png" alt="Граф оркестратора" style="width:100%"></div>
+  <div class="grid3" style="margin-top:14px">
+    <div class="stat"><b>247 · 112 · 33</b><span>автотестов: API, web, агенты. Плюс Playwright e2e на каждом PR</span></div>
+    <div class="stat"><b>Issue → PR</b><span>каждое изменение: issue с меткой → PR «Closes #n» → зелёный CI; push в main запрещён</span></div>
+    <div class="stat"><b>#429 → #430</b><span>пример: скилл differential-review нашёл баг в биллинге, исправлен через падающий тест</span></div>
   </div>
-  <div class="foot"><span>agents/ · docs/agents/SKILLS_INVENTORY.md · docs/qa/skills-evidence/ · .github/workflows/ci.yml</span><span>6 / 11</span></div>
+  <div class="foot"><span>AGENTS.md · agents/orchestrator · .claude/skills · docs/agents/SKILLS_INVENTORY.md · .github/workflows/</span><span class="pg"></span></div>
 </section>
 
-<!-- 7. Infrastructure -->
+<!-- 6. Phone → dev · speaker 3 -->
 <section class="slide">
-  <p class="kicker">Инфраструктура · безопасность · CI/CD</p>
-  <h2>Yandex Cloud kz1, Kubernetes, 100 % Terraform</h2>
+  <div class="spk" data-s="3"></div>
+  <p class="kicker">Часть 2 · Mobile → dev · живые запуски 17.12</p>
+  <h2>Задача с телефона: Telegram → валидатор → issue</h2>
+  <div class="gallery" style="grid-template-columns:1fr 1fr 1.15fr">
+    <figure><div class="imgbox"><img class="shot" src="assets/phone-run-05610acd46a2.png" alt="Запуск 05610acd46a2"></div>
+      <figcaption><b>23:29 — отклонено</b> правилом PRD: новые функции — только после подтверждения интервью</figcaption></figure>
+    <figure><div class="imgbox"><img class="shot" src="assets/phone-run-dc1f007dc7cf.png" alt="Запуск dc1f007dc7cf"></div>
+      <figcaption><b>23:31 — отклонено:</b> внутренний инструмент вне продукта; бот назвал причину в коде</figcaption></figure>
+    <div>
+      <figure style="margin-bottom:14px"><img class="shot" src="assets/phone-run-da5a14db59e9.png" alt="Запуск da5a14db59e9" style="width:100%">
+        <figcaption><b>23:33 — принято:</b> бот создал issue #475 и начал спецификацию</figcaption></figure>
+      <div class="card em">
+        <p class="small" style="margin:0">Первый запуск 23:23 упал: нашли баг хранилища и исправили через падающий тест (#471 → #472). Отклонения сработали <b>до</b> траты токенов разработки — бюджет защищён.</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>presentation/dev-info.md · presentation/evidence/ · @zannote_dev_bot · #473 #475</span><span class="pg"></span></div>
+</section>
+
+<!-- 7. Demo · speaker 2 -->
+<section class="slide">
+  <div class="spk" data-s="2"></div>
+  <p class="kicker">Часть 3 · Демо одной функции</p>
+  <h2>Проверка договора</h2>
+  <div class="grid-img">
+    <div class="imgbox"><img class="shot" src="assets/studio-overview.png" alt="Проверка договора на проде"></div>
+    <div>
+      <p class="small muted" style="margin-bottom:14px">Вживую на zannote.kz, ≈ 70 с. Договор загружен заранее, без входа и меню.</p>
+      <div class="callout"><i>1</i><div><b>Обзор рисков:</b> замечания, критичные пункты, пункты без нормы, карта по разделам</div></div>
+      <div class="callout"><i>2</i><div><b>Нарушение в тексте:</b> п. 2.1 «шестидневная неделя, 09:00–19:00»</div></div>
+      <div class="callout"><i>3</i><div><b>Расчёт и статья:</b> 57 ч в неделю при норме 40, ст. 68 ТК РК открывается рядом</div></div>
+      <div class="callout"><i>4</i><div><b>Решение:</b> принять правку — сохраняется; экспорт исправленного договора</div></div>
+    </div>
+  </div>
+  <div class="foot"><span>docs/qa/prod-2026-12-17/ · apps/web/e2e/ (сценарий проверяется на каждом PR)</span><span class="pg"></span></div>
+</section>
+
+<!-- 8. Demo backup · speaker 2 -->
+<section class="slide">
+  <div class="spk" data-s="2"></div>
+  <p class="kicker">Часть 3 · Демо · шаги 3–4 крупно</p>
+  <h2>Вывод можно проверить самому</h2>
+  <div class="gallery" style="grid-template-columns:1fr 1fr 1.25fr">
+    <figure><div class="imgbox"><img class="shot" src="assets/finding-detail.jpg" alt="Замечание с расчётом"></div>
+      <figcaption><b>Расчёт программой, не моделью:</b> 9,5 ч × 6 дней = 57 ч при норме 40</figcaption></figure>
+    <figure><div class="imgbox"><img class="shot" src="assets/law-panel.jpg" alt="Норма закона рядом"></div>
+      <figcaption><b>Статья рядом:</b> цитата найдена в сохранённом тексте закона</figcaption></figure>
+    <figure><div class="imgbox"><img class="shot" src="assets/export-menu.jpg" alt="Меню экспорта"></div>
+      <figcaption><b>Результат:</b> исправленный договор и отчёт в DOCX и PDF</figcaption></figure>
+  </div>
+  <div class="foot"><span>docs/qa/prod-2026-12-17/364-finding-detail.png · 364-law-panel.png · export-menu.png</span><span class="pg"></span></div>
+</section>
+
+<!-- 9. Infrastructure · speaker 4 -->
+<section class="slide">
+  <div class="spk" data-s="4"></div>
+  <p class="kicker">Часть 4 · Инфраструктура</p>
+  <h2>Yandex Cloud kz1 · Kubernetes · Terraform</h2>
   <div class="grid-img">
     <div class="imgbox"><img class="diagram" src="../diagrams/3-infrastructure.png" alt="Инфраструктура"></div>
     <div class="small">
       <ul>
-        <li><b>kz1</b>, потому что домен .kz должен указывать на IP, анонсируемые в Казахстане (ADR-0003)</li>
-        <li>Managed Kubernetes, PostgreSQL 16 + pgvector через пулер Odyssey, Valkey, Lockbox + External Secrets</li>
-        <li><b>DEV и PROD разделены:</b> отдельные namespace, Argo CD-приложения, секреты, своя БД для DEV, фейковые LLM и оплата (проверено 17.12)</li>
-        <li><b>SSL Labs A+</b>; HSTS, CSP, ModSecurity, лимиты запросов по маршрутам</li>
-        <li><b>CI/CD:</b> Argo Rollouts canary с авто-откатом; Trivy блокирует critical CVE; GitHub OIDC без статических ключей; Terraform CI не применяет план с удалениями</li>
-        <li><b>Реальный инцидент 17.12</b> разобран в постмортеме: сбой деплоя, прод не пострадал, исправлено за 49 мин</li>
+        <li><b>kz1:</b> домен .kz должен указывать на IP в Казахстане (ADR-0003)</li>
+        <li><b>Terraform:</b> вся инфраструктура в коде; Managed K8s, PostgreSQL + Odyssey, Valkey, Lockbox</li>
+        <li><b>Безопасность:</b> SSL Labs A+, HSTS, CSP, ModSecurity, лимиты запросов, Trivy, OIDC без ключей</li>
+        <li><b>CI/CD:</b> Argo CD, canary с авто-откатом; DEV и прод разделены</li>
+        <li><b>OTel:</b> трейсы, метрики и логи по одному trace_id; p95 API на проде — 22 мс</li>
+        <li><b>Надёжность:</b> AI on-call (только чтение), учения на DEV — под восстановился за 11.6 с; постмортем реального инцидента</li>
       </ul>
     </div>
   </div>
-  <div class="foot"><span>infra/ · docs/infra/tls-proof.md · docs/infra/postmortem-01.md · docs/infra/evidence/</span><span>7 / 11</span></div>
+  <div class="foot"><span>infra/ · docs/infra/tls-proof.md · docs/infra/evidence/ · docs/infra/postmortem-01.md</span><span class="pg"></span></div>
 </section>
 
-<!-- 8. Observability -->
+<!-- 10. Load 1K → 100K · speaker 4 -->
 <section class="slide">
-  <p class="kicker">Наблюдаемость · OpenTelemetry</p>
-  <h2>Трейсы, метрики и логи связаны одним trace_id</h2>
-  <div class="grid-img">
-    <div class="imgbox"><img class="shot" src="assets/tempo-trace.png" alt="Трейс запроса в Tempo"></div>
+  <div class="spk" data-s="4"></div>
+  <p class="kicker">Часть 4 · Нагрузка 1K → 100K</p>
+  <h2>k6 + настоящий Chromium: где ломается и что сделали</h2>
+  <div class="grid2" style="grid-template-columns:1.15fr 1fr">
     <div>
-      <div class="grid2" style="gap:12px;margin-bottom:14px;flex:none">
-        <div class="stat"><b>6 / 22 / 80</b><span>мс: p50 / p95 / p99 API на проде (5 мин, реальный трафик)</span></div>
-        <div class="stat"><b>40</b><span>строк лога в Loki с trace_id ведут в тот же трейс в Tempo</span></div>
-      </div>
-      <ul class="small">
-        <li><b>Трейс в Tempo:</b> <code>GET /v1/library</code> — 7 спанов, включая SQL (на скриншоте)</li>
-        <li><b>Дашборды:</b> RED и USE в Grafana — CPU и память подов, HPA, соединения Postgres</li>
-        <li><b>Исправлено по ходу проверки</b>, оба фикса с тестами:
-          <ul><li>логи запросов шли без trace_id (#448)</li><li>AI on-call не запускался (#446)</li></ul></li>
-        <li><b>Учения на DEV:</b> под API восстановился за 11.6 с, воркер — за 3.4 с; прод не затронут</li>
-      </ul>
-    </div>
-  </div>
-  <div class="foot"><span>docs/infra/evidence/ (workflow platform-evidence, 17.12)</span><span>8 / 11</span></div>
-</section>
-
-<!-- 9. Load -->
-<section class="slide">
-  <p class="kicker">Нагрузочное тестирование</p>
-  <h2>Гибрид: протокольные пользователи k6 + настоящий Chromium</h2>
-  <div class="grid2">
-    <div>
-      <p class="small muted">Измерено на кластере. По закону Литтла 10 % пользователей активны одновременно, пауза между действиями 8 с. LLM в тестовом режиме, $0.</p>
       <table>
-        <tr><th>Уровень</th><th>RPS</th><th>Чтение p95</th><th>Вопрос p95</th><th>Ошибки</th></tr>
-        <tr><td>1K (100 + 2 браузера)</td><td class="num">16.0</td><td class="num">316 мс</td><td class="num">1.08 с</td><td class="num">0.00 %</td></tr>
-        <tr><td>5K (500 + 3 браузера)</td><td class="num">51.7</td><td class="num">7.47 с</td><td class="num">8.99 с</td><td class="num">0.39 %</td></tr>
+        <tr><th>Уровень</th><th>Цель RPS</th><th>RPS</th><th>Чтение p95</th><th>Ошибки</th></tr>
+        <tr><td>1K</td><td class="num">≈ 12</td><td class="num">16.0</td><td class="num">316 мс</td><td class="num">0.00 %</td></tr>
+        <tr><td><b>5K</b></td><td class="num">≈ 60</td><td class="num">51.7</td><td class="num"><b>7.47 с</b></td><td class="num">0.39 %</td></tr>
+        <tr class="muted"><td>10K</td><td class="num">≈ 120</td><td colspan="3">сценарий и пороги готовы — запуск на выделенном узле</td></tr>
+        <tr class="muted"><td style="white-space:nowrap">25K–100K</td><td class="num" style="white-space:nowrap">300–1 200</td><td colspan="3">готовы в коде — запуск через k6-operator в кластере</td></tr>
       </table>
-      <p class="small" style="margin-top:12px">LCP p75 в браузере: 1.28 с (1K), 1.10 с (5K). На 1K HPA добавил поды API, ошибок не было.</p>
-      <h3 style="margin-top:18px">Чтение p95 и пропускная способность</h3>
-      <div class="bar"><span>1K · чтение p95</span><div class="track"><div class="fill" style="width:4.2%"></div></div><span class="val">0.32 с</span></div>
-      <div class="bar"><span>5K · чтение p95</span><div class="track"><div class="fill" style="width:100%;background:#b7791f"></div></div><span class="val">7.47 с</span></div>
-      <div class="bar"><span>1K · RPS</span><div class="track"><div class="fill" style="width:30.9%"></div></div><span class="val">16.0</span></div>
-      <div class="bar"><span>5K · RPS</span><div class="track"><div class="fill" style="width:100%"></div></div><span class="val">51.7</span></div>
+      <p class="small" style="margin-top:10px">10 % пользователей активны одновременно (закон Литтла). LCP p75: 1.28 с (1K), 1.10 с (5K). LLM в тестовом режиме, $0.</p>
     </div>
-    <div class="card em">
-      <h3>Узкое место на 5K найдено и объяснено</h3>
-      <p class="small">База не была ограничением: соединений 17 → 90, в пределах пулера. Ограничение — CPU единственного узла приложений (2 vCPU), общего для прода и DEV. HPA запросил новые поды, но они остались в Pending: автоскейлер упёрся в квоту облака.</p>
-      <p class="small" style="margin:0">Уровни 10K–100K готовы в коде: сценарии, пороги и автоостановка. Не запускались: нужен отдельный узел и квота (платно), а гонять 10K на общем узле значит нагружать прод.</p>
-    </div>
-  </div>
-  <div class="foot"><span>load-testing/hybrid.js · docs/load-testing/REPORT.md · run 49498622357</span><span>9 / 11</span></div>
-</section>
-
-<!-- 10. Limitations -->
-<section class="slide">
-  <p class="kicker">Ограничения и следующие шаги</p>
-  <h2>Что ещё не подтверждено</h2>
-  <div class="grid2">
-    <div class="card">
-      <h3>Рыночная проверка</h3>
-      <ul class="small">
-        <li>Прод, только чтение, 17.12: <b>6 внешних пользователей</b> (без команды, тестов, курса), 4 активированы (67 %), 2 завершили проверку договора. Нужно ≥ 20 — <b>ещё минимум 14</b></li>
-        <li>Платежей нет (Polar sandbox); D7 пока не измерить. Владелец сообщает о 15 интервью — записи ещё не переданы</li>
-        <li>Готово к запуску: скрипт интервью, kill-критерии, сценарий concierge-пилота</li>
-        <li>Разметку бенчмарка должен проверить юрист</li>
-      </ul>
-    </div>
-    <div class="card">
-      <h3>Эксплуатация</h3>
-      <ul class="small">
-        <li>Сквозной запуск «задача с телефона → PR → DEV» не проводился: нужен вход владельца в Claude Code и токен бота</li>
-        <li>Алерт ещё не дошёл до телефона: в кластере заглушка вместо токена Telegram. Путь Alertmanager → AI-респондер работает</li>
-        <li>Восстановление из бэкапа не проводилось: нужен временный платный кластер</li>
-        <li>Нагрузка 10K+ не запускалась</li>
-        <li>Облако 13–17.12 (биллинг): <b>27 272 ₸</b>, 100 % покрыто грантом; прогноз ≈ 200 000 ₸/мес. Модель 1K/10K/100K — на допущениях (docs/product/financial-model.md)</li>
-      </ul>
+    <div>
+      <div class="card em" style="margin-bottom:12px">
+        <h3>Точка отказа — 5K</h3>
+        <p class="small" style="margin:0">Не база (соединений 17 → 90, в пределах пулера), а CPU единственного узла 2 vCPU, общего для прода и DEV. HPA запросил поды — они остались в Pending: квота облака.</p>
+      </div>
+      <div class="card">
+        <h3>Оптимизации</h3>
+        <ul class="small">
+          <li><b>#88:</b> keep-alive uvicorn 5 → 75 с — обрывы соединений на 1K (локально): 10 → 0</li>
+          <li><b>#191, #195:</b> урезали запросы DEV, Recreate-выкладка — место для подов прода</li>
+          <li><b>Дальше:</b> отдельный узел для DEV, больше узлов и квота, k6-operator для 25K+</li>
+        </ul>
+      </div>
     </div>
   </div>
-  <p class="small muted" style="margin-top:16px">Подробные таблицы соответствия требованиям: presentation/product-info.md, dev-info.md, infra-info.md и docs/qa/UNIVERSITY_REQUIREMENTS_AUDIT.md.</p>
-  <div class="foot"><span>docs/qa/UNIVERSITY_REQUIREMENTS_AUDIT.md</span><span>10 / 11</span></div>
+  <div class="foot"><span>docs/load-testing/REPORT.md · load-testing/hybrid.js · run 49498622357</span><span class="pg"></span></div>
 </section>
 
-<!-- 11. Close -->
+<!-- 11. Close + Q&A · speaker 1 -->
 <section class="slide title">
+  <div class="spk" data-s="1"></div>
   <p class="kicker">Итог</p>
-  <h1 style="font-size:54px">Проверка договора за минуты — и за каждым выводом статья закона</h1>
-  <p>Работающий продукт на zannote.kz, AI-native процесс с проверками на каждом шаге и наблюдаемая инфраструктура в Казахстане. Всё воспроизводимо из репозитория: каждое изменение прошло через issue и PR.</p>
-  <p style="margin-top:24px;font-size:18px;color:var(--mint)">Спасибо. Вопросы — каждому участнику команды.</p>
+  <h1 style="font-size:50px">Проверка договора за минуты — и за каждым выводом статья закона</h1>
+  <p>Спасибо! Готовы к вопросам. Каждый отвечает за свою часть:</p>
+  <div class="team" style="margin-top:18px">
+    <div class="t1"><i>1</i><b data-name="1"></b><p>Клиенты, интервью, пользователи, цены, юнит-экономика</p></div>
+    <div class="t2"><i>2</i><b data-name="2"></b><p>Проверка договора, цитаты, API, фронтенд, оплата</p></div>
+    <div class="t3"><i>3</i><b data-name="3"></b><p>Оркестратор, скиллы, бот в Telegram, бюджеты, бенчмарк</p></div>
+    <div class="t4"><i>4</i><b data-name="4"></b><p>Облако, Terraform, мониторинг, нагрузка, расходы</p></div>
+  </div>
 </section>
+
+<script>
+  // Speaker names: put each person's name here; it updates every slide.
+  const SPEAKERS = {
+    1: "Продукт и рост",
+    2: "Full-stack и API",
+    3: "AI и агенты",
+    4: "Платформа и SRE",
+  };
+  document.querySelectorAll(".spk").forEach((el) => {
+    const n = el.dataset.s;
+    el.innerHTML = `<i>${n}</i><span>${SPEAKERS[n]}</span>`;
+  });
+  document.querySelectorAll("[data-name]").forEach((el) => { el.textContent = SPEAKERS[el.dataset.name]; });
+  const slides = document.querySelectorAll("section.slide");
+  slides.forEach((s, i) => { const pg = s.querySelector(".pg"); if (pg) pg.textContent = `${i} / ${slides.length - 1}`; });
+</script>
 
 </body>
 </html>

@@ -1,29 +1,20 @@
-# Defense deck (7 min, 12 slides) → `final_presentation.pdf`
+# Defense deck outline (≈ 6:35 + Q&A, 4 speakers)
 
-Source: `presentation/deck/deck.html`. Rebuild:
-```bash
-cd apps/web && node ../../presentation/deck/build.mjs
-```
+The deck follows the course's Part A order: product → application architecture and AI-native process → demo of one feature → infrastructure and load 1K → 100K.
 
-| # | Slide | Time | Speaker |
-|---|---|---|---|
-| 0 | Title: Contract Intelligence Workspace | 10 s | Product |
-| 1 | Pivot: NotebookLM-style notebook → contract review; why it is more than a prompt | 40 s | Product |
-| 2 | Demo: Contract Intelligence Studio (live, ≈ 90 s) | 90 s | Full-stack |
-| 3 | Legal benchmark on prod (technical validation, AI-made labels) | 35 s | AI |
-| 4 | Business model: tiers, Polar sandbox, cost (estimate vs measured), 3 owner-feedback cycles | 40 s | Product |
-| 5 | Application architecture | 30 s | Full-stack |
-| 6 | AI-native pipeline: skills 16/19, orchestrator budgets, tests | 35 s | AI |
-| 7 | Infrastructure, security, CI/CD | 30 s | Platform |
-| 8 | OpenTelemetry: live trace, latency, log↔trace, DEV drills | 35 s | Platform |
-| 9 | Load: measured 1K and 5K, bottleneck | 30 s | Platform |
-| 10 | Limitations (market validation, phone runs, restore, 10K+) | 20 s | Product |
-| 11 | Close | 10 s | all |
+The full spoken text with timings, and the Q&A cheat sheet with exact numbers, are in [`SPEAKER_SCRIPT.ru.md`](SPEAKER_SCRIPT.ru.md). Source: `deck/deck.html`, built into `final_presentation.pdf`.
 
-**Rules:**
-- Every number has its source in the slide footer.
-- Owner feedback is never presented as customer feedback.
-- Estimates are tagged «оценка».
-- Unexecuted items appear only on the limitations slide.
-
-Detailed compliance tables stay in `product-info.md`, `dev-info.md`, `infra-info.md`.
+| # | Slide | Part A section | Speaker | Time | Visual |
+|---|---|---|---|---|---|
+| 0 | Title and team | — | 1 Product | 0:10 | four roles |
+| 1 | Origin and pivot | 1 Product | 1 | 0:25 | timeline 11.12 → now, landing screenshot |
+| 2 | How we validated | 1 Product | 1 | 0:40 | gstack reviews, Mom Test quotes P01/P02, AI experiments |
+| 3 | Results | 1 Product | 1 | 0:40 | prod funnel 30 → 6 → 4 → 2, benchmark 37/37 and 0.87/0.81, feedback → prod cycles |
+| 4 | Application architecture | 2 Architecture | 2 Full-stack | 0:30 | application diagram |
+| 5 | AI-native process | 2 Architecture | 3 AI | 0:40 | Specs → Skills → Orchestrator → QA → Mobile/CI-CD, pipeline diagram |
+| 6 | Phone → dev live runs | 2 Architecture | 3 | 0:35 | three Telegram screenshots |
+| 7 | **Live demo**: contract review | 3 Demo | 2 | 1:00 | Studio overview with four steps |
+| 8 | Verifiability | 3 Demo | 2 | 0:20 | calculation, law panel, export menu |
+| 9 | Infrastructure | 4 Infra | 4 SRE | 0:35 | infrastructure diagram |
+| 10 | Load 1K → 100K | 4 Infra | 4 | 0:50 | tier table, breaking point, optimizations |
+| 11 | Close and Q&A | — | 1 | 0:10 | who answers which topic |
