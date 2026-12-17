@@ -256,7 +256,8 @@ async def alertmanager(request: Request, authorization: str | None = Header(None
                     "page handled alert=%s confidence=%s metrics=%d error_logs=%d slow_traces=%d "
                     "gather_ms=%d total_ms=%d",
                     alert.get("labels", {}).get("alertname"),
-                    d.get("confidence"),
+                    # confidence can come from LLM output: one short line, no log forging
+                    " ".join(str(d.get("confidence")).split())[:40],
                     len(ev.metrics),
                     len(ev.error_logs),
                     len(ev.slow_traces),

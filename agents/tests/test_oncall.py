@@ -180,3 +180,16 @@ def test_page_outcome_is_logged_without_alert_text(monkeypatch, caplog):  # type
     assert r.json() == {"handled": 1}
     assert "page handled alert=DrillX" in caplog.text
     assert "private text" not in caplog.text
+
+
+def test_llm_confidence_cannot_forge_log_lines(monkeypatch, caplog):  # type: ignore[no-untyped-def]
+    monkeypatch.setenv("ONCALL_WEBHOOK_TOKEN", "wh")
+    monkeypatch.setattr(responder, "gather", lambda alert, http: Evidence(alert=alert))
+    monkeypatch.setattr(responder, "safe_diagnose", lambda ev: {"confidence": "high\nERROR fake line"})
+    caplog.set_level(20, logger="oncall")
+    alert = {"status": "firing", "labels": {"alertname": "DrillY"}}
+    TestClient(responder.app).post(
+        "/alertmanager", json={"alerts": [alert]}, headers={"Authorization": "Bearer wh"}
+    )
+    line = next(r.getMessage() for r in caplog.records if "page handled" in r.getMessage())
+    assert "\n" not in line and "confidence=high ERROR fake line" in line
