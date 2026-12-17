@@ -16,12 +16,20 @@
 | Custom skills | `.claude/skills/zannote-*` | red-team caught «статью N» bypass; drift auditor caught 2 untested endpoints |
 | gstack reviews | `docs/product/*-review.md`, `office-hours.md` | eng review: quota burned on failed reviews + reviews stuck forever; design review: citation tap dead on phones → 3 failing-first tests → fixed |
 | 3+ external APIs with resilience | Gemini, Google OAuth, Polar, Telegram (+ adilet fetch) | timeouts, retries with jitter, breakers, signed and idempotent webhooks, offline fakes in CI |
-| Phone → dev | Telegram voice/text → `phone-triggered` issue → PR → dev.zannote.kz | **Not run yet.** Code and unit tests exist (`agents/telegram_devbot`, `agents/tests`); no real phone-triggered run, so no run id is shown. It needs the owner: a Claude Code login in a Codespace (`bash scripts/devbot.sh`) and the `@zannote_dev_bot` token; DEV deploy itself was verified live on 17.12 (steps: `docs/qa/UNIVERSITY_REQUIREMENTS_AUDIT.md` §7b) |
+| Phone → dev | Telegram voice/text → `phone-triggered` issue → PR → dev.zannote.kz | **First live run 17.12, 23:29** (run `05610acd46a2`): the necessity validator answered the phone and rejected the request before any dev tokens were spent. **No run has reached a PR or the DEV deploy from the phone yet.** Details below |
 | Prod alert → phone + AI diagnosis | Alertmanager → on-call responder → Telegram | Unit-tested. On 17.12 the live responder was found down for ~4 days (placeholder image, missing secret) and repaired (#446); it now accepts Alertmanager webhooks. **No page has reached a phone:** the Telegram token is still a placeholder (owner step, audit §7a). DEV pod drills ran: recovery in 11.6 s (api) and 3.4 s (worker) |
-| FinOps | `agents/orchestrator/finops.py`, budget $3/run | $/shipped feature: not measured (no orchestrator run yet) |
+| FinOps | `agents/orchestrator/finops.py`, budget $3/run | $/shipped feature: not measured (no feature has been shipped by an orchestrator run yet) |
 | Skills | `.claude/skills.lock.yaml`, `docs/agents/SKILLS_INVENTORY.md` | 19 external entries installed at pinned SHAs (verified 17.12); 8 with usage evidence (incl. supply-chain auditor and Terraform style guide, PR #426); 3 custom skills in CI |
 | Traceability | issues + `issue-policy.yml` | ~200 labelled issues, 196 merged PRs with `Closes #n`; 3 early commits without an issue (left as is, no history rewrite) |
 
 ## Phone-triggered run
-Not performed yet. When the owner runs it, paste the phone screenshots and the
-`orchestrator.cli show <run>` excerpt here. Nothing is shown until a real run exists.
+Bot `@zannote_dev_bot`, started in a GitHub Codespace with `scripts/devbot.sh`, 17.12.2026 (UTC+5).
+
+| Time | What happened |
+|---|---|
+| 23:23 | Task sent from Telegram. No reply: the SQLite run store was opened in another thread (#471, fixed with a failing-first test in #472) |
+| 23:29 | Same task, run `05610acd46a2`. The **necessity validator rejected it**: PRD v0.5 §4 freezes new features until 5 CusDev interviews are logged, and the log is empty |
+
+<img src="evidence/phone-run-05610acd46a2.png" alt="Telegram chat with the rejected request" width="420">
+
+Not shown by these runs: spec, dev, QA and DEV deploy stages.
