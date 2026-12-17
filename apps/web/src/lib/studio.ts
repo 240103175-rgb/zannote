@@ -21,6 +21,8 @@ export type StudioFinding = {
   char_end: number;
   suggestion?: string | null;
   note?: string | null;
+  quote?: string | null;
+  bookmarked?: boolean;
 };
 
 export function sevOf(f: StudioFinding): Severity {
@@ -41,7 +43,7 @@ export type StudioFilter = {
   q: string;
   severity: "all" | "risks" | Severity;
   decision: "all" | Decision;
-  kind: "all" | "clause" | "missing";
+  kind: "all" | "clause" | "missing" | "bookmarked";
 };
 export const ALL: StudioFilter = { q: "", severity: "all", decision: "all", kind: "all" };
 
@@ -59,10 +61,15 @@ function textOk(f: StudioFinding, q: string): boolean {
   return norm(q).split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
 }
 
+function kindOk(f: StudioFinding, kind: StudioFilter["kind"]): boolean {
+  if (kind === "bookmarked") return !!f.bookmarked;
+  return kind === "all" || (f.kind ?? "clause") === kind;
+}
+
 export function matches(f: StudioFinding, flt: StudioFilter): boolean {
   return sevOk(f, flt.severity)
     && (flt.decision === "all" || (f.decision ?? "open") === flt.decision)
-    && (flt.kind === "all" || (f.kind ?? "clause") === flt.kind)
+    && kindOk(f, flt.kind)
     && textOk(f, flt.q);
 }
 
@@ -106,4 +113,90 @@ export function step<F extends { id: string }>(list: F[], id: string | null, dir
   const i = list.findIndex((f) => f.id === id);
   if (i === -1) return list[dir === 1 ? 0 : list.length - 1]!;
   return list[(i + dir + list.length) % list.length]!;
+}
+
+export type Heat = { section: string; sev: Severity; risks: number; total: number; firstId: string };
+
+/**
+ * The risk heatmap: one cell per section of the contract ("2. Рабочее время"), coloured by its
+ * worst finding, in document order. Built only from stored findings.
+ */
+export function heat(items: StudioFinding[]): Heat[] {
+  const out = new Map<string, Heat>();
+  const clauses = items.filter((f) => (f.kind ?? "clause") === "clause").sort((a, b) => a.ord - b.ord);
+  for (const f of clauses) {
+    const section = f.path.split(" > ")[0] || f.path;
+    const sev = sevOf(f);
+    const cell = out.get(section) ?? { section, sev, risks: 0, total: 0, firstId: f.id };
+    if (RANK[sev] < RANK[cell.sev]) { cell.sev = sev; cell.firstId = f.id; }
+    cell.total++;
+    if (RISKS.includes(sev)) cell.risks++;
+    out.set(section, cell);
+  }
+  return [...out.values()];
+}
+
+export type Overall = "critical" | "high" | "moderate" | "low" | "none";
+
+/**
+ * The overall label shown on the overview. The rule is stated on screen: the worst open risk
+ * decides it. It is a reading aid, not a measure of legal safety.
+ */
+export function overall(items: StudioFinding[]): Overall {
+  const open = items.filter((f) => (f.decision ?? "open") === "open" || f.decision === "verify" || f.decision === "deferred");
+  const sevs = new Set(open.map(sevOf));
+  if (sevs.has("critical")) return "critical";
+  if (sevs.has("high")) return "high";
+  if (sevs.has("medium") || open.some((f) => f.kind === "missing")) return "moderate";
+  return sevs.has("low") ? "low" : "none";
+}
+
+/** Where `q` occurs in `text` (case-insensitive, ё = е), for the in-document search. */
+export function hits(text: string, q: string): [number, number][] {
+  const needle = norm(q.trim());
+  if (needle.length < 2) return [];
+  const hay = norm(text);
+  const out: [number, number][] = [];
+  for (let i = hay.indexOf(needle); i !== -1 && out.length < 500; i = hay.indexOf(needle, i + needle.length)) {
+    out.push([i, i + needle.length]);
+  }
+  return out;
+}
+
+export type Piece = { text: string; start: number; tag?: "hit" | "quote" };
+
+/**
+ * Cut a piece of the document that starts at `offset` by absolute ranges (search hits, the
+ * quoted wording of a finding). Ranges must not overlap; the first one listed wins.
+ */
+export function cut(text: string, offset: number, ranges: { from: number; to: number; tag: "hit" | "quote" }[]): Piece[] {
+  const end = offset + text.length;
+  const inside = ranges
+    .filter((r) => r.to > offset && r.from < end)
+    .map((r) => ({ ...r, from: Math.max(r.from, offset), to: Math.min(r.to, end) }))
+    .sort((a, b) => a.from - b.from);
+  const out: Piece[] = [];
+  let at = offset;
+  for (const r of inside) {
+    if (r.from < at) continue;
+    if (r.from > at) out.push({ text: text.slice(at - offset, r.from - offset), start: at });
+    out.push({ text: text.slice(r.from - offset, r.to - offset), start: r.from, tag: r.tag });
+    at = r.to;
+  }
+  if (at < end) out.push({ text: text.slice(at - offset), start: at });
+  return out;
+}
+
+/** The quoted wording of a finding as absolute offsets in the document, if it is really there. */
+export function quoteRange(f: StudioFinding): { from: number; to: number } | null {
+  const q = f.quote?.trim();
+  if (!q || (f.kind ?? "clause") !== "clause") return null;
+  const i = f.clause_text.indexOf(q);
+  return i === -1 ? null : { from: f.char_start + i, to: f.char_start + i + q.length };
+}
+
+/** Other findings about the same subject (category), most severe first. */
+export function related<F extends StudioFinding>(f: F, all: F[], max = 4): F[] {
+  if (!f.category || f.category === "other") return [];
+  return byRisk(all.filter((x) => x.id !== f.id && x.category === f.category)).slice(0, max);
 }

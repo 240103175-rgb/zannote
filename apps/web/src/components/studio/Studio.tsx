@@ -13,12 +13,13 @@ import { toast } from "@/lib/toast";
 import { ALL, byRisk, matches, step, type StudioFilter } from "@/lib/studio";
 import { NavList } from "./NavList";
 import { DocView, type View } from "./DocView";
+import { Layout, useLayout } from "./Layout";
 import { Inspector } from "./Inspector";
 import { ActivityPanel, CommentsPanel, VersionsPanel } from "./Panels";
 import { Overview, Toolbar } from "./Toolbar";
 import styles from "./Studio.module.css";
 
-export type Patch = { decision?: Finding["decision"]; edited_text?: string; reject_reason?: string; note?: string };
+export type Patch = { decision?: Finding["decision"]; edited_text?: string; reject_reason?: string; note?: string; bookmarked?: boolean };
 export type Ctx = {
   notebookId: string;
   review: ReviewDetail;
@@ -28,6 +29,13 @@ export type Ctx = {
   bulk: (ids: string[], decision: "accepted" | "dismissed" | "deferred") => Promise<void>;
   reload: () => Promise<void>;
   setReview: (r: ReviewDetail) => void;
+  /** something changed on the server: panels reload versions, comments and activity */
+  bump: () => void;
+  /** requests in flight, for the "saving… / all changes saved" line */
+  saving: number;
+  track: <R>(p: Promise<R>) => Promise<R>;
+  findings: Finding[];
+  select: (id: string) => void;
 };
 
 type Tab = "finding" | "versions" | "activity" | "comments";
@@ -74,9 +82,20 @@ function RightPanel({ ctx, tab, setTab, selected, rev, original, findings, selec
   };
   return (
     <aside className={styles.right} aria-label={t("st.inspector")}>
+      <DrawerClose />
       <TabRow className={styles.tabs} labels={TAB_LABEL} value={tab} onChange={setTab} testid="studio-tab" />
       {body[tab]()}
     </aside>
+  );
+}
+
+/** On a tablet the right panel slides over the document; this closes it. */
+function DrawerClose() {
+  const { t } = useT();
+  return (
+    <button type="button" className={styles.drawerClose} data-drawer-close aria-label={t("st.closeDrawer")} title={t("st.closeDrawer")}>
+      ✕
+    </button>
   );
 }
 
@@ -122,10 +141,16 @@ export function Studio({ notebookId, reviewId }: { notebookId: string; reviewId:
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filter, setFilter] = useState<StudioFilter>(ALL);
   const [view, setView] = useState<View>("doc");
+  const [saving, setSaving] = useState(0);
+  const track = useCallback(<R,>(p: Promise<R>): Promise<R> => {
+    setSaving((n) => n + 1);
+    return p.finally(() => setSaving((n) => n - 1));
+  }, []);
+  const layout = useLayout();
   const [tab, setTab] = useState<Tab>("finding");
   const [pane, setPane] = useState<Pane>("doc");
   const [err, setErr] = useState<string | null>(null);
-  const { decide, bulk } = useDecisions(path, setReview, bump, loadDraft, setErr);
+  const { decide, bulk } = useDecisions(path, setReview, bump, loadDraft, setErr, track);
   // a deep link (?finding=<id>) from the dashboard or the old report opens that finding
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get("finding");
@@ -135,10 +160,11 @@ export function Studio({ notebookId, reviewId }: { notebookId: string; reviewId:
     setSelectedId(id);
     setTab("finding");
     setPane("inspect");
+    layout.openDrawer();
     const q = new URLSearchParams(window.location.search);
     q.set("finding", id);
     window.history.replaceState(null, "", `?${q}`);
-  }, []);
+  }, [layout]);
 
   const findings = useMemo(() => (review ? byRisk(review.findings) : []), [review]);
   const shown = useMemo(() => findings.filter((f) => matches(f, filter)), [findings, filter]);
@@ -151,22 +177,21 @@ export function Studio({ notebookId, reviewId }: { notebookId: string; reviewId:
 
   const reload = async () => { await Promise.all([load(), loadDraft()]); bump(); };
   const canEdit = nb?.role === "owner" || nb?.role === "editor";
-  const ctx: Ctx = { notebookId, review, canEdit, path, decide, bulk, reload, setReview };
+  const ctx: Ctx = { notebookId, review, canEdit, path, decide, bulk, reload, setReview, bump, saving, track, findings, select };
   return (
     <>
       <SiteHeader right={<UserMenu extra={<Link href="/app/contracts" className="hide-sm">{t("st.contracts")}</Link>} />} />
       <main id="main" className={styles.studio} data-testid="studio" data-status={review.status}>
-        <Toolbar ctx={ctx} view={view} setView={setView} draft={draft} />
-        <Overview review={review} findings={findings} onPick={(severity) => setFilter({ ...ALL, severity })} />
+        <Toolbar ctx={ctx} view={view} setView={setView} draft={draft} rev={rev} />
+        <Overview ctx={ctx} findings={findings} onPick={(severity) => setFilter({ ...ALL, severity })} />
         <ErrorLine text={err} />
         <TabRow className={styles.mobileTabs} labels={PANE_LABEL} value={pane} onChange={setPane} testid="studio-pane" />
-        <div className={styles.columns} data-pane={pane}>
-          <NavList ctx={ctx} all={findings} shown={shown} filter={filter} setFilter={setFilter}
-            selectedId={selectedId} onSelect={select} />
-          <DocView review={review} draft={draft} view={view} selectedId={selectedId} onSelect={select} />
-          <RightPanel ctx={ctx} tab={tab} setTab={setTab} selected={selected} rev={rev}
-            original={draft?.original ?? ""} findings={findings} select={select} />
-        </div>
+        <Layout layout={layout} pane={pane}
+          left={<NavList ctx={ctx} all={findings} shown={shown} filter={filter} setFilter={setFilter}
+            selectedId={selectedId} onSelect={select} />}
+          center={<DocView ctx={ctx} draft={draft} view={view} selectedId={selectedId} onSelect={select} />}
+          right={<RightPanel ctx={ctx} tab={tab} setTab={setTab} selected={selected} rev={rev}
+            original={draft?.original ?? ""} findings={findings} select={select} />} />
         <p className={`muted ${styles.disclaimer}`}>{t("rv.disclaimer")}</p>
       </main>
     </>
@@ -219,15 +244,15 @@ function useReviewData(path: Path, notebookId: string) {
 /** Decisions with undo, and bulk decisions; every change reloads the draft and the panels. */
 function useDecisions(
   path: Path, setReview: (r: ReviewDetail) => void, bump: () => void, loadDraft: () => Promise<void>,
-  setErr: (e: string | null) => void,
+  setErr: (e: string | null) => void, track: Ctx["track"],
 ) {
   const { t } = useT();
   const decide = useCallback(async (f: Finding, patch: Patch, undoable = true): Promise<boolean> => {
     setErr(null);
     const before: Patch = { decision: f.decision };
-    const { data, error } = await api.PATCH("/v1/notebooks/{notebook_id}/reviews/{review_id}/findings/{finding_id}", {
+    const { data, error } = await track(api.PATCH("/v1/notebooks/{notebook_id}/reviews/{review_id}/findings/{finding_id}", {
       params: { path: { ...path, finding_id: f.id } }, body: patch,
-    });
+    }));
     if (error) { setErr(errorText(error)); return false; }
     setReview(data);
     bump();
@@ -239,19 +264,19 @@ function useDecisions(
       });
     }
     return true;
-  }, [path, loadDraft, t, bump, setReview, setErr]);
+  }, [path, loadDraft, t, bump, setReview, setErr, track]);
 
   const bulk = useCallback(async (ids: string[], decision: "accepted" | "dismissed" | "deferred") => {
     setErr(null);
-    const { data, error } = await api.POST("/v1/notebooks/{notebook_id}/reviews/{review_id}/findings/bulk", {
+    const { data, error } = await track(api.POST("/v1/notebooks/{notebook_id}/reviews/{review_id}/findings/bulk", {
       params: { path }, body: { finding_ids: ids, decision },
-    });
+    }));
     if (error) return setErr(errorText(error));
     setReview(data);
     bump();
     void loadDraft();
     toast(t("st.bulkDone", { n: ids.length }));
-  }, [path, loadDraft, t, bump, setReview, setErr]);
+  }, [path, loadDraft, t, bump, setReview, setErr, track]);
 
   return { decide, bulk };
 }

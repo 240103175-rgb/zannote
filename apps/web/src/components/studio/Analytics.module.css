@@ -1,0 +1,27 @@
+/* Contract analytics (#354): quiet cards, numbers written out, colour only as a second cue. */
+.wrap { border: 1px solid var(--line); border-radius: 14px; background: var(--sheet); padding: 12px 16px; }
+.wrap summary { cursor: pointer; list-style: none; }
+.wrap summary h2 { display: inline; font-size: var(--t-md); margin: 0; }
+.head { display: flex; justify-content: flex-end; font-size: var(--t-sm); margin-top: -24px; }
+.head select { padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--canvas); color: var(--ink); font: inherit; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 14px 0; }
+.tiles div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: var(--canvas); }
+.tiles dt { font-size: 0.78rem; color: var(--muted); }
+.tiles dd { margin: 2px 0 0; font-size: 1.3rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+.card { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.card h3 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 0 0 8px; }
+.bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.bars li { display: grid; grid-template-columns: minmax(90px, 40%) 1fr auto; gap: 8px; align-items: center; font-size: var(--t-sm); }
+.barLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.barTrack { height: 8px; background: var(--track, var(--line)); border-radius: 999px; overflow: hidden; }
+.bar { display: block; height: 100%; background: var(--sky); border-radius: 999px; }
+.bar[data-sev="critical"] { background: var(--breach); }
+.bar[data-sev="high"] { background: color-mix(in oklab, var(--breach) 70%, #e08a00); }
+.bar[data-sev="medium"] { background: #c98a00; }
+.bar[data-sev="low"] { background: var(--stamp-ink, var(--sky)); }
+.barN { font-variant-numeric: tabular-nums; font-weight: 600; }
+.columns { list-style: none; margin: 0; padding: 0; display: flex; align-items: flex-end; gap: 3px; height: 90px; }
+.columns li { flex: 1; height: 100%; display: flex; align-items: flex-end; }
+.columns span { display: block; width: 100%; min-height: 3px; background: var(--sky); border-radius: 3px 3px 0 0; }
+.note { font-size: 0.78rem; color: var(--muted); margin: 10px 0 0; }

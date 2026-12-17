@@ -1,0 +1,32 @@
+/* Contract comparison (#354) */
+.page { max-width: 1280px; margin: 0 auto; padding: 18px 20px 40px; display: grid; gap: 14px; }
+.page h1 { font-family: var(--serif); margin: 0; }
+.crumb { font-size: var(--t-sm); color: var(--sky-ink); }
+.pickers { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.pick { display: grid; gap: 4px; font-size: var(--t-sm); color: var(--muted); flex: 1 1 280px; }
+.pick select { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--sheet); color: var(--ink); font: inherit; }
+.arrow { padding-bottom: 8px; color: var(--muted); }
+.bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center; position: sticky; top: 56px; z-index: 2; background: var(--canvas); padding: 8px 0; }
+.summary { margin: 0; font-weight: 600; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: var(--t-sm); }
+.rows { display: grid; gap: 10px; }
+.heads { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.row { background: var(--sheet); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 8px; }
+.row[data-status="changed"] { border-left-color: var(--sev-medium, #c98a00); }
+.row[data-status="added"] { border-left-color: var(--ok); }
+.row[data-status="removed"] { border-left-color: var(--breach); }
+.row[aria-current] { outline: 2px solid var(--sky); }
+.rowHead { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.badge { font-size: 0.72rem; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.badge[data-status="removed"] { color: var(--breach); border-color: var(--breach); }
+.badge[data-status="added"] { color: var(--ok); border-color: var(--ok); }
+.badge[data-status="significant"] { background: var(--marker-soft, #fff2a8); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.text { margin: 0; font-family: var(--serif); line-height: 1.6; white-space: pre-wrap; }
+.text del { background: var(--breach-soft); color: var(--breach); }
+.text ins { background: var(--ok-soft); color: var(--ok); text-decoration: none; }
+.changes { margin: 0; padding-left: 18px; font-size: var(--t-sm); display: grid; gap: 2px; }
+@media (max-width: 760px) {
+  .pair, .heads { grid-template-columns: 1fr; }
+  .heads { display: none; }
+}
