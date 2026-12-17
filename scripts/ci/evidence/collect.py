@@ -345,13 +345,44 @@ def trace_section() -> None:
             f.write(d["trace_id"])
     else:
         w("No log line's trace was found in Tempo (tail sampling keeps errors, > 2 s, and 20 % of the rest).")
-    srch = raw(f"{TEMPO}/api/search?" + urllib.parse.urlencode({"limit": "5", "start": str(int(time.time()) - 3600),
-                                                                 "end": str(int(time.time()))}))
+    total = raw(f"{LOKI}/loki/api/v1/query?" + urllib.parse.urlencode(
+        {"query": 'sum(count_over_time({namespace="zannote-prod"}[30m]))'}))
+    w(f"\nAll Loki lines in zannote-prod (30 min): {json.dumps(total.get('data', {}).get('result', []))[:200]}")
+    sample = [line for line in lines[:1]] or [v[1] for st in raw(f"{LOKI}/loki/api/v1/query_range?" + urllib.parse.urlencode(
+        {"query": '{namespace="zannote-prod", container="api"}', "limit": "1", "start": str(start)})).get(
+        "data", {}).get("result", []) for v in st.get("values", [])][:1]
+    for line in sample:
+        try:
+            w(f"Field names of one api log line: {sorted(json.loads(line))}")
+        except json.JSONDecodeError:
+            w("One api log line is not JSON.")
+    now_s = int(time.time())
+    srch = raw(f"{TEMPO}/api/search?" + urllib.parse.urlencode({"limit": "5", "start": str(now_s - 3600), "end": str(now_s)}))
     block("Tempo search: 5 most recent traces (1 h)", json.dumps(
         [{"traceID": t.get("traceID"), "root": t.get("rootServiceName"), "name": t.get("rootTraceName"),
           "ms": t.get("durationMs")} for t in srch.get("traces", [])], ensure_ascii=False, indent=0)
         if "traces" in srch else json.dumps(srch)[:300])
-
+    if found:
+        return
+    http = raw(f"{TEMPO}/api/search?" + urllib.parse.urlencode(
+        {"q": '{ name =~ "(GET|POST|PATCH|DELETE) /.*" }', "limit": "5", "start": str(now_s - 3600), "end": str(now_s)}))
+    for t in http.get("traces", []):
+        tid = t.get("traceID", "")
+        tr = raw(f"{TEMPO}/api/traces/{tid}")
+        spans = [s for b in tr.get("batches", []) for ss in b.get("scopeSpans", []) for s in ss.get("spans", [])]
+        if not spans:
+            continue
+        block(f"Real request trace {tid} ({t.get('rootTraceName')}): {len(spans)} spans", "\n".join(
+            f"{sp.get('name')}  {(int(sp.get('endTimeUnixNano', 0)) - int(sp.get('startTimeUnixNano', 0))) // 1_000_000} ms"
+            for sp in spans[:30]))
+        lq = urllib.parse.urlencode({"query": f'{{namespace="zannote-prod"}} |= "{tid}"', "limit": "20",
+                                     "start": str(int((time.time() - 3600) * 1e9))})
+        hits = [v[1] for st in raw(f"{LOKI}/loki/api/v1/query_range?{lq}").get("data", {}).get("result", [])
+                for v in st.get("values", [])]
+        w(f"Loki lines carrying this trace id (1 h): {len(hits)}")
+        with open(f"{OUT}/trace_id", "w") as f:
+            f.write(tid)
+        break
 
 def main() -> None:
     os.makedirs(OUT, exist_ok=True)
