@@ -4,6 +4,12 @@ Public, user-facing. Every entry links the feedback that triggered it and the is
 shipped it. Iteration-cycle entries record **feedback time → ship time** (target < 24 h).
 
 ## [Unreleased]
+### Changed
+- **Зависимости обновляются сами** (#374): Dependabot раз в неделю (понедельник, 09:00 Алматы)
+  предлагает обновления Python (API, агенты), npm (сайт), базовых Docker-образов, Terraform и
+  GitHub Actions; мелкие обновления сгруппированы, чтобы PR было немного. Его коммиты ссылаются на
+  #374, и `issue-policy` принимает их по этой ссылке.
+
 ### Security
 - **Лимит на загрузку документов** (#371): не больше 20 документов в минуту и 120 в час на
   пользователя (добавление, повторная загрузка оригинала, «Повторить»). Каждый документ стоит
