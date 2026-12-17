@@ -110,3 +110,14 @@ async def test_funnel_is_admin_only_and_visits_are_validated(client: Any) -> Non
     assert bad.status_code == 422
     long = {"visitor_id": str(uuid.uuid4()), "utm_source": "x" * 65}
     assert (await client.post("/v1/visits", json=long)).status_code == 422
+
+
+async def test_test_and_course_accounts_are_left_out(client: Any) -> None:
+    """#467: CI smoke accounts and university/course domains are not external users."""
+    src = f"int{uuid.uuid4().hex[:6]}"
+    tag = uuid.uuid4().hex[:8]
+    for email in (f"smoke-{tag}@zannote.kz", f"e2e-{tag}@test.kz", f"s{tag}@stu.sdu.edu.kz"):
+        await register(client, await visit(client, utm_source=src), email)
+    await register(client, await visit(client, utm_source=src))
+    row = (await rows(client))[src]
+    assert row["signups"] == 1
