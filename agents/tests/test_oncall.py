@@ -161,3 +161,22 @@ def test_send_telegram_unconfigured_warns(monkeypatch, caplog):  # type: ignore[
     monkeypatch.delenv("ONCALL_TG_TOKEN", raising=False)
     responder.send_telegram("x")
     assert "not configured" in caplog.text
+
+
+def test_page_outcome_is_logged_without_alert_text(monkeypatch, caplog):  # type: ignore[no-untyped-def]
+    monkeypatch.setenv("ONCALL_WEBHOOK_TOKEN", "wh")
+    monkeypatch.delenv("ONCALL_TG_TOKEN", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setattr(responder, "gather", lambda alert, http: Evidence(alert=alert))
+    caplog.set_level(20, logger="oncall")
+    alert = {
+        "status": "firing",
+        "labels": {"alertname": "DrillX"},
+        "annotations": {"summary": "private text"},
+    }
+    r = TestClient(responder.app).post(
+        "/alertmanager", json={"alerts": [alert]}, headers={"Authorization": "Bearer wh"}
+    )
+    assert r.json() == {"handled": 1}
+    assert "page handled alert=DrillX" in caplog.text
+    assert "private text" not in caplog.text

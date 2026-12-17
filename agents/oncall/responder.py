@@ -246,8 +246,23 @@ async def alertmanager(request: Request, authorization: str | None = Header(None
                     f"🔥 {alert.get('labels', {}).get('alertname')}: "
                     f"{alert.get('annotations', {}).get('summary', '')} — собираю диагностику…"
                 )
+                t0 = time.monotonic()
                 ev = gather(alert, http)
-                send_telegram(format_alert(alert, safe_diagnose(ev), ev))
+                gathered = time.monotonic()
+                d = safe_diagnose(ev)
+                send_telegram(format_alert(alert, d, ev))
+                # outcome only: names, counts and timings, never the alert text or the evidence
+                log.info(
+                    "page handled alert=%s confidence=%s metrics=%d error_logs=%d slow_traces=%d "
+                    "gather_ms=%d total_ms=%d",
+                    alert.get("labels", {}).get("alertname"),
+                    d.get("confidence"),
+                    len(ev.metrics),
+                    len(ev.error_logs),
+                    len(ev.slow_traces),
+                    (gathered - t0) * 1000,
+                    (time.monotonic() - t0) * 1000,
+                )
             handled += 1
     return {"handled": handled}
 
