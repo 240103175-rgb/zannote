@@ -53,7 +53,13 @@ from app.schemas import (
 from app.services import contract_math, quota, review_stats, studio, workspace
 from app.services.answering import validate_citations
 from app.services.clauses import Clause, split_contract
-from app.services.contract_intel import classify, is_risky, language_of, missing_topics
+from app.services.contract_intel import (
+    classify,
+    drop_consumer_law,
+    is_risky,
+    language_of,
+    missing_topics,
+)
 from app.services.ingestion import embed_or_defer
 from app.services.law_meta import article_meta
 from app.services.retrieval import Retrieved, hybrid_search, is_sufficient
@@ -328,6 +334,8 @@ async def _retrieve(
     vectors = await embed_or_defer(llm, [c.text for c in clauses])
     to_judge: list[tuple[Clause, list[Retrieved]]] = []
     quick = review.mode == "quick"
+    source = await session.get(Source, review.source_id)
+    contract_text = (source.raw_text or "") if source else ""
     for clause, vec in zip(clauses, vectors, strict=True):
         if quick and not is_risky(clause.text):
             # quick mode: the model is not asked about clauses with no number and no risk word
@@ -345,6 +353,8 @@ async def _retrieve(
         )
         # a repealed article is not a norm to judge against (#356)
         chunks = [c for c in chunks if not article_meta(c.text, c.path).repealed]
+        # between two companies the Consumer Protection law is not a norm to judge by (#390)
+        chunks = drop_consumer_law(chunks, contract_text)
         if is_sufficient(chunks, settings.min_similarity):
             to_judge.append((clause, chunks))
         else:

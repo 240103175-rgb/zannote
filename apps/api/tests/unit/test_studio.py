@@ -14,6 +14,8 @@ from app.services.contract_intel import (
     TOPICS,
     classify,
     draft_for,
+    drop_consumer_law,
+    is_b2b,
     is_risky,
     missing_topics,
     placeholders,
@@ -248,3 +250,36 @@ def test_article_status_is_read_from_the_official_text() -> None:
     # a date in the body is not an amendment, and a word "исключение" is not a repeal
     plain = article_meta("Статья 5. Исключение из правил действует с 01.01.2020.")
     assert not plain.repealed and plain.amended_on is None
+
+
+def test_kazakh_break_in_words_is_subtracted() -> None:
+    """#390: the benchmark's Kazakh contract wrote the break as a word ("бір сағат")."""
+    kk = cm.find_schedule(
+        "Жұмыс уақыты: сағат 08:00-ден 20:00-ге дейін, түскі үзіліс бір сағат, "
+        "аптасына алты жұмыс күні."
+    )
+    assert kk is not None and (kk.daily_hours, kk.weekly_hours) == (11, 66)
+    half = cm.find_schedule(
+        "Жұмыс уақыты сағат 09:00-ден 18:00-ге дейін, түскі үзіліс жарты сағат, аптасына бес күн."
+    )
+    assert half is not None and half.daily_hours == 8.5
+
+
+def test_quick_mode_sees_pay_return_and_rest_day_clauses() -> None:
+    """#390: two real violations never reached the model in quick mode."""
+    assert is_risky("2.1. Работа в выходные дни дополнительно не оплачивается.")
+    assert is_risky("2.1. Товар надлежащего качества обмену и возврату не подлежит.")
+    assert is_risky("2.1. Работник привлекается к работе без его согласия.")
+    assert not is_risky("1.1. Работник принимается на должность инженера.")
+
+
+def test_consumer_law_is_not_applied_between_companies() -> None:
+    """#390: a contract between two companies was judged by the Consumer Protection law."""
+    b2b = "ДОГОВОР № 6\nг. Алматы\nТОО «Гамма» и ТОО «Дельта» заключили настоящий договор."
+    b2c = "ДОГОВОР № 1\nИП «Бета» (Продавец) и физическое лицо (Покупатель) заключили договор."
+    emp = "ТРУДОВОЙ ДОГОВОР\nТОО «Альфа» (Работодатель) и гражданин РК (Работник)."
+    assert is_b2b(b2b) and not is_b2b(b2c) and not is_b2b(emp)
+    consumer = Retrieved(uuid.uuid4(), 1.0, source_title="Закон «О защите прав потребителей»")
+    labour = Retrieved(uuid.uuid4(), 1.0, source_title="Трудовой кодекс РК")
+    assert drop_consumer_law([consumer, labour], b2b) == [labour]
+    assert drop_consumer_law([consumer, labour], b2c) == [consumer, labour]
