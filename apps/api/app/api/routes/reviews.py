@@ -10,8 +10,9 @@ from fastapi import APIRouter, HTTPException, Query, Request, status
 from app.api.deps import SessionDep, SettingsDep, UserDep, require_role
 from app.core.ratelimit import enforce
 from app.models import ContractReview, Role
-from app.schemas import ReviewDetailOut, ReviewIn, ReviewList
+from app.schemas import FindingPatch, ReviewDetailOut, ReviewIn, ReviewList
 from app.services import review as svc
+from app.services.workspace import WorkspaceError
 from app.workers.queue import enqueue_review
 
 router = APIRouter(prefix="/v1/notebooks/{notebook_id}", tags=["reviews"])
@@ -34,9 +35,42 @@ async def start_review(
         request.app.state.redis, f"review:{user.id}", max(1, settings.rate_limit_per_minute // 6)
     )
     review = await svc.start_review(
-        session, notebook_id=notebook_id, user_id=user.id, source_id=body.source_id
+        session,
+        notebook_id=notebook_id,
+        user_id=user.id,
+        source_id=body.source_id,
+        mode=body.mode,
+        perspective=body.perspective,
+        focus=body.focus,
+        contract_type=body.contract_type,
     )
     await enqueue_review(request.app, review.id)
+    await session.refresh(review)
+    return await svc.render_review(session, review)
+
+
+@router.post(
+    "/reviews/{review_id}/findings/{finding_id}/undo",
+    response_model=ReviewDetailOut,
+    operation_id="undoFindingDecision",
+)
+async def undo_finding_decision(
+    notebook_id: uuid.UUID,
+    review_id: uuid.UUID,
+    finding_id: uuid.UUID,
+    user: UserDep,
+    session: SessionDep,
+) -> ReviewDetailOut:
+    """Revert the finding's latest decision (#404); stored and logged, works after a reload.
+
+    409 `nothing_to_undo` when no decision on this finding is left to revert."""
+    await require_role(session, notebook_id, user, Role.editor)
+    try:
+        review = await svc.undo_finding(session, notebook_id, review_id, finding_id, user.id)
+    except svc.FindingNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "finding_not_found") from None
+    except WorkspaceError as e:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from None
     await session.refresh(review)
     return await svc.render_review(session, review)
 
@@ -60,4 +94,31 @@ async def get_review(
     review = await session.get(ContractReview, review_id)
     if review is None or review.notebook_id != notebook_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "review_not_found")
+    return await svc.render_review(session, review)
+
+
+@router.patch(
+    "/reviews/{review_id}/findings/{finding_id}",
+    response_model=ReviewDetailOut,
+    operation_id="decideFinding",
+)
+async def decide_finding(
+    notebook_id: uuid.UUID,
+    review_id: uuid.UUID,
+    finding_id: uuid.UUID,
+    body: FindingPatch,
+    user: UserDep,
+    session: SessionDep,
+) -> ReviewDetailOut:
+    """Accept, dismiss, edit, defer or flag a finding, or reopen it; keep a note on it."""
+    await require_role(session, notebook_id, user, Role.editor)
+    try:
+        review = await svc.decide_finding(
+            session, notebook_id, review_id, finding_id, body, user.id
+        )
+    except svc.FindingNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "finding_not_found") from None
+    except WorkspaceError as e:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(e)) from None
+    await session.refresh(review)
     return await svc.render_review(session, review)

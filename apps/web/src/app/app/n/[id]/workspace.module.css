@@ -4,10 +4,10 @@
 }
 .sources { border-right: 1px solid var(--rule); padding: 20px; overflow-y: auto; }
 .title { font-size: var(--t-lg); margin-bottom: 6px; overflow-wrap: anywhere; }
-.crumb { display: inline-block; font-size: var(--t-sm); color: var(--muted); text-decoration: none; margin-bottom: 12px; }
+.crumb { display: inline-flex; align-items: center; min-height: 32px; font-size: var(--t-sm); color: var(--muted); text-decoration: none; margin-bottom: 12px; }
 .crumb:hover { color: var(--ink); }
 .nbMeta { display: grid; gap: 6px; font-size: var(--t-sm); margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
-.nbActions { display: flex; flex-wrap: wrap; gap: 14px; }
+.nbActions { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
 .chat { display: flex; flex-direction: column; min-height: 0; }
 .modes { display: flex; gap: 4px; padding: 14px 32px 0; border-bottom: 1px solid var(--rule); }
 .modes button {
@@ -24,3 +24,11 @@
 .nbSkeleton { display: grid; gap: 10px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
 .ask { display: grid; gap: 6px; padding: 14px 32px 10px; }
 @media (max-width: 640px) { .ask, .thread, .modes { padding-left: 16px; padding-right: 16px; } }
+
+/* #321: navigation, not content — no accidental highlight */
+.crumb { -webkit-user-select: none; user-select: none; }
+
+/* #367: earlier answers load above the thread */
+.earlier { justify-self: center; align-self: center; background: none; border: 1px solid var(--rule); border-radius: 999px; padding: 6px 16px; font: 600 0.82rem var(--sans); color: var(--graphite); cursor: pointer; }
+.earlier:hover:not(:disabled) { color: var(--ink); border-color: var(--ink); }
+.earlier:disabled { opacity: 0.6; cursor: progress; }

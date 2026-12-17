@@ -4,16 +4,23 @@ import secrets
 from datetime import UTC, datetime
 from typing import Annotated
 
+import structlog
 from fastapi import APIRouter, Cookie, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
-from sqlalchemy import func, select, update
+from pydantic import BaseModel
+from sqlalchemy import delete, func, select, update
 
-from app.api.deps import SessionDep, SettingsDep, UserDep
-from app.core.config import Settings
+from app.api.deps import ADMIN_COOKIE, AdminDep, SessionDep, SettingsDep, UserDep
+from app.core.config import Settings, get_settings
 from app.core.ratelimit import enforce
-from app.core.security import hash_password, issue_session, verify_password
+from app.core.security import (
+    hash_password,
+    issue_admin_token,
+    issue_session,
+    verify_password,
+)
 from app.integrations import google_oauth
-from app.models import AppUser, Notebook, Subscription
+from app.models import AppUser, Notebook, NotebookMember, SavedArticle, Subscription
 from app.schemas import (
     AuthProvidersOut,
     DeleteAccountIn,
@@ -25,12 +32,14 @@ from app.schemas import (
     SessionOut,
     UserOut,
 )
+from app.services.admin import is_admin
 from app.services.quota import plan_of
 
 router = APIRouter(prefix="/v1", tags=["auth"])
 
 # verified against when the email is unknown, so "no such user" and "wrong password" take
 # the same time (no account enumeration by timing)
+log = structlog.get_logger()
 _DUMMY_HASH = hash_password(secrets.token_urlsafe(16))
 
 
@@ -65,6 +74,7 @@ def _set_cookie(response: Response, token: str, settings: Settings) -> None:
 def _clear_cookies(response: Response, settings: Settings) -> None:
     response.delete_cookie("zn_session")
     response.delete_cookie(HINT_COOKIE, domain=settings.cookie_domain)
+    response.delete_cookie(ADMIN_COOKIE, path=ADMIN_PATH)
 
 
 async def _user_out(session: SessionDep, user: AppUser) -> UserOut:
@@ -73,6 +83,7 @@ async def _user_out(session: SessionDep, user: AppUser) -> UserOut:
     out.has_password = user.password_hash is not None
     out.has_google = user.google_sub is not None
     out.telegram_linked = user.telegram_chat_id is not None
+    out.is_admin = is_admin(get_settings(), user)
     return out
 
 
@@ -107,13 +118,14 @@ async def register(
 ) -> SessionOut:
     email = _norm(body.email)
     ip = request.client.host if request.client else "-"
-    await enforce(request.app.state.redis, f"register:{ip}", 20)
+    await enforce(request.app.state.redis, f"register:{ip}", settings.register_limit_per_minute)
     if await _by_email(session, email) is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "email_taken")
     user = AppUser(
         email=email,
         display_name=body.display_name.strip(),
         password_hash=hash_password(body.password),
+        visitor_id=body.visitor_id,
     )
     session.add(user)
     await session.commit()
@@ -136,6 +148,80 @@ async def login(
     if user is None or not ok or user.deleted_at is not None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid_credentials")
     return await _start_session(session, settings, response, user)
+
+
+ADMIN_PATH = "/v1/admin"
+
+
+class AdminSessionOut(BaseModel):
+    """The separate admin login (#319); `expires_in` is how long one admin login lasts, s."""
+
+    user: UserOut
+    expires_in: int
+
+
+@router.post(
+    "/admin/login", response_model=AdminSessionOut, operation_id="adminLogin", tags=["admin"]
+)
+async def admin_login(
+    body: LoginIn,
+    request: Request,
+    response: Response,
+    session: SessionDep,
+    settings: SettingsDep,
+) -> AdminSessionOut:
+    """Admin step-up: password again, every time, on its own short-lived cookie.
+
+    Wrong password: 401 `invalid_credentials`; a correct password of a non-admin: 403
+    `admin_only`. Also starts the ordinary session, so /admin/login works on its own.
+    """
+    email = _norm(body.email)
+    ip = request.client.host if request.client else "unknown"
+    limit = settings.admin_login_limit_per_minute
+    await enforce(request.app.state.redis, f"admin-login:{ip}", limit)
+    await enforce(request.app.state.redis, f"admin-login:{email}", limit)
+    user = await _by_email(session, email)
+    ok = verify_password(body.password, user.password_hash if user else _DUMMY_HASH)
+    if user is None or not ok or user.deleted_at is not None:
+        log.warning("admin_login_failed")
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid_credentials")
+    if not is_admin(settings, user):
+        log.warning("admin_login_not_admin", user_id=str(user.id))
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "admin_only")
+    await _start_session(session, settings, response, user)
+    response.set_cookie(
+        ADMIN_COOKIE,
+        issue_admin_token(settings, user.id, user.token_version),
+        httponly=True,
+        secure=settings.env != "local",
+        samesite="strict",
+        max_age=settings.admin_session_ttl_seconds,
+        path=ADMIN_PATH,
+    )
+    log.info("admin_login", user_id=str(user.id))
+    return AdminSessionOut(
+        user=await _user_out(session, user), expires_in=settings.admin_session_ttl_seconds
+    )
+
+
+@router.get(
+    "/admin/session", response_model=AdminSessionOut, operation_id="adminSession", tags=["admin"]
+)
+async def admin_session(
+    user: AdminDep, session: SessionDep, settings: SettingsDep
+) -> AdminSessionOut:
+    """200 while the admin login is valid; 401 `admin_reauth_required` when it is not."""
+    return AdminSessionOut(
+        user=await _user_out(session, user), expires_in=settings.admin_session_ttl_seconds
+    )
+
+
+@router.delete("/admin/session", status_code=204, operation_id="adminLogout", tags=["admin"])
+async def admin_logout(response: Response) -> Response:
+    """Leave the admin area; the ordinary session stays."""
+    response.delete_cookie(ADMIN_COOKIE, path=ADMIN_PATH)
+    response.status_code = 204
+    return response
 
 
 @router.post("/auth/dev-login", response_model=SessionOut, operation_id="devLogin")
@@ -236,6 +322,8 @@ async def update_me(body: ProfileIn, user: UserDep, session: SessionDep) -> User
         user.display_name = body.display_name.strip()
     if body.locale is not None:
         user.locale = body.locale
+    if body.ui_lang is not None:
+        user.ui_lang = body.ui_lang
     await session.commit()
     return await _user_out(session, user)
 
@@ -278,6 +366,10 @@ async def delete_account(
         .where(Notebook.owner_id == user.id, Notebook.deleted_at.is_(None))
         .values(deleted_at=now)
     )
+    # personal data with no notebook to wait in the trash: gone now (#339); the account's own
+    # notebooks are erased by the next retention run, since nobody can restore them
+    await session.execute(delete(SavedArticle).where(SavedArticle.user_id == user.id))
+    await session.execute(delete(NotebookMember).where(NotebookMember.user_id == user.id))
     sub = await session.get(Subscription, user.id)
     if sub is not None:
         sub.status = "canceled"
@@ -286,6 +378,7 @@ async def delete_account(
     user.password_hash = None
     user.google_sub = None
     user.telegram_chat_id = None
+    user.visitor_id = None
     user.deleted_at = now
     user.token_version += 1
     await session.commit()

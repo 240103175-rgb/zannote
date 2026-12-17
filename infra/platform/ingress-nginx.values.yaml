@@ -31,6 +31,10 @@ controller:
       SecRuleEngine On
       SecRequestBodyLimit 22020096
       SecAuditLogParts ABZ
+      # #324/#326: the API is REST: rename = PATCH, delete = DELETE. CRS 911100 ("method is not
+      # allowed by policy") blocks them. Removed by id: no quotes here, because the controller wraps
+      # this snippet in modsecurity_rules '...' and a single quote would end that nginx string.
+      SecRuleRemoveById 911100
     # OpenTelemetry: the proxy starts the trace; trace_id propagates to the API (traceparent)
     enable-opentelemetry: "true"
     otlp-collector-host: otel-collector.observability.svc

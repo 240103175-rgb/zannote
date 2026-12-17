@@ -1,0 +1,138 @@
+/* #301: five panels in a shallow arc, like sheets standing on a desk. Layers per panel:
+   .panel  — tilt, vertical offset, parallax, hover lift (transitioned)
+   .enter  — the one-time staggered entrance
+   .float  — the slow idle float (each panel its own period)
+   .glass  — the surface: deep emerald glass, a top reflection, a soft floor shadow */
+
+.stage { --px: 0; --py: 0; perspective: 1400px; margin-top: 48px; }
+.row {
+  list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(12px, 1.6vw, 22px); align-items: start;
+}
+.slot {
+  --tilt: calc((var(--i) - 2) * -7deg);
+  --lift: 0px;
+  list-style: none;
+}
+.slot:nth-child(1) { --lift: 56px; }
+.slot:nth-child(2) { --lift: 18px; }
+.slot:nth-child(3) { --lift: 0px; }
+.slot:nth-child(4) { --lift: 30px; }
+.slot:nth-child(5) { --lift: 64px; }
+
+.panel {
+  display: block; color: #eef4f0; text-decoration: none; border-radius: 24px; outline-offset: 6px;
+  transform-style: preserve-3d;
+  transform:
+    translate3d(calc(var(--px) * (var(--i) - 2) * -4px), calc(var(--lift) + var(--py) * -6px), 0)
+    rotateY(var(--tilt)) rotateX(calc(var(--py) * 2deg));
+  transition: transform var(--d-panel) var(--ease-out);
+}
+.panel:hover, .panel:focus-visible {
+  transform: translate3d(0, calc(var(--lift) - 14px), 40px) rotateY(0deg) scale(1.03);
+}
+/* the neighbours lean away a little, as if making room */
+.row:has(.panel:hover) .panel:not(:hover) { opacity: 0.78; }
+.row .panel { transition: transform var(--d-panel) var(--ease-out), opacity var(--d-panel) var(--ease-out); }
+
+.enter { display: block; animation: rise 900ms var(--ease-out) both; animation-delay: calc(420ms + var(--i) * 90ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(48px) scale(0.96); } }
+
+.float { display: block; animation: drift calc(7s + var(--i) * 0.9s) var(--ease-in-out) infinite alternate; animation-delay: calc(var(--i) * -1.3s); }
+@keyframes drift { from { transform: translateY(-5px) rotateZ(-0.4deg); } to { transform: translateY(6px) rotateZ(0.4deg); } }
+
+.glass {
+  position: relative; display: flex; flex-direction: column; aspect-ratio: 3 / 4.4; border-radius: 24px; overflow: hidden;
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0) 38%),
+    linear-gradient(180deg, #123f30 0%, #0b2a20 55%, #081f18 100%);
+  border: 1px solid rgba(221, 237, 229, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 30px 60px -28px rgba(0, 0, 0, 0.75),
+    0 60px 90px -50px rgba(24, 84, 62, 0.55);
+  transition: border-color var(--d-hover) var(--ease-out), box-shadow var(--d-panel) var(--ease-out);
+}
+.glass::after { /* a narrow specular sweep, like light on cut glass */
+  content: ""; position: absolute; inset: -40% -60%; pointer-events: none;
+  background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.08) 48%, transparent 54%);
+  transform: translateX(calc(var(--px) * 12%)); transition: transform var(--d-panel) var(--ease-out);
+}
+.panel:hover .glass, .panel:focus-visible .glass {
+  border-color: rgba(143, 212, 185, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 40px 70px -26px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(143, 212, 185, 0.18), 0 50px 100px -40px rgba(63, 174, 143, 0.45);
+}
+
+.art { flex: 1; position: relative; padding: 18px 16px 0; display: block; overflow: hidden; }
+.caption { position: relative; display: grid; gap: 3px; padding: 14px 16px 16px; border-top: 1px solid rgba(221, 237, 229, 0.08); background: rgba(7, 28, 21, 0.45); }
+.caption strong { font: 600 0.98rem/1.2 var(--sans); letter-spacing: -0.01em; padding-right: 22px; }
+.caption span { font-size: 0.8rem; line-height: 1.35; color: #a9c2b7; }
+.go { position: absolute; right: 14px; top: 15px; width: 18px; height: 18px; color: #8fd4b9; opacity: 0.55; transition: transform var(--d-hover) var(--ease-out), opacity var(--d-hover); }
+.panel:hover .go, .panel:focus-visible .go { opacity: 1; transform: translateX(3px); }
+
+/* ---------- the drawings (pure CSS, monochrome + emerald) ---------- */
+.line { display: block; height: 6px; border-radius: 3px; background: rgba(221, 237, 229, 0.16); margin: 0 0 9px; }
+.breach { width: 88%; background: rgba(255, 107, 116, 0.55); box-shadow: 0 0 0 3px rgba(255, 107, 116, 0.12); }
+.marker { width: 76%; background: rgba(255, 228, 92, 0.6); }
+
+.artLaw { display: grid; gap: 9px; }
+.search { font-size: 0.68rem; color: #cfe2d9; padding: 6px 10px; border-radius: 999px; border: 1px solid rgba(221, 237, 229, 0.18); background: rgba(255, 255, 255, 0.04); margin-bottom: 4px; }
+.search::before { content: "⌕ "; opacity: 0.7; }
+.article { display: grid; gap: 6px; padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); }
+.article b { font: 600 0.66rem/1 var(--sans); color: #9cc9b5; letter-spacing: 0.02em; }
+.article .line { margin: 0; height: 5px; }
+.article[data-on] { background: rgba(63, 174, 143, 0.16); box-shadow: inset 2px 0 0 #3fae8f; }
+
+.artDoc { position: relative; padding: 12px 12px 0; margin: 0 -2px; border-radius: 10px 10px 0 0; background: rgba(247, 248, 246, 0.06); height: 100%; }
+.chip { position: absolute; right: 10px; top: 30px; font: 600 0.62rem/1 var(--sans); padding: 5px 8px; border-radius: 999px; background: #ff6b74; color: #2a0a0d; box-shadow: 0 6px 16px -6px rgba(255, 107, 116, 0.6); }
+
+.artAsk { display: grid; gap: 10px; align-content: start; }
+.bubble { justify-self: end; max-width: 88%; font-size: 0.68rem; line-height: 1.3; padding: 7px 10px; border-radius: 12px 12px 3px 12px; background: #ddede5; color: #0b2a20; }
+.answer { padding: 10px; border-radius: 12px 12px 12px 3px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(221, 237, 229, 0.08); }
+.answer .line { height: 5px; margin-bottom: 7px; }
+.cites { display: flex; gap: 5px; }
+.cites b { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 5px; font: 700 0.58rem/1 var(--sans); background: rgba(63, 174, 143, 0.3); color: #bfe6d6; }
+.source { display: flex; align-items: center; gap: 6px; font-size: 0.62rem; color: #a9c2b7; }
+.source i { width: 14px; height: 18px; border-radius: 3px; border: 1px solid rgba(221, 237, 229, 0.3); }
+
+.artSaved { position: relative; height: 100%; }
+.card {
+  position: absolute; left: 4%; right: 4%; top: calc(8px + var(--k) * 46px); padding: 10px 12px 4px 30px; border-radius: 12px;
+  background: linear-gradient(180deg, #17493a, #10372b); border: 1px solid rgba(221, 237, 229, 0.12);
+  box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.7); transform: rotate(calc((var(--k) - 1) * -2.5deg));
+}
+.card b { position: absolute; left: 10px; top: 8px; font-size: 0.8rem; color: #ffe45c; }
+.card .line { height: 5px; margin-bottom: 7px; }
+
+.artDesk { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: start; }
+.tile { display: grid; gap: 7px; padding: 9px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(221, 237, 229, 0.08); }
+.tile[data-wide] { grid-column: span 2; }
+.tile b { font: 600 0.62rem/1 var(--sans); color: #cfe2d9; }
+.tile .line { height: 5px; margin: 0; }
+.tile .num { font: 500 1.35rem/1 var(--serif); color: #eef4f0; }
+.bars { grid-column: span 2; display: flex; align-items: end; gap: 6px; height: 44px; padding: 0 4px; }
+.bars i { flex: 1; border-radius: 4px 4px 1px 1px; background: linear-gradient(180deg, #3fae8f, rgba(63, 174, 143, 0.25)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .enter, .float { animation: none; }
+  .panel, .row .panel, .glass::after { transition: none; }
+  .panel { transform: translateY(var(--lift)) rotateY(var(--tilt)); }
+  .panel:hover, .panel:focus-visible { transform: translateY(var(--lift)); }
+}
+
+/* ---------- smaller screens: a swipeable row, the arc flattens ---------- */
+@media (max-width: 900px) {
+  .stage { perspective: none; margin: 40px -24px 0; }
+  .row {
+    display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 14px; padding: 8px 24px 28px;
+    scrollbar-width: none; overscroll-behavior-x: contain;
+  }
+  .row::-webkit-scrollbar { display: none; }
+  .slot { flex: 0 0 min(62vw, 240px); scroll-snap-align: center; --lift: 0px !important; }
+  .panel, .panel:hover, .panel:focus-visible { transform: none; }
+  .row:has(.panel:hover) .panel:not(:hover) { opacity: 1; }
+}
+
+
+/* #321: navigation, not content — no accidental highlight */
+.panel { -webkit-user-select: none; user-select: none; }

@@ -12,12 +12,12 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: pgvector/pgvector:0.8.0-pg16
+        image: mirror.gcr.io/pgvector/pgvector:0.8.0-pg16
         env: { POSTGRES_USER: zannote, POSTGRES_PASSWORD: zannote, POSTGRES_DB: zannote_test }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U zannote" --health-interval 5s --health-retries 10
       redis:
-        image: redis:7.4-alpine
+        image: mirror.gcr.io/library/redis:7.4-alpine
         ports: ["6379:6379"]
     defaults: { run: { working-directory: apps/api } }
     steps:
@@ -30,6 +30,8 @@ jobs:
           uv run ruff format --check app tests evals
           uv run mypy app
           uv run vulture app --min-confidence 80
+      - name: DejaVu font for the native PDF exports (the API image installs the same package)
+        run: fc-list | grep -q DejaVuSans || (sudo apt-get update && sudo apt-get install -y fonts-dejavu-core)
       - name: Unit + integration tests (real Postgres+pgvector, Redis)
         run: uv run pytest -q --cov=app --cov-fail-under=80 --junitxml=../../test-results/api.xml
       - name: Contract drift (code == openapi.yaml)
@@ -43,6 +45,8 @@ jobs:
         run: uv run python -m evals.run --min-grounding 0.95 --min-citation-accuracy 0.9
       - name: Contract-review evals (labelled clauses; numeric recall, 0 false conflicts)
         run: uv run python -m evals.review_run
+      - name: Studio benchmark (hand-labelled contracts; deterministic layers)
+        run: uv run python -m evals.studio_run
 
   web:
     runs-on: ubuntu-latest
@@ -71,12 +75,12 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: pgvector/pgvector:0.8.0-pg16
+        image: mirror.gcr.io/pgvector/pgvector:0.8.0-pg16
         env: { POSTGRES_USER: zannote, POSTGRES_PASSWORD: zannote, POSTGRES_DB: zannote }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U zannote" --health-interval 5s --health-retries 10
-      redis: { image: "redis:7.4-alpine", ports: ["6379:6379"] }
-    env: { ZN_ENV: local, ZN_LLM_MODE: fake, ZN_POLAR_MODE: fake, ZN_TELEGRAM_MODE: fake }
+      redis: { image: "mirror.gcr.io/library/redis:7.4-alpine", ports: ["6379:6379"] }
+    env: { ZN_ENV: local, ZN_LLM_MODE: fake, ZN_POLAR_MODE: fake, ZN_TELEGRAM_MODE: fake, ZN_ADMINS: e2e-admin@zannote.kz, ZN_REGISTER_LIMIT_PER_MINUTE: "200", ZN_ADMIN_LOGIN_LIMIT_PER_MINUTE: "200" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4.2.0
@@ -180,14 +184,18 @@ jobs:
       - name: helm lint + render + kubeconform schema validation
         run: |
           helm lint infra/helm/zannote -f infra/helm/zannote/values-prod.yaml
-          for env in dev prod; do
+          for env in dev staging prod; do
             helm template zannote infra/helm/zannote -f infra/helm/zannote/values.yaml -f infra/helm/zannote/values-$env.yaml > /tmp/$env.yaml
           done
+          # #411: a short SHA of digits only (1388811) reached the chart as a number and broke a deploy
+          helm template zannote infra/helm/zannote -f infra/helm/zannote/values.yaml -f infra/helm/zannote/values-prod.yaml \
+            --set image.tag=1388811 --set image.registry=cr.example > /tmp/numeric.yaml
+          grep -q "migrate-1388811" /tmp/numeric.yaml && grep -q "cr.example/api:1388811" /tmp/numeric.yaml
           curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz
           ./kubeconform -strict -ignore-missing-schemas -summary \
             -schema-location default \
             -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-            /tmp/dev.yaml /tmp/prod.yaml
+            /tmp/dev.yaml /tmp/staging.yaml /tmp/prod.yaml
 
   terraform:
     runs-on: ubuntu-latest

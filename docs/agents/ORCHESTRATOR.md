@@ -24,7 +24,7 @@ flowchart LR
 | Guarantee | Implementation |
 |---|---|
 | Durable run state + trace (stage timings, transitions, tokens, $) | `store.py`: SQLite `run` + `event` tables; `cli.py show <run>` dumps the trace |
-| Hard budgets | `graph.Budget` (4 Dev↔QA iterations, 400k tokens, $3/run); `next_node()` routes to **escalate** when exhausted, except after QA already passed |
+| Hard budgets | `graph.Budget` (4 Dev↔QA iterations, 400k tokens without cache reads, $3/run); `next_node()` routes to **escalate** when exhausted, except after QA already passed |
 | Isolated execution, zero pushes to main | `tools.Git.worktree()` branches from `origin/main`; `Git.push()` asserts branch ≠ main; branch protection on GitHub |
 | GitHub issue traceability | `intake` creates a labeled issue (`feature`/`bug`, `ai-agent`, `phone-triggered`); commits say `Refs #N`; PR says `Closes #N` |
 | Evidence-rich PRs | `nodes._pr_body()`: spec path, gate table (lint/test/contract), red-team findings, iterations, tokens, cost, preview URL |
@@ -42,7 +42,7 @@ uv run python -m orchestrator.cli show <run_id>
 uv run python -m orchestrator.finops > ../docs/agents/FINOPS.md
 ```
 Phone: `DEVBOT_TOKEN=… DEVBOT_ALLOWED_CHATS=<ids> GEMINI_API_KEY=… uv run python -m telegram_devbot.bot`
-(voice → Gemini transcription → same graph).
+(voice → Gemini transcription → same graph). Setup: `docs/agents/TELEGRAM_BOT.ru.md`.
 
 ## Tests
 `agents/tests/test_orchestrator.py` covers every edge, budget escalation (iterations / tokens / $),

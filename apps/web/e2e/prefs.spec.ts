@@ -13,7 +13,7 @@ test("theme and decorations are remembered across pages", async ({ page }) => {
   await page.goto("/login");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark"); // set by the inline boot script
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(bg).toBe("rgb(15, 26, 23)");
+  expect(bg).toBe("rgb(8, 18, 15)"); // #301: forest-black canvas
 
   await page.getByTestId("prefs-button").click();
   await page.getByTestId("theme-light").click();
@@ -36,7 +36,7 @@ test("snow and garland can be switched off in the New Year season", async ({ pag
   await expect(page.getByTestId("garland")).toHaveCount(0);
 });
 
-test("contract review report exports for print and copy", async ({ page }, info) => {
+test("the contract report prints without the app controls", async ({ page }, info) => {
   await registerNew(page, "e2e-print");
   await page.waitForLoadState("networkidle");
   await page.getByTestId("nb-title").fill("Печать отчёта");
@@ -52,12 +52,23 @@ test("contract review report exports for print and copy", async ({ page }, info)
   }
   await page.getByTestId("mode-review").click();
   await page.getByRole("button", { name: "Проверить договор" }).click();
-  await expect(page.getByTestId("review")).toHaveAttribute("data-status", "done", { timeout: 20_000 });
-  await expect(page.getByTestId("review-headline")).toContainText("противореч"); // the contract, not the law
-  await expect(page.getByTestId("report-pdf")).toBeVisible();
+  // #364: the report lives in the studio; printing it hides the app's controls
+  await expect(page).toHaveURL(/\/review\//, { timeout: 25_000 });
+  await expect(page.getByTestId("ov-conflict")).toContainText("2"); // the contract, not the law
+  await expect(page.getByTestId("studio-export")).toBeVisible();
 
   await page.emulateMedia({ media: "print" });
-  await expect(page.getByTestId("report-pdf")).toBeHidden(); // buttons are not printed
-  await expect(page.getByTestId("nb-share")).toBeHidden(); // nor the rest of the app
+  await expect(page.getByTestId("studio-export")).toBeHidden(); // buttons are not printed
   await page.screenshot({ path: info.outputPath("review-print.png"), fullPage: true });
+});
+
+/** #344: on the dark landing header the popover's unselected theme options stay readable. */
+test("theme options in the settings popover are readable on the dark landing header", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Настройки оформления" }).click();
+  const dark = page.getByTestId("theme-dark");
+  await expect(dark).toBeVisible();
+  // not the near-white text the dark header gives its own language switch
+  expect(await dark.evaluate((el) => getComputedStyle(el).color)).not.toBe("rgb(207, 227, 217)");
+  expect(await page.getByTestId("lang-kk").evaluate((el) => getComputedStyle(el).color)).toBe("rgb(207, 227, 217)");
 });

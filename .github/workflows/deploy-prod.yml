@@ -3,7 +3,7 @@
 # Prometheus analysis and rolls back automatically on error/latency spikes.
 name: deploy-prod
 on:
-  push: { branches: [main], paths: ["apps/**", "infra/helm/**", ".github/workflows/deploy-prod.yml", ".github/actions/**", "scripts/ci/**"] }
+  push: { branches: [main], paths: ["apps/**", "agents/oncall/**", "agents/Dockerfile", "infra/helm/**", ".github/workflows/deploy-prod.yml", ".github/actions/**", "scripts/ci/**"] }
   workflow_dispatch: {}
 permissions: { contents: read, id-token: write }
 concurrency: { group: deploy-prod, cancel-in-progress: false }
@@ -37,13 +37,16 @@ jobs:
               --severity CRITICAL --exit-code 1 --ignore-unfixed $REGISTRY/$img:$SHA
             docker push $REGISTRY/$img:$SHA
           done
+          # The responder is outside Argo CD; its manifest runs :latest (pulled on rollout restart).
+          docker tag $REGISTRY/oncall:$SHA $REGISTRY/oncall:latest
+          docker push $REGISTRY/oncall:latest
           echo "SHA=$SHA" >> $GITHUB_ENV
       - name: Point Argo CD at the new image (GitOps sync + canary)
         env: { YC_TOKEN: "${{ steps.yc.outputs.iam-token }}" }
         run: |
           scripts/ci/k8s-credentials.sh
           kubectl -n argocd patch application zannote-prod --type merge -p \
-            "{\"spec\":{\"source\":{\"helm\":{\"parameters\":[{\"name\":\"image.tag\",\"value\":\"$SHA\"},{\"name\":\"image.registry\",\"value\":\"$REGISTRY\"}]}}}}"
+            "{\"spec\":{\"source\":{\"helm\":{\"parameters\":[{\"name\":\"image.tag\",\"value\":\"$SHA\",\"forceString\":true},{\"name\":\"image.registry\",\"value\":\"$REGISTRY\"}]}}}}"
           # Start the sync explicitly: after Argo CD's automatic retries for a revision run out,
           # a param change alone does not sync again.
           kubectl -n argocd patch application zannote-prod --type merge -p \
@@ -51,7 +54,17 @@ jobs:
           # First sync: Argo CD creates the namespace and the Rollout a bit later; `wait` alone
           # fails at once with NotFound, so wait for the object to exist first.
           for i in $(seq 1 60); do kubectl -n zannote-prod get rollout/zannote-prod-api >/dev/null 2>&1 && break; sleep 5; done
+          # The old version is already Healthy, so `wait` alone passed before Argo CD had applied
+          # this commit (#277). Wait for the rollout to carry this image tag first, then for Healthy.
+          for i in $(seq 1 120); do
+            img=$(kubectl -n zannote-prod get rollout/zannote-prod-api -o jsonpath='{.spec.template.spec.containers[0].image}')
+            [ "${img##*:}" = "$SHA" ] && break
+            [ "$i" = 120 ] && { echo "::error::rollout still runs ${img##*:}, not $SHA"; \
+              kubectl -n argocd get application zannote-prod -o jsonpath='op: {.status.operationState.phase} {.status.operationState.message}{"\n"}'; exit 1; }
+            sleep 10
+          done
           kubectl -n zannote-prod wait --for=jsonpath='{.status.phase}'=Healthy rollout/zannote-prod-api --timeout=15m
+          kubectl -n zannote-prod get rs -l app=api -o jsonpath='{range .items[?(@.status.readyReplicas>0)]}{.spec.template.spec.containers[0].image}{"\n"}{end}'
       - name: Public endpoint status (informational)
         # Runs on success and failure: is the domain delegated, are the TLS certificates issued,
         # is ingress-nginx up, and does the site answer at the ingress IP? Never fails the job.

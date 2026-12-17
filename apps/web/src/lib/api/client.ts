@@ -1,5 +1,8 @@
+import { isLang, translate, type Key, type Lang } from "../i18n/core";
+import { MESSAGES } from "../i18n/messages";
 import createClient from "openapi-fetch";
 import type { components, paths } from "./schema";
+import { fmtDate, fmtNumber } from "../i18n/format";
 
 export type Notebook = components["schemas"]["NotebookOut"];
 export type Source = components["schemas"]["SourceOut"];
@@ -11,6 +14,10 @@ export type Usage = components["schemas"]["UsageOut"];
 export type Review = components["schemas"]["ReviewOut"];
 export type ReviewDetail = components["schemas"]["ReviewDetailOut"];
 export type Finding = components["schemas"]["FindingOut"];
+export type Dashboard = components["schemas"]["DashboardOut"];
+export type AttentionItem = components["schemas"]["AttentionOut"];
+export type ActivityItem = components["schemas"]["ActivityOut"];
+export type SavedArticle = components["schemas"]["SavedArticleOut"];
 export type Subscription = components["schemas"]["SubscriptionOut"];
 export type Payment = components["schemas"]["PaymentOut"];
 export type PlanInfo = components["schemas"]["PlanOut"];
@@ -29,6 +36,17 @@ function failure(detail: "network_error" | "timeout"): Response {
   return new Response(JSON.stringify({ detail }), { status: 503, headers: { "Content-Type": "application/json" } });
 }
 
+/** A non-JSON error (a proxy or WAF page, #317) gets a stable code by HTTP status. */
+const BY_STATUS: Record<number, string> = {
+  401: "not_authenticated", 403: "forbidden", 404: "not_found", 413: "file_too_large", 429: "rate_limited",
+};
+
+export function normalizeError(res: Response): Response {
+  if (res.ok || (res.headers.get("content-type") ?? "").includes("json")) return res;
+  const detail = BY_STATUS[res.status] ?? (res.status >= 500 ? "server_unavailable" : "request_failed");
+  return new Response(JSON.stringify({ detail }), { status: res.status, headers: { "Content-Type": "application/json" } });
+}
+
 /**
  * A request never hangs and never throws: no connection or no answer in time becomes an ordinary
  * API error ({detail: "network_error" | "timeout"}), so every form stops its spinner and says why.
@@ -39,7 +57,7 @@ export async function resilientFetch(request: Request, fetcher: typeof fetch = f
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
   try {
-    return await fetcher(new Request(request, { signal: ctrl.signal }));
+    return normalizeError(await fetcher(new Request(request, { signal: ctrl.signal })));
   } catch {
     return failure(ctrl.signal.aborted ? "timeout" : "network_error");
   } finally {
@@ -52,73 +70,52 @@ export const api = createClient<paths>({
   baseUrl: API_URL, credentials: "include", fetch: (r: Request) => resilientFetch(r),
 });
 
-const MESSAGES: Record<string, string> = {
-  not_authenticated: "Войдите, чтобы продолжить.",
-  notebook_quota_exceeded: "На бесплатном тарифе до 3 блокнотов. Перейдите на Pro, чтобы создать больше.",
-  question_quota_exceeded: "Вопросы на этот месяц закончились. Перейдите на Pro или дождитесь 1-го числа.",
-  source_already_in_notebook: "Этот документ уже есть в блокноте.",
-  not_an_adilet_url: "Ссылка должна вести на adilet.zan.kz.",
-  rate_limited: "Слишком много попыток подряд. Подождите минуту и повторите.",
-  insufficient_role: "У вас доступ только на чтение. Попросите владельца дать права редактора.",
-  file_too_large: "Файл больше 20 МБ. Разделите его на части.",
-  unsupported_file_type: "Поддерживаются PDF и DOCX.",
-  no_extractable_text: "В файле нет текста — возможно, это скан. Загрузите текстовый PDF.",
-  no_law_sources: "Добавьте в блокнот закон (например, Трудовой кодекс), с которым сравнивать договор.",
-  source_not_ready: "Документ ещё обрабатывается. Подождите несколько секунд.",
-  source_not_found: "Документ не найден в этом блокноте.",
-  review_quota_exceeded: "Проверки договоров на этот месяц закончились. Перейдите на Pro или дождитесь 1-го числа.",
-  email_taken: "Аккаунт с такой почтой уже есть. Войдите или используйте другую почту.",
-  invalid_credentials: "Неверная почта или пароль.",
-  wrong_current_password: "Текущий пароль введён неверно.",
-  confirm_email_mismatch: "Почта не совпадает с почтой аккаунта.",
-  no_active_subscription: "У вас нет активной платной подписки.",
-  owner_cannot_leave: "Владелец не может выйти из своего блокнота — его можно только удалить.",
-  share_link_not_found: "Ссылка-приглашение недействительна или отозвана.",
-  notebook_not_found: "Блокнот не найден или у вас нет к нему доступа.",
-  member_not_found: "Участник не найден.",
-  google_not_configured: "Вход через Google на этом сервере не настроен. Войдите по почте и паролю.",
-  account_deleted: "Этот аккаунт удалён.",
-  bad_oauth_state: "Сессия входа устарела. Попробуйте ещё раз.",
-  polar_unavailable: "Платёжная система временно недоступна. Попробуйте через минуту.",
-  gemini_generate_unavailable: "ИИ-модель сейчас перегружена. Попробуйте через минуту.",
-  gemini_embed_unavailable: "ИИ-модель сейчас перегружена. Попробуйте через минуту.",
-  adilet_unavailable: "Сайт adilet.zan.kz сейчас не отвечает. Попробуйте позже или вставьте текст закона вручную.",
-  network_error: "Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.",
-  timeout: "Сервер не ответил вовремя. Попробуйте ещё раз через минуту.",
-  internal_error: "Ошибка на сервере. Мы уже видим её в логах — попробуйте ещё раз.",
-};
+/** The page's language (#323): set on <html lang> by the root layout and by the switcher. */
+function pageLang(): Lang {
+  const l = typeof document === "undefined" ? "ru" : document.documentElement.lang;
+  return isLang(l) ? l : "ru";
+}
+
+/** Text for an API error code in the page's language; unknown codes are shown as they are. */
+function message(code: string, lang: Lang = pageLang()): string | undefined {
+  const key = `e.${code}`;
+  return key in MESSAGES ? translate(lang, key as Key) : undefined;
+}
 
 /** Pydantic 422: [{loc: ["body","password"], type: "string_too_short", ...}] -> human text. */
-function validationText(detail: unknown[]): string {
-  const first = detail[0] as { loc?: unknown[]; type?: string } | undefined;
+function validationText(detail: unknown[], lang: Lang): string {
+  const first = detail[0] as { loc?: unknown[]; type?: string; msg?: string } | undefined;
+  // a model check names its own code ("Value error, published_before_adopted")
+  const code = String(first?.msg ?? "").replace(/^Value error, /, "");
+  if (`e.${code}` in MESSAGES) return translate(lang, `e.${code}` as Key);
   const field = String(first?.loc?.[first.loc.length - 1] ?? "");
-  if (field === "password" || field === "new_password") return "Пароль должен быть не короче 8 символов.";
-  if (field === "email") return "Проверьте адрес почты.";
-  if (field === "display_name") return "Укажите имя.";
-  if (field === "title") return "Название должно быть от 1 до 200 символов.";
-  if (field === "card_last4") return "Проверьте номер карты.";
-  return "Проверьте заполненные поля.";
+  const key = field === "new_password" ? "password" : field;
+  return translate(lang, (`v.${key}` in MESSAGES ? `v.${key}` : "v.other") as Key);
 }
 
 export function errorText(error: unknown): string {
+  const lang = pageLang();
   const { detail, trace_id } = (error ?? {}) as { detail?: unknown; trace_id?: unknown };
   // the short trace id lets support find the exact request in the logs
-  if (detail === "internal_error" && typeof trace_id === "string") return `${MESSAGES.internal_error} Код: ${trace_id.slice(0, 8)}.`;
-  if (typeof detail === "string") return MESSAGES[detail] ?? detail;
-  if (Array.isArray(detail) && detail.length > 0) return validationText(detail);
-  return "Не удалось выполнить запрос. Проверьте соединение и повторите.";
+  if (detail === "internal_error" && typeof trace_id === "string") {
+    return `${message("internal_error", lang)} ${translate(lang, "e.code", { code: trace_id.slice(0, 8) })}`;
+  }
+  if (typeof detail === "string") return message(detail, lang) ?? detail;
+  if (Array.isArray(detail) && detail.length > 0) return validationText(detail, lang);
+  // only network_error talks about the connection: an unknown answer is not a connection problem (#317)
+  return message("request_failed", lang) ?? "";
 }
 
 export const PLAN_RU: Record<string, string> = { free: "Бесплатный", pro: "Pro", team: "Команда" };
 
 export function formatKzt(n: number): string {
-  return `${n.toLocaleString("ru-RU").replace(/\u00a0/g, " ")} ₸`;
+  return `${fmtNumber("ru-RU", n)} ₸`;
 }
 
-export function formatDate(iso: string | null | undefined): string {
+export function formatDate(iso: string | null | undefined, tag = "ru-RU"): string {
   if (!iso) return "—";
   // "13 декабря 2026 г." -> "13 декабря 2026" (sentences add their own full stop)
-  return new Date(iso).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }).replace(/\s*г\.$/, "");
+  return fmtDate(tag, iso, { day: "numeric", month: "long", year: "numeric" }).replace(/\s*(г\.|ж\.)$/, "");
 }
 
 /** Only same-site relative paths — never `//evil.com` or `https://…` (open redirect guard). */

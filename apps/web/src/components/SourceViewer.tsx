@@ -5,6 +5,7 @@ import { api, type Chunk, type Citation } from "@/lib/api/client";
 import { highlightSupport } from "@/lib/text";
 import { Loading, SkeletonText } from "./Skeleton";
 import styles from "./SourceViewer.module.css";
+import { useT } from "@/lib/i18n/client";
 
 /** Same breakpoint as workspace.module.css: below it the three panes stack. */
 export const STACKED = "(max-width: 1080px)";
@@ -35,6 +36,7 @@ function useChunk(notebookId: string, chunkId: string | null) {
 export function SourceViewer({ notebookId, selected, onClose }: {
   notebookId: string; selected: Selected | null; onClose: () => void;
 }) {
+  const { t } = useT();
   const { chunk, failed, retry } = useChunk(notebookId, selected?.citation.chunk_id ?? null);
   const ref = useRef<HTMLElement>(null);
   // In the one-column layout (phones, narrow windows) the viewer sits below the whole report, so
@@ -55,22 +57,22 @@ export function SourceViewer({ notebookId, selected, onClose }: {
 
   if (!selected) {
     return (
-      <aside className={styles.viewer} aria-label="Источник">
+      <aside className={styles.viewer} aria-label={t("view.source")}>
         <div className={styles.idle}>
-          <span className={styles.idleCite} aria-hidden="true">ТК РК, Статья 54</span>
-          <p className="muted">Нажмите на такую ссылку в ответе — здесь откроется пункт закона, а предложение, на которое опирается ответ, будет выделено маркером.</p>
+          <span className={styles.idleCite} aria-hidden="true">{t("view.idleCite")}</span>
+          <p className="muted">{t("view.idle")}</p>
         </div>
       </aside>
     );
   }
   return (
-    <aside ref={ref} className={styles.viewer} aria-label="Источник" data-testid="viewer">
+    <aside ref={ref} className={styles.viewer} aria-label={t("view.source")} data-testid="viewer">
       <div className={styles.head}>
         <div>
-          <p className={styles.doc}>{selected.citation.source_title}</p>
-          <h2 className={styles.path}>{selected.citation.path.replaceAll(" > ", ", ")}</h2>
+          <p className={styles.doc} data-content>{selected.citation.source_title}</p>
+          <h2 className={`${styles.path} selectable`} data-content>{selected.citation.path.replaceAll(" > ", ", ")}</h2>
         </div>
-        <button type="button" className="btn btn-quiet" onClick={close}>Закрыть</button>
+        <button type="button" className="btn btn-quiet" onClick={close}>{t("common.close")}</button>
       </div>
       <ChunkBody chunk={chunk} failed={failed} claim={selected.claim} onRetry={retry} />
     </aside>
@@ -80,23 +82,24 @@ export function SourceViewer({ notebookId, selected, onClose }: {
 function ChunkBody({ chunk, failed, claim, onRetry }: {
   chunk: Chunk | null; failed: boolean; claim: string; onRetry: () => void;
 }) {
+  const { t } = useT();
   if (failed) {
     return (
       <div className={styles.failed} role="alert">
-        <p>Не удалось открыть текст нормы. Проверьте интернет.</p>
-        <button type="button" className="btn btn-quiet" onClick={onRetry}>Повторить</button>
+        <p>{t("view.failed")}</p>
+        <button type="button" className="btn btn-quiet" onClick={onRetry}>{t("common.retry")}</button>
       </div>
     );
   }
   if (!chunk) {
     return (
-      <Loading label="Открываем текст нормы…" style={{ maxWidth: "68ch", paddingTop: 6 }}>
+      <Loading label={t("view.loading")} style={{ maxWidth: "68ch", paddingTop: 6 }}>
         <SkeletonText lines={7} gap={14} h="0.95em" />
       </Loading>
     );
   }
   return (
-    <p className="law rise">
+    <p className="law rise" data-content>
       {highlightSupport(chunk.text, claim).map((s, i) =>
         (s.hit ? <mark key={i} className="cited">{s.text}</mark> : <span key={i}>{s.text}</span>))}
     </p>

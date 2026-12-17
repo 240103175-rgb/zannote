@@ -3,7 +3,7 @@ import { registerNew } from "./auth";
 import { CONTRACT, LABOR_LIMITS } from "./fixtures";
 
 /** Differentiator vs a legal chatbot: check *your* contract clause by clause against the law. */
-test("contract review flags violating clauses and opens the article", async ({ page }, info) => {
+test("contract review opens the studio, cites the article in place and keeps one set of counters", async ({ page }, info) => {
   await registerNew(page, "e2e-rev");
   await page.waitForLoadState("networkidle");
 
@@ -25,19 +25,53 @@ test("contract review flags violating clauses and opens the article", async ({ p
   await page.getByTestId("review-source").selectOption({ label: "Трудовой договор № 17" });
   await page.getByTestId("review-start").click();
 
-  const review = page.getByTestId("review");
-  await expect(review).toHaveAttribute("data-status", "done", { timeout: 20_000 });
-  await expect(page.getByTestId("review-headline")).toHaveText("2 пункта противоречат закону");
-  const conflicts = page.locator('[data-testid="finding"][data-verdict="conflict"]');
-  await expect(conflicts).toHaveCount(2);
-  await expect(conflicts.first().locator("mark")).toHaveText("6 месяцев");
-  await expect(page.locator('[data-testid="finding"][data-verdict="compliant"]')).toHaveCount(1);
+  // #364: one review screen — a finished review opens the studio by itself
+  await expect(page).toHaveURL(/\/review\//, { timeout: 25_000 });
+  await expect(page.getByTestId("studio")).toHaveAttribute("data-status", "done");
+  await expect(page.getByTestId("garland")).toHaveCount(0);
 
-  await conflicts.nth(1).getByTestId("review-cite").click();
-  const viewer = page.getByTestId("viewer");
-  await expect(viewer).toContainText("Статья 68");
-  await expect(viewer.locator("mark.cited")).toContainText("40 часов в неделю");
-  await page.screenshot({ path: info.outputPath("contract-review.png"), fullPage: true });
+  // the counters are the server's stats: tiles, «decided» line and the legend agree
+  const issues = Number(await page.getByTestId("ov-issues").locator("span").first().textContent());
+  expect(issues).toBeGreaterThanOrEqual(2);
+  await expect(page.getByTestId("ov-conflict").locator("span").first()).toHaveText("2");
+  await expect(page.getByTestId("studio-decided")).toHaveText(`Решено 0 из ${issues}`);
+  await expect(page.getByTestId("studio-legend")).toContainText("Пунктов в договоре:");
+
+  // the cited provision opens in place: the whole article, the cited paragraph marked
+  const hours = page.getByTestId("studio-item").filter({ hasText: "48 часов" });
+  await hours.click();
+  await page.getByTestId("studio-cite").first().click();
+  const law = page.getByTestId("studio-source");
+  await expect(law.getByTestId("law-article")).toContainText("Статья 68");
+  await expect(law.getByTestId("law-cited")).toContainText("40 часов в неделю");
+  await expect(law.getByTestId("law-cited")).toBeInViewport();
+  await expect(law.getByTestId("law-provenance")).toContainText("не даты вступления закона в силу");
+  await page.screenshot({ path: info.outputPath("studio-law.png"), fullPage: true });
+  await law.getByTestId("law-toggle").click();
+  await expect(law.getByTestId("law-article")).toHaveCount(0);
+  await law.getByTestId("law-close").click();
+  await expect(page.getByTestId("studio-source")).toHaveCount(0);
+
+  // a decision moves every counter at once and survives a reload
+  await expect(page.getByTestId("studio-accept")).toHaveAttribute("title", /итоговый текст/);
+  await page.getByTestId("studio-accept").click();
+  await expect(page.getByTestId("studio-decided")).toHaveText(`Решено 1 из ${issues}`);
+  await page.reload();
+  await expect(page.getByTestId("studio-decided")).toHaveText(`Решено 1 из ${issues}`);
+  await expect(page.getByTestId("studio-status-line")).toBeVisible();
+
+  // back to the notebook: the review card shows the same numbers and opens the studio again
+  await page.getByTestId("studio-crumbs").getByRole("link", { name: "Проверка договора" }).click();
+  await expect(page).toHaveURL(/tab=review/);
+  const card = page.getByTestId("review-card").first();
+  await expect(card.getByTestId("review-summary")).toContainText(`решено 1 из ${issues}`);
+  await expect(page.getByTestId("finding")).toHaveCount(0);
+  await card.getByTestId("open-studio").click();
+  await expect(page).toHaveURL(/\/review\//);
+  await page.getByTestId("studio-item").filter({ hasText: "48 часов" }).click();
+  await page.getByTestId("bar-more").locator("summary").click(); // #404: rarer actions live in the bar menu
+  await page.getByTestId("studio-reopen").click();
+  await expect(page.getByTestId("studio-decided")).toHaveText(`Решено 0 из ${issues}`);
 });
 
 /** #242: a new user with only a contract gets the core laws in one click, no link hunting. */
@@ -64,7 +98,8 @@ test("contract review adds the library laws in one click and keeps the contract 
 
   if (await page.getByTestId("review-add-library").isVisible()) {
     await page.getByTestId("review-add-library").click();
-    await expect(page.locator('[data-testid="source"][data-status="ready"]', { hasText: "Трудовой кодекс РК" })).toBeVisible({ timeout: 15_000 });
+    // whichever library laws are ready on this stack are added next to the contract
+    await expect(page.locator('[data-testid="source"][data-status="ready"]').nth(1)).toBeVisible({ timeout: 15_000 });
     // the contract stays the default target, even though a library law was added after it
     await expect(page.getByTestId("review-source").locator("option:checked")).toHaveText("Трудовой договор № 17");
     await expect(page.getByTestId("review-start")).toBeEnabled();

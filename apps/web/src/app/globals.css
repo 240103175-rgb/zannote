@@ -1,21 +1,26 @@
-/* ZanNote design tokens.
+/* ZanNote design tokens (#301: emerald identity — obsidian, forest black, deep emerald, porcelain).
    Idea: your contract on a lawyer's desk under a green banker's lamp. The desk green is the
    brand; the red pen marks only what breaks the law; the yellow highlighter sits only on the
    norm that proves it; typed text is fountain-pen ink. Headings and documents in Literata (a
    bookish serif), UI in Onest, the pen's margin notes in Caveat. */
 :root {
-  --canvas: #f3f6f9;
+  --canvas: #f7f8f6;     /* porcelain */
   --sheet: #ffffff;
-  --ink: #15233f;        /* fountain-pen blue-black */
-  --muted: #5a6b7d;
-  --line: #dce3ea;
-  --desk: #16302a;       /* the lamp-green desk: brand colour, primary buttons */
+  --ink: #121815;        /* obsidian */
+  --muted: #5d6963;      /* secondary text, 5.4:1 on porcelain */
+  --line: #dfe5e2;
+  --desk: #103b2c;       /* deep emerald: brand colour, primary buttons */
   --page: #ffffff;       /* landing and pricing below the desk */
   --stamp-ink: #2d4da6;  /* the violet-blue of an official stamp */
-  --sky: #2f8f74;        /* green for fills, focus, decoration */
-  --sky-ink: #1d6b56;    /* green for text and links (6.3:1) */
-  --sky-soft: #e4f1ec;
-  --marker: #ffe45c;     /* highlighter on the supporting norm */
+  --sky: #2b7a5e;        /* emerald for fills, focus, decoration */
+  --sky-ink: #18543e;    /* rich emerald for text and links (8.9:1) */
+  --sky-soft: #ddede5;   /* soft mint */
+  /* #364: the highlighter on the supporting norm is a soft emerald, not a yellow marker: calm,
+     on-brand, and the text on it keeps at least 7:1 contrast in both themes */
+  --marker: #c9e8d8;     /* highlighter on the supporting norm */
+  --marker-soft: #e9f5ee; /* a whole highlighted block (an article opened by a link): text stays --ink */
+  --marker-ink: #0f2a1f;  /* text on the highlighter */
+  --marker-edge: #2b7a5e; /* the rule beside a highlighted block */
   --breach: #c81e2c;     /* the red pen: a clause that contradicts the law */
   --breach-soft: #fbe9ec;
   --ok: #0f7a55;
@@ -42,33 +47,48 @@
   --t-2xl: 3.052rem;
   --t-display: clamp(2.5rem, 4.9vw, 4.25rem);
 
+  /* motion (#301): one set of durations and curves for the whole site */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --d-press: 140ms;
+  --d-hover: 200ms;
+  --d-menu: 240ms;
+  --d-panel: 340ms;
+  --d-reveal: 640ms;
+
+  /* the landing's night band */
+  --forest: #071c15;
+  --obsidian: #101412;
+  --jade: #74988a;
+  --mint: #ddede5;
+
   --r-chip: 6px;
   --r-panel: 14px;
-  --shadow-sheet: 0 1px 2px rgba(22, 48, 42, 0.06), 0 12px 32px -12px rgba(22, 48, 42, 0.2);
+  --shadow-sheet: 0 1px 2px rgba(7, 28, 21, 0.06), 0 14px 36px -14px rgba(7, 28, 21, 0.22);
   --header-bg: rgba(255, 255, 255, 0.85);
-  --track: #e8edf2;
-  --chip: #eef1f4;
-  --shimmer: #f7f9fb;   /* the light sweep across a loading placeholder */
+  --track: #e6ebe8;
+  --chip: #edf1ef;
+  --shimmer: #fafbfa;   /* the light sweep across a loading placeholder */
 }
 
 /* Dark theme: the same desk at night. data-theme="dark" (user choice) or the OS setting when
    the user left it on "system" (no data-theme attribute). */
 :root[data-theme="dark"] {
-  --canvas: #0f1a17; --sheet: #16231f; --ink: #e8ece9; --muted: #9fb0aa; --line: #2a3a35;
-  --desk: #277a63; --sky: #3fae8f; --sky-ink: #7fd3b8; --sky-soft: #1b3a31;
-  --marker: #ffe45c; --breach: #ff6b74; --breach-soft: #3a1e22; --ok: #5fd0a2; --ok-soft: #173329;
-  --header-bg: rgba(15, 26, 23, 0.85); --track: #23332e; --chip: #20302b; --shimmer: #30443d;
-    --page: #0f1a17; --stamp-ink: #8fa8f0;
+  --canvas: #08120f; --sheet: #0f1c17; --ink: #e6ece8; --muted: #97a9a0; --line: #22332c;
+  --desk: #1d6a50; --sky: #3fae8f; --sky-ink: #8fd4b9; --sky-soft: #133127;
+  --marker: #2f6b52; --marker-soft: #17302a; --marker-ink: #eef8f2; --marker-edge: #5fd0a2; --breach: #ff6b74; --breach-soft: #3a1e22; --ok: #5fd0a2; --ok-soft: #173329;
+  --header-bg: rgba(8, 18, 15, 0.85); --track: #1b2b25; --chip: #172722; --shimmer: #2a3d36;
+    --page: #08120f; --stamp-ink: #8fa8f0;
   --shadow-sheet: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -12px rgba(0, 0, 0, 0.6);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --canvas: #0f1a17; --sheet: #16231f; --ink: #e8ece9; --muted: #9fb0aa; --line: #2a3a35;
-    --desk: #277a63; --sky: #3fae8f; --sky-ink: #7fd3b8; --sky-soft: #1b3a31;
-    --marker: #ffe45c; --breach: #ff6b74; --breach-soft: #3a1e22; --ok: #5fd0a2; --ok-soft: #173329;
-    --header-bg: rgba(15, 26, 23, 0.85); --track: #23332e; --chip: #20302b; --shimmer: #30443d;
-    --page: #0f1a17; --stamp-ink: #8fa8f0;
+    --canvas: #08120f; --sheet: #0f1c17; --ink: #e6ece8; --muted: #97a9a0; --line: #22332c;
+    --desk: #1d6a50; --sky: #3fae8f; --sky-ink: #8fd4b9; --sky-soft: #133127;
+    --marker: #2f6b52; --marker-soft: #17302a; --marker-ink: #eef8f2; --marker-edge: #5fd0a2; --breach: #ff6b74; --breach-soft: #3a1e22; --ok: #5fd0a2; --ok-soft: #173329;
+    --header-bg: rgba(8, 18, 15, 0.85); --track: #1b2b25; --chip: #172722; --shimmer: #2a3d36;
+    --page: #08120f; --stamp-ink: #8fa8f0;
     --shadow-sheet: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -12px rgba(0, 0, 0, 0.6);
     color-scheme: dark;
   }
@@ -96,6 +116,17 @@ a { color: var(--seal); text-underline-offset: 3px; }
 .skip-link:focus { top: 12px; }
 :focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; border-radius: 4px; }
 ::selection { background: var(--sky-soft); }
+
+/* #321: controls and navigation never get highlighted by a stray click or drag.
+   Content (laws, answers, citations, contracts, inputs) stays selectable and copyable. */
+button, .btn, [role="button"], [role="tab"], [role="tablist"], [role="menu"], [role="menuitem"],
+[role="switch"], [role="option"], label, summary, nav, select, h1, h2, h3, h4, legend, .noselect,
+.noselect * {
+  -webkit-user-select: none;
+  user-select: none;
+}
+input, textarea, [contenteditable="true"], .selectable, .selectable *,
+.noselect input, .noselect textarea { -webkit-user-select: text; user-select: text; }
 h1, h2, h3 { font-family: var(--serif); font-weight: 650; line-height: 1.12; letter-spacing: -0.015em; margin: 0 0 0.5em; overflow-wrap: break-word; }
 
 .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
@@ -130,7 +161,7 @@ label { font-size: var(--t-sm); color: var(--graphite); display: block; margin-b
 /* The signature element: a cited span under a highlighter */
 mark.cited {
   background: linear-gradient(transparent 12%, var(--marker) 12%, var(--marker) 88%, transparent 88%);
-  color: #15233f; /* the highlighter stays yellow, so its text stays dark in both themes */ padding: 0 2px;
+  color: var(--marker-ink); padding: 0 2px; border-radius: 2px;
   -webkit-box-decoration-break: clone; box-decoration-break: clone; /* each wrapped line gets its own marker */
 }
 
@@ -217,3 +248,8 @@ mark.cited {
   .print-only { display: block; font-size: 10pt; color: #555; margin-bottom: 8pt; }
   [data-print="report"] li { break-inside: avoid; }
 }
+
+/* scroll reveals (#301): only blocks the Reveal component marked "waiting" are hidden */
+[data-reveal] { transition: opacity var(--d-reveal) var(--ease-out), transform var(--d-reveal) var(--ease-out); }
+[data-reveal="waiting"] { opacity: 0; transform: translateY(32px); }
+@media (prefers-reduced-motion: reduce) { [data-reveal] { transition: none; } }

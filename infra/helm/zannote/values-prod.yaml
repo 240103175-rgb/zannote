@@ -7,6 +7,13 @@ config:
   # Google refuses Gemini to Yandex Cloud egress ("User location is not supported"); call it via
   # the allow-listed relay in infra/gemini-proxy (no key stored there; ours passes through).
   ZN_GEMINI_BASE_URL: https://zannote-gemin.g4256wsyt2.workers.dev/v1beta
+  # accounts allowed into /app/admin (#265): account ids, comma-separated
+  ZN_ADMINS: af94353f-2480-40a9-b313-c8921d1ada94,721afe52-f825-4711-93b6-66a45b20f2e3
+  # payments (#309): Polar sandbox — real checkout pages, test card only, no money moves.
+  # Product ids are not secret; the access token and webhook secret come from Lockbox.
+  ZN_POLAR_MODE: sandbox
+  ZN_POLAR_PRODUCT_PRO: df3a0131-d6cd-4c74-b1e4-c23cebf382fb    # Pro, 3 990 ₸ / month
+  ZN_POLAR_PRODUCT_TEAM: 8eb357d2-b18f-41a4-a734-2bedd568ec17   # Team, 14 990 ₸ / month
 # Grant sizing (infra/terraform/profiles/grant.tfvars: one 2 vCPU / 4 GB apps node). Two replicas of
 # api and web plus the canary surge did not fit next to Argo CD / ESO / cert-manager. Raise together
 # with apps_nodes before a load-test tier (docs/infra/finops.md).

@@ -19,6 +19,8 @@ config:
   ZN_DB_POOL_SIZE: "8"
   ZN_DB_MAX_OVERFLOW: "4"
   ZN_RATE_LIMIT_PER_MINUTE: "30"
+  ZN_SOURCE_LIMIT_PER_MINUTE: "20" # documents added per user (#371)
+  ZN_SOURCE_LIMIT_PER_HOUR: "120"
 
 migrate:
   helmHook: false   # true only for plain `helm upgrade` (deploy-dev); Argo CD uses sync waves
@@ -76,7 +78,7 @@ ingress:
     default: { rps: 20, burstMultiplier: 3, bodySize: 1m }
     upload: { rps: 2, burstMultiplier: 2, bodySize: 21m }
     webhooks: { rps: 50, burstMultiplier: 2, bodySize: 256k }
-  csp: "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data:; img-src 'self' data:; connect-src 'self' https://api.zannote.kz; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://api.zannote.kz"
+  csp: "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data:; img-src 'self' data:; connect-src 'self' https://api.zannote.kz; frame-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://api.zannote.kz"
 
 networkPolicy:
   enabled: true

@@ -8,7 +8,7 @@ from typing import Any
 
 import structlog
 from fastapi import APIRouter, HTTPException, Request, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -37,33 +37,24 @@ ACTIVE = {"active", "trialing"}
 @router.get("/billing/usage", response_model=UsageOut, operation_id="getUsage")
 async def usage(user: UserDep, session: SessionDep) -> UsageOut:
     plan = await quota.plan_of(session, user.id)
+    limits = (await quota.plan_table(session))[plan]
     return UsageOut(
         plan=plan,
         period=quota.period_now(),
         questions_used=await quota.questions_used(session, user.id),
-        questions_limit=quota.LIMITS[plan]["questions"],
+        questions_limit=limits["questions"],
         notebooks_used=await quota.owned_notebooks(session, user.id),
-        notebooks_limit=quota.LIMITS[plan]["notebooks"],
+        notebooks_limit=limits["notebooks"],
         reviews_used=await quota.reviews_used(session, user.id),
-        reviews_limit=quota.LIMITS[plan]["reviews"],
+        reviews_limit=limits["reviews"],
     )
 
 
 @router.get("/billing/plans", response_model=PlanList, operation_id="listPlans")
-async def plans() -> PlanList:
-    """Public price list: what each plan costs and what it includes."""
-    return PlanList(
-        items=[
-            PlanOut(
-                plan=p,
-                price_kzt=quota.PRICES_KZT[p],
-                questions=quota.LIMITS[p]["questions"],
-                notebooks=quota.LIMITS[p]["notebooks"],
-                reviews=quota.LIMITS[p]["reviews"],
-            )
-            for p in Plan
-        ]
-    )
+async def plans(session: SessionDep) -> PlanList:
+    """Public price list: what each plan costs and what it includes (admin-editable, #265)."""
+    table = await quota.plan_table(session)
+    return PlanList(items=[PlanOut(plan=p, **table[p]) for p in Plan])
 
 
 async def _subscription_out(
@@ -83,6 +74,7 @@ async def _subscription_out(
         current_period_end=sub.current_period_end if sub and plan != Plan.free else None,
         cancel_at_period_end=bool(sub and plan != Plan.free and sub.cancel_at_period_end),
         payment_mode=settings.polar_mode,
+        payments_ready=polar.ready(settings),
         payments=[PaymentOut.model_validate(p) for p in rows],
     )
 
@@ -125,7 +117,7 @@ async def confirm_fake_checkout(
         Payment(
             user_id=user.id,
             plan=plan,
-            amount_kzt=quota.PRICES_KZT[plan],
+            amount_kzt=(await quota.plan_table(session))[plan]["price_kzt"],
             status="paid",
             provider="fake",
             card_last4=body.card_last4,
@@ -163,10 +155,25 @@ async def resume(user: UserDep, session: SessionDep, settings: SettingsDep) -> S
 
 @router.post("/billing/checkout", response_model=CheckoutOut, operation_id="createCheckout")
 async def checkout(body: CheckoutIn, user: UserDep, settings: SettingsDep) -> CheckoutOut:
+    """Hosted checkout URL. The plan changes only on a signed Polar webhook, never on return."""
     log.info("checkout_intent", plan=body.plan.value, utm_source=body.utm_source)
-    url = await polar.create_checkout(
-        settings, plan=body.plan, user_id=str(user.id), email=user.email, utm_source=body.utm_source
-    )
+    if not polar.ready(settings):
+        # say so plainly instead of calling Polar with an empty token and answering 500 (#292)
+        log.warning("checkout_not_configured", mode=settings.polar_mode)
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "payments_not_configured")
+    try:
+        url = await polar.create_checkout(
+            settings,
+            plan=body.plan,
+            user_id=str(user.id),
+            email=user.email,
+            utm_source=body.utm_source,
+        )
+    except polar.PolarRejectedError as exc:
+        log.error(
+            "checkout_rejected", status=exc.status, mode=settings.polar_mode, reasons=exc.reasons
+        )
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "polar_rejected") from exc
     return CheckoutOut(checkout_url=url)
 
 
@@ -189,15 +196,34 @@ async def apply_subscription_event(
         "polar_subscription_id": data.get("id"),
         "current_period_end": datetime.fromisoformat(period_end) if period_end else None,
         "cancel_at_period_end": bool(data.get("cancel_at_period_end", False)),
+        # Polar sends modified_at: null for a never-modified subscription (typically in
+        # subscription.created); created_at is then its version, so a late retry stays older (#429)
+        "polar_modified_at": _parse_time(data.get("modified_at") or data.get("created_at")),
     }
+    stmt = insert(Subscription).values(**values)
+    stored = Subscription.polar_modified_at
     await session.execute(
-        insert(Subscription)
-        .values(**values)
-        .on_conflict_do_update(
+        stmt.on_conflict_do_update(
             index_elements=[Subscription.user_id],
             set_={k: v for k, v in values.items() if k != "user_id"},
+            # Polar does not guarantee delivery order: an event older than the one already
+            # applied is recorded (idempotency row) but must not roll the plan back.
+            where=or_(
+                stored.is_(None),
+                stmt.excluded.polar_modified_at.is_(None),
+                stored <= stmt.excluded.polar_modified_at,
+            ),
         )
     )
+
+
+def _parse_time(value: Any) -> datetime | None:
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(str(value))
+    except ValueError:
+        return None
 
 
 @router.post(

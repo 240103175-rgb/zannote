@@ -2,7 +2,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: {{ .Release.Name }}-migrate-{{ .Values.image.tag | trunc 12 }}
+  name: {{ .Release.Name }}-migrate-{{ .Values.image.tag | toString | trunc 12 }}
   labels: {{- include "zn.labels" . | nindent 4 }}
   annotations:
     {{- if .Values.migrate.helmHook }}

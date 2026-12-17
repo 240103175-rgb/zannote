@@ -21,3 +21,12 @@
   .item { flex-direction: column; align-items: stretch; gap: 0; padding-bottom: 12px; }
 }
 .usage { font-size: var(--t-sm); color: var(--graphite); }
+.sectionHead { font-size: var(--t-md); margin: 0 0 12px; }
+
+/* #321: navigation, not content — no accidental highlight */
+.itemLink, .itemActions, .listHead { -webkit-user-select: none; user-select: none; }
+/* #317: the trash, folded under the list */
+.trash { margin: 8px 0 32px; }
+.trash > summary { cursor: pointer; color: var(--graphite); font-size: var(--t-sm); padding: 6px 0; width: max-content; }
+.trash > summary:hover { color: var(--ink); }
+.trash .list { margin-top: 8px; }

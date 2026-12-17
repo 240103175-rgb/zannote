@@ -7,15 +7,15 @@ import { copyText, toast } from "@/lib/toast";
 import { Spinner, SkeletonText } from "./Skeleton";
 import type { Selected } from "./SourceViewer";
 import styles from "./AnswerView.module.css";
+import { useT } from "@/lib/i18n/client";
+import type { Key } from "@/lib/i18n/core";
 
-const REFUSAL: Record<string, string> = {
-  insufficient_context: "В источниках этого блокнота нет ответа. Добавьте нужный закон или уточните вопрос.",
-  llm_unavailable: "Модель сейчас недоступна. Ниже нет ответа, повторите вопрос через минуту.",
-};
+const REFUSAL: Record<string, Key> = { insufficient_context: "ans.noContext", llm_unavailable: "ans.llmDown" };
 
 function AnswerViewImpl({ answer, selected, onSelect, readOnly = false }: {
   answer: Answer; selected?: Selected | null; onSelect?: (s: Selected) => void; readOnly?: boolean;
 }) {
+  const { t } = useT();
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
 
@@ -24,18 +24,21 @@ function AnswerViewImpl({ answer, selected, onSelect, readOnly = false }: {
     const { data } = await api.POST("/v1/answers/{answer_id}/publish", { params: { path: { answer_id: answer.id } } })
       .catch(() => ({ data: undefined }));
     setPublishing(false);
-    if (!data) return toast("Не удалось создать ссылку. Попробуйте ещё раз.");
+    if (!data) return toast(t("ans.linkFailed"));
     setShareUrl(data.url);
-    await copyText(data.url, "Публичная ссылка скопирована");
+    await copyText(data.url, t("ans.linkCopied"));
   }
 
   return (
     <article className={styles.answer} data-testid="answer" data-status={answer.status} data-answer-id={answer.id}>
-      <p className={styles.question}>{answer.question}</p>
+      <p className={styles.question} data-content>{answer.question}</p>
       {answer.status !== "ok" ? (
-        <p className={styles.refusal}>{REFUSAL[answer.status]}</p>
+        <p className={styles.refusal} data-testid="answer-refusal">
+          {t(REFUSAL[answer.status] ?? "ans.llmDown")}
+          {answer.quota_refunded && <> {t("ans.refunded")}</>}
+        </p>
       ) : (
-        <p className={styles.body}>
+        <p className={styles.body} data-content>
           {answer.sentences.map((s, i) => (
             <span key={i}>
               {s.text}
@@ -54,15 +57,15 @@ function AnswerViewImpl({ answer, selected, onSelect, readOnly = false }: {
       {!readOnly && answer.status === "ok" && (
         <div className={styles.actions}>
           {shareUrl ? (
-            <span className="muted">Ссылка скопирована: <a href={shareUrl}>{shareUrl}</a></span>
+            <span className="muted">{t("ans.linkShown")} <a href={shareUrl}>{shareUrl}</a></span>
           ) : (
             <button type="button" className={styles.link} onClick={() => void publish()} disabled={publishing} aria-busy={publishing}>
-              {publishing ? <><Spinner /> Создаём ссылку…</> : "Поделиться ответом"}
+              {publishing ? <><Spinner /> {t("ans.creatingLink")}</> : t("ans.share")}
             </button>
           )}
-          <button type="button" className={styles.link} onClick={() => void copyText(answerToText(answer), "Ответ со ссылками скопирован")}
+          <button type="button" className={styles.link} onClick={() => void copyText(answerToText(answer, t), t("ans.copied"))}
             data-testid="copy-answer">
-            Скопировать
+            {t("ans.copy")}
           </button>
         </div>
       )}
@@ -77,14 +80,15 @@ export const AnswerView = memo(AnswerViewImpl);
  * The steps advance on a timer (the API answers in one response), so they describe the work,
  * not a server-reported percentage.
  */
-const STAGES: [number, string][] = [
-  [0, "Ищем нужные статьи в источниках"],
-  [1800, "Составляем ответ по найденным нормам"],
-  [7000, "Проверяем, что у каждого предложения есть ссылка"],
+const STAGES: [number, Key][] = [
+  [0, "ans.stage1"],
+  [1800, "ans.stage2"],
+  [7000, "ans.stage3"],
 ];
 const SLOW_MS = 20_000;
 
 export function PendingAnswer({ question }: { question: string }) {
+  const { t } = useT();
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
     const t0 = Date.now();
@@ -94,22 +98,22 @@ export function PendingAnswer({ question }: { question: string }) {
   const stage = STAGES.filter(([at]) => elapsed >= at).length - 1;
   return (
     <article className={`${styles.answer} ${styles.pending} rise`} data-testid="answer-pending" aria-busy="true">
-      <p className={styles.question}>{question}</p>
-      <span className="sr-only">Ищем ответ в источниках…</span>
+      <p className={styles.question} data-content>{question}</p>
+      <span className="sr-only">{t("ans.searching")}</span>
       <ol className={styles.stages} aria-hidden="true">
         {STAGES.map(([, text], i) => {
           const state = i < stage ? "done" : i === stage ? "active" : "todo";
           return (
             <li key={text} data-state={state}>
               <span className={styles.stageIcon}>{state === "done" ? "✓" : state === "active" ? <Spinner /> : null}</span>
-              {text}
+              {t(text)}
             </li>
           );
         })}
       </ol>
       <SkeletonText lines={3} />
       {elapsed >= SLOW_MS && (
-        <p className={styles.slow}>Дольше обычного: модель сейчас загружена. Ответ придёт сам, обновлять страницу не нужно.</p>
+        <p className={styles.slow}>{t("ans.slow")}</p>
       )}
     </article>
   );

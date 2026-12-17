@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api, type User } from "./api/client";
+import { adoptAccountLang } from "./i18n/client";
 
 const HINT = "zn_signed_in";
 
@@ -38,6 +39,8 @@ export function useMe(): { me: User | null; loading: boolean; reload: () => Prom
       clearSessionHint();
       return toLogin();
     }
+    // a new device opens in the language chosen on the account (#323)
+    if (data && adoptAccountLang(data.ui_lang)) return;
     setMe(data ?? null);
     setLoading(false);
   }, []);
@@ -57,6 +60,7 @@ export function useSession(): { me: User | null; loading: boolean } {
     api.GET("/v1/me")
       .then(({ data, response }) => {
         if (response.status === 401) clearSessionHint();
+        if (data && adoptAccountLang(data.ui_lang)) return;
         setMe(data ?? null);
       })
       .catch(() => setMe(null))

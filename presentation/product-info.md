@@ -3,37 +3,50 @@
 **Problem.** People who work with Kazakhstan law (SME accountants, HR, in-house lawyers) lose
 hours finding and verifying the right article, and generic chatbots cite articles that don't
 exist. General questions are already answered for free by the state AI bot on adilet.zan.kz.
-**Wedge:** check *your* contract against the law clause by clause — each finding quotes the
+**Positioning:** an independent personal legal workspace (not affiliated with adilet.zan.kz; law texts come from the official source). **Wedge:** check *your* contract against the law clause by clause — each finding quotes the
 clause and opens the exact article — shared with your team, hosted in Kazakhstan.
 
 Architecture overview: ![app](diagrams/1-application.png)
 
-## Validation trail
+## Validation trail (only what was actually done; empty means not done)
 | Step | Evidence | Result |
 |---|---|---|
-| gstack office-hours / CEO / design / eng reviews | `docs/product/*-review.md` | what we cut: … |
-| Mom Test interviews | `docs/product/cusdev-log.md` | __ / 15 (commitments: __) |
-| Kill criteria (set before interviews) | `competitive-teardown.md` | H1 __ · H2 __ · H3 __ |
-| Anti-wrapper side-by-side (10 questions) | `anti-wrapper.md` | ChatGPT correct articles __/10, invented __; ZanNote __/10, 0 invented |
-| Benchmark vs the Әділет bot (20 questions + 2 contracts) | `benchmark-vs-adilet.md` | questions: Әділет __/17, ZanNote __/17; contract violations found: Әділет __, ZanNote __ |
-| Fake door / checkout intent | landing UTM funnel | __ visits → __ signups → __ checkout clicks |
-| Cold outreach (100) | `outreach.md` | reply __ %, calls __, signups __ |
-| Concierge pilot (5) | `concierge-pilot.md` | |
+| gstack office-hours / CEO / design / eng reviews | `docs/product/*-review.md` | Run 13.12, **after** V1 was built (stated in each file). CEO review → SCOPE REDUCTION to the contract-check workflow; design review → mobile citation fix; eng review → quota-refund and stale-review fixes, each with a failing-first test |
+| LLM-graded legal benchmark | `docs/qa/legal-bench/` | Offline grading of 56 clauses; expert review sheet prepared (`EXPERT_REVIEW.csv`), **expert scores not yet filled** |
+| Mom Test interviews | `docs/product/cusdev-log.md` | The owner states 15 interviews were held; **notes not yet handed over, so 0 / 15 recorded** |
+| Kill criteria (set before interviews) | `cusdev-synthesis.md` | Thresholds set (e.g. 0 LOIs after 30 contacts → kill H3); no results yet |
+| Anti-wrapper / kill-the-prompt | `anti-wrapper.md` | **Workflow comparison done** (17.12): 12 steps of the contract review job, each mapped to implemented code, a test and a screenshot. Steps 6–12 (decisions with undo, comments, versions, comparison, exports, team access, quotas) are state that a chat window does not keep. **The chatbot side-by-side is not run** (it needs interview questions and an LLM budget) |
+| Benchmark vs the Әділет bot | `benchmark-vs-adilet.md` | Template only, not run |
+| Fake door / checkout intent | Polar checkout | Owner tested the **sandbox** checkout by hand; no real visitors or payments |
+| Cold outreach | `outreach.md` | Not sent yet |
+| Concierge pilot | `concierge-pilot.md` | Not run |
 
-## Traction (funnel: UTM → landing → signup → first cited answer → D7)
-| Stage | Users |
+## Traction (measured from prod, read-only, 17.12 17:42 UTC — `docs/product/user-metrics-2026-12-17.md`)
+| Metric | Value |
 |---|---|
-| Visits | |
-| Signups | |
-| First cited answer (Aha) | |
-| Day-7 return | |
+| Accounts ever / active | 55 / 11 (44 deleted CI smoke accounts) |
+| Excluded from active | team 2, test 1, university/course 2, duplicates 0 |
+| **External users** | **6** (pending the owner's check) |
+| Activated (cited answer or finished review) | 4 → **67 %** signup → activation |
+| Finished first contract review | 2 |
+| Sources | direct 4, untracked 2; no UTM campaign yet |
+| Day-7 retention | not measurable yet (first signup 15.12) |
+| Plans | all Free; 0 paid (Polar sandbox) |
 
-## Unit economics (`docs/product/unit-economics.md`)
-LLM ≈ $0.002 per question (Gemini 2.5 Flash, thinking off). Gross margin at 1K / 10K / 100K: __ / __ / __.
+University target: ≥ 20 external users or ≥ 5 pilot teams → **at least 14 more external users needed**.
+
+## Unit economics (`docs/product/financial-model.md`)
+**Actual:** infra 27 272 ₸ for 13–17.12, all covered by the grant, so 0 ₸ was paid (`docs/infra/finops/`). Run-rate ≈ 200 000 ₸/month. LLM ≈ $0.00196 per question. **Revenue 0.**
+
+**Modeled, with labelled assumptions** (3 % conversion, ARPPU 6 190 ₸, 5 % fees): 1K / 10K / 100K users → gross margin −29 % / 52 % / 68 %. Break-even ≈ 1 370 users. CAC is not measurable.
 
 ## Iteration cycles < 24 h (`CHANGELOG.md`)
-| # | Feedback (time) | Shipped (time) | Δ |
-|---|---|---|---|
-| 1 | | | |
-| 2 | | | |
-| 3 | | | |
+The only feedback so far comes from the team owner testing the live site, not from external users:
+
+| # | Feedback (issue opened, UTC) | PR merged | In prod (deploy-prod) | Feedback → prod |
+|---|---|---|---|---|
+| 1 | Phone header icons, hero wording — #405, 12:39 | #408, 12:58 | 13:41 (run 50064091541, after fix #412) | 1 h 02 min |
+| 2 | Review undo after reload, counter — #404, 11:52 | #406, 12:52 | 13:41 (run 50064091541, after fix #412) | 1 h 49 min |
+| 3 | Positioning wording — #414, 13:55 | #418, 14:21 | 14:33 (run 50074597224) | 38 min |
+
+Details and tests: `docs/product/feedback-to-ship.md`.

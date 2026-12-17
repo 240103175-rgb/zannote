@@ -3,7 +3,11 @@
 import { useEffect, useState } from "react";
 import { api, errorText, type Source } from "@/lib/api/client";
 import { Spinner } from "./Skeleton";
+import { lawUri } from "@/lib/law";
 import styles from "./LawLibrary.module.css";
+import { useT } from "@/lib/i18n/client";
+import { LawName } from "@/components/LawName";
+import { lawLabel } from "@/lib/lawNames";
 
 type Law = { slug: string; title: string; summary: string; url: string; ready: boolean; chunk_count: number };
 
@@ -14,6 +18,7 @@ type Law = { slug: string; title: string; summary: string; url: string; ready: b
 export function LawLibrary({ notebookId, sources, onAdded, onNoneReady }: {
   notebookId: string; sources: Source[]; onAdded: () => Promise<unknown>; onNoneReady?: () => void;
 }) {
+  const { t, lang } = useT();
   const [laws, setLaws] = useState<Law[] | null>(null);
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -45,40 +50,39 @@ export function LawLibrary({ notebookId, sources, onAdded, onNoneReady }: {
 
   if (loadErr) return <p className="error" role="alert">{loadErr}</p>;
   if (!laws) {
-    return <p className={styles.loading} aria-busy="true"><Spinner /> Загружаем библиотеку законов…</p>;
+    return <p className={styles.loading} aria-busy="true"><Spinner /> {t("ll.loading")}</p>;
   }
   const have = new Set(sources.map((s) => s.uri));
   if (!laws.some((l) => l.ready)) {
     return (
       <p className={styles.lead} data-testid="library-preparing">
-        Библиотека законов ещё готовится. Пока вставьте текст закона во вкладке «Текст» или
-        загрузите PDF/DOCX — ответы будут со ссылками на статьи так же.
+        {t("ll.preparing")}
       </p>
     );
   }
   return (
     <div className={styles.wrap}>
       <p className={styles.lead}>
-        Официальные тексты с adilet.zan.kz, уже разбитые на статьи. Добавляются мгновенно.
+        {t("ll.lead")}
       </p>
       <ul className={styles.list} data-testid="library">
         {laws.map((l) => {
-          const added = have.has(l.url);
+          const added = have.has(lawUri(l));
           return (
             <li key={l.slug} data-testid="library-law" data-slug={l.slug}>
               <div className={styles.text}>
-                <span className={styles.title}>{l.title}</span>
-                <span className={styles.summary}>{l.summary}</span>
+                <LawName className={styles.title} n={lawLabel(l, lang)} part="title" />
+                <LawName className={styles.summary} n={lawLabel(l, lang)} part="summary" />
               </div>
               {added ? (
-                <span className={styles.added} data-testid="library-added">✓ Добавлен</span>
+                <span className={styles.added} data-testid="library-added">{t("ll.added")}</span>
               ) : l.ready ? (
                 <button type="button" className="btn btn-quiet" disabled={busy !== null} aria-busy={busy === l.slug}
                   onClick={() => void add(l.slug)} data-testid="library-add">
-                  {busy === l.slug ? <><Spinner /> Добавляем…</> : "Добавить"}
+                  {busy === l.slug ? <><Spinner /> {t("src.adding")}</> : t("ll.add")}
                 </button>
               ) : (
-                <span className={styles.pending} title="Мы ещё индексируем этот закон">Готовится…</span>
+                <span className={styles.pending} title={t("ll.indexing")}>{t("ll.preparingOne")}</span>
               )}
             </li>
           );

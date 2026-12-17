@@ -27,6 +27,13 @@ kubectl -n ingress-nginx get svc ingress-nginx-controller \
 kubectl -n ingress-nginx get events --sort-by=.lastTimestamp 2>&1 | tail -10 || true
 kubectl -n ingress-nginx logs deploy/ingress-nginx-controller --tail=15 2>&1 | cut -c1-300 || true
 
+section "Argo CD application and rollouts (read-only)"
+kubectl -n argocd get application zannote-prod -o jsonpath='sync: {.status.sync.status} ({.status.sync.revision}) | health: {.status.health.status}{"\n"}op: {.status.operationState.phase} {.status.operationState.startedAt} -> {.status.operationState.finishedAt}{"\n"}message: {.status.operationState.message}{"\n"}image.tag param: {.spec.source.helm.parameters[?(@.name=="image.tag")].value}{"\n"}{range .status.conditions[*]}condition {.type}: {.message}{"\n"}{end}' 2>&1 | cut -c1-400 || true
+kubectl -n argocd get application zannote-prod -o jsonpath='{range .status.resources[?(@.status!="Synced")]}out of sync: {.kind}/{.name} {.health.status}{"\n"}{end}' 2>&1 | head -15 || true
+kubectl -n "$NS" get rollout -o jsonpath='{range .items[*]}{.metadata.name}: phase={.status.phase} step={.status.currentStepIndex} paused={.spec.paused} msg={.status.message}{"\n"}{end}' 2>&1 | cut -c1-300 || true
+kubectl -n "$NS" get rs -o jsonpath='{range .items[*]}{.metadata.name} replicas={.status.replicas} ready={.status.readyReplicas} image={.spec.template.spec.containers[0].image}{"\n"}{end}' 2>&1 | grep -v "replicas=0 " | cut -c1-200 || true
+kubectl -n "$NS" get jobs -o wide 2>&1 | tail -5 | cut -c1-200 || true
+
 section "App pods and recent worker/api errors ($NS)"
 kubectl -n "$NS" get pods -o wide 2>&1 | cut -c1-160 || true
 for d in worker api; do
@@ -36,6 +43,11 @@ done
 echo "--- worker: law library progress"
 kubectl -n "$NS" logs -l app=worker --tail=2000 --max-log-requests=10 2>&1 | grep -E "library|source_ingested" | tail -10 | cut -c1-300 || true
 echo "--- api: why answers were refused (counts only)"
+echo "--- api: payment provider settings (set / empty only, never values) (#292)"
+API_POD=$(kubectl -n "$NS" get pod -l app=api --field-selector=status.phase=Running -o name 2>/dev/null | head -1)
+# the api is an Argo Rollout, not a Deployment, so pick one of its running pods
+[ -n "$API_POD" ] && kubectl -n "$NS" exec "$API_POD" -- sh -c 'for k in ZN_POLAR_MODE ZN_POLAR_ACCESS_TOKEN ZN_POLAR_WEBHOOK_SECRET ZN_POLAR_PRODUCT_PRO ZN_POLAR_PRODUCT_TEAM; do v=$(printenv $k); if [ "$k" = ZN_POLAR_MODE ]; then echo "$k=$v"; elif [ -n "$v" ]; then echo "$k: set"; else echo "$k: EMPTY"; fi; done' 2>&1 | cut -c1-120 || true
+kubectl -n "$NS" logs -l app=api --tail=2000 --max-log-requests=10 2>&1 | grep -E "checkout_|polar" | tail -8 | cut -c1-300 || true
 kubectl -n "$NS" logs -l app=api --tail=2000 --max-log-requests=10 2>&1 | grep -E "answer_refused|retrieval_insufficient|llm_unavailable|llm_rejected" | tail -10 | cut -c1-300 || true
 
 section "Inside the cluster: NodePorts on the controller's node, and its public address"

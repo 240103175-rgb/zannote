@@ -22,11 +22,31 @@ _STOP_WORDS = """
     зачем что чем чего кто кого кому ли можно нужно надо
     это эта этот эти тот там тут для при над под про без через или либо если чтобы также
     есть был была было были будет быть мне меня мой моя моё мои его её их нас вас наш ваш
-    длится длиться бывает делать сделать получить имеет имею могу может
+    пока длится длиться бывает делать сделать получить имеет имею могу может
     қалай қандай қанша қашан қайда неге кім не бола ма ме ба бе па пе және немесе үшін
 """
 _STOP = frozenset(_STOP_WORDS.split())
 
+# Everyday words people type -> the stem the codes use for the same thing. Full-text search has
+# no other way to know that "больничный" is "временная нетрудоспособность" (#286).
+_LEGAL_SYNONYMS = {
+    "увол": ("расторж",),
+    "больничн": ("нетрудосп",),
+    "зарплат": ("заработн",),
+    "собственному желанию": ("инициатив",),
+}
+_ENDING = re.compile(
+    r"(ами|ями|ого|его|ому|ему|ыми|ими|ах|ях|ам|ям|ом|ем|ов|ев|ей|ой|ый|ий|ая|яя|ое|ее|ые|ие"
+    r"|ую|юю|[ыиаяоеуюь])$"
+)
+# a number means something only as an article reference; in a contract clause it is the clause's
+# own value ("14 дней") and would pull in every article that happens to contain it
+_ARTICLE_REF = re.compile(r"\b(ст|стать\w*|бап\w*|пункт\w*|глав\w*)\b")
+
+# Full-text candidates are ranked BM25-style: each term counts by how rare it is in this notebook
+# (idf), repeats saturate and long chunks are damped (ts_rank, normalization 1). `ts_rank_cd`
+# weighs all words alike, so "работник" buried "испытательный" (#286). A term in the article's
+# own heading counts extra: that is what the article is about.
 HYBRID_SQL = text(
     """
     WITH vec AS (
@@ -35,19 +55,38 @@ HYBRID_SQL = text(
         FROM chunk WHERE notebook_id = :nb AND source_id <> ALL(CAST(:excl AS uuid[]))
           AND CAST(:usevec AS boolean) AND embedding IS NOT NULL
         ORDER BY embedding <=> CAST(:qvec AS vector) LIMIT :k
-    ), fts AS (
-        SELECT id, NULL::float AS sim,
-               row_number() OVER (ORDER BY ts_rank_cd(tsv, q) DESC) AS r
-        FROM chunk, to_tsquery('simple', :tsq) q
+    ), scope AS MATERIALIZED (  -- `||` unpacks a compressed tsv once instead of once per term
+        SELECT id, tsv || ''::tsvector AS tsv FROM chunk
         WHERE notebook_id = :nb AND source_id <> ALL(CAST(:excl AS uuid[]))
-          AND :tsq <> '' AND tsv @@ q
-        ORDER BY ts_rank_cd(tsv, q) DESC LIMIT :k
+    ), term AS (
+        SELECT t AS term, to_tsquery('simple', t) AS q FROM unnest(CAST(:terms AS text[])) t
+    ), hit AS MATERIALIZED (
+        SELECT s.id, t.term, t.q, ts_rank(s.tsv, t.q, 1) AS tf
+        FROM scope s JOIN term t ON s.tsv @@ t.q
+    ), idf AS (
+        SELECT term, ln(1 + ((SELECT count(*) FROM scope) - count(*) + 0.5) / (count(*) + 0.5)) AS w
+        FROM hit GROUP BY term
+    ), body AS (
+        SELECT h.id, sum(i.w * h.tf) AS score
+        FROM hit h JOIN idf i USING (term) GROUP BY h.id ORDER BY score DESC, h.id LIMIT 3 * :k
+    ), head AS MATERIALIZED (  -- headings are parsed for the shortlist only: that is the slow part
+        SELECT b.id, to_tsvector('simple', split_part(c.text, E'\\n', 1)) AS tsv
+        FROM body b JOIN chunk c USING (id) WHERE c.text ~ '^(Статья [0-9]|[0-9-]+-бап)'
+    ), scored AS (
+        SELECT b.id, b.score + coalesce((
+            SELECT sum(i.w) FROM head d JOIN term t ON d.tsv @@ t.q JOIN idf i USING (term)
+            WHERE d.id = b.id), 0) * :head_bonus AS score
+        FROM body b
+    ), fts AS (
+        SELECT id, NULL::float AS sim, row_number() OVER (ORDER BY score DESC, id) AS r
+        FROM scored ORDER BY score DESC, id LIMIT :k
     )
     SELECT 'vec' AS list, v.id, v.r, v.sim FROM vec v
     UNION ALL
     SELECT 'fts' AS list, f.id, f.r, f.sim FROM fts f
     """
 )
+HEAD_BONUS = 0.03  # about one more occurrence of the term (ts_rank of a single hit is ~0.06)
 
 DETAILS_SQL = text(
     """
@@ -73,64 +112,34 @@ class Retrieved:
     ranks: dict[str, int] = field(default_factory=dict)
 
 
-def query_terms(query: str) -> list[str]:
-    """Prefix-matched stems of the meaningful words; article numbers stay exact."""
+def build_tsquery(query: str) -> str:
+    """OR-query of prefix-matched stems; keeps article numbers exact."""
     terms: list[str] = []
     for tok in _WORD.findall(query.lower()):
         if tok.isdigit():
             terms.append(tok)
         elif len(tok) > 2 and tok not in _STOP:
             terms.append(f"{tok[:6]}:*")
+    return " | ".join(dict.fromkeys(terms))
+
+
+def search_terms(query: str) -> list[str]:
+    """Prefix terms for the ranked search: short words lose their case ending ("сроком" ->
+    "срок"), everyday words also get the term the law uses."""
+    low = query.lower()
+    keep_numbers = _ARTICLE_REF.search(low) is not None
+    terms: list[str] = []
+    for tok in _WORD.findall(low):
+        if tok.isdigit():
+            if keep_numbers:
+                terms.append(tok)
+        elif len(tok) > 2 and tok not in _STOP:
+            stem = _ENDING.sub("", tok) if len(tok) <= 7 else tok
+            terms.append(f"{(stem if len(stem) >= 4 else tok)[:6]}:*")
+    for everyday, legal in _LEGAL_SYNONYMS.items():
+        if everyday in low:
+            terms.extend(f"{stem}:*" for stem in legal)
     return list(dict.fromkeys(terms))
-
-
-def build_tsquery(query: str) -> str:
-    """OR-query of prefix-matched stems; keeps article numbers exact."""
-    return " | ".join(query_terms(query))
-
-
-# A term found in more than this share of the notebook's chunks (e.g. «работник» in the Labour
-# Code) says nothing about which article answers: ts_rank_cd has no IDF, so such terms drown the
-# rare decisive one («испытательный»). They are dropped from the full-text query (#250).
-MAX_DF_RATIO = 0.2
-MIN_DF_CUTOFF = 5
-
-
-def select_terms(terms: list[str], df: dict[str, int], total: int) -> list[str]:
-    """Keep the terms that discriminate between chunks (pure; unit-tested)."""
-    cutoff = max(MAX_DF_RATIO * total, MIN_DF_CUTOFF)
-    keep = [t for t in terms if t.isdigit() or df.get(t, 0) <= cutoff]
-    if any(not t.isdigit() for t in keep):
-        return keep
-    rarest = sorted((t for t in terms if not t.isdigit()), key=lambda t: df.get(t, 0))[:2]
-    return [t for t in terms if t.isdigit() or t in rarest]
-
-
-DF_SQL = text(
-    """
-    SELECT t AS term, (
-        SELECT count(*) FROM chunk
-        WHERE notebook_id = :nb AND source_id <> ALL(CAST(:excl AS uuid[]))
-          AND tsv @@ to_tsquery('simple', t)
-    ) AS df
-    FROM unnest(CAST(:terms AS text[])) AS t
-    """
-)
-TOTAL_SQL = text(
-    "SELECT count(*) FROM chunk WHERE notebook_id = :nb AND source_id <> ALL(CAST(:excl AS uuid[]))"
-)
-
-
-async def discriminating_tsquery(
-    session: AsyncSession, notebook_id: uuid.UUID, query: str, excl: list[uuid.UUID]
-) -> str:
-    terms = query_terms(query)
-    if len(terms) <= 2:
-        return " | ".join(terms)
-    params = {"nb": notebook_id, "excl": excl}
-    total = int(await session.scalar(TOTAL_SQL, params) or 0)
-    df = {r.term: int(r.df) for r in await session.execute(DF_SQL, {**params, "terms": terms})}
-    return " | ".join(select_terms(terms, df, total))
 
 
 def rrf_fuse(rows: list[tuple[str, uuid.UUID, int, float | None]], top_k: int) -> list[Retrieved]:
@@ -165,8 +174,6 @@ async def hybrid_search(
     exclude_sources: list[uuid.UUID] | None = None,
 ) -> list[Retrieved]:
     with tracer.start_as_current_span("retrieval.hybrid") as span:
-        excl = list(exclude_sources or [])
-        tsq = await discriminating_tsquery(session, notebook_id, query, excl)
         await session.execute(text("SET LOCAL hnsw.ef_search = 100"))
         res = await session.execute(
             HYBRID_SQL,
@@ -176,8 +183,9 @@ async def hybrid_search(
                 "usevec": query_vec is not None,
                 "nb": notebook_id,
                 "k": candidates,
-                "tsq": tsq,
-                "excl": excl,
+                "terms": search_terms(query),
+                "head_bonus": HEAD_BONUS,
+                "excl": list(exclude_sources or []),
             },
         )
         rows = [(r.list, r.id, int(r.r), r.sim) for r in res]

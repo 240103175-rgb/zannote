@@ -1,0 +1,23 @@
+.page { padding-top: 32px; padding-bottom: 48px; display: grid; gap: 12px; }
+.page h1 { margin: 0; }
+.empty { padding: 24px; border: 1px dashed var(--line); border-radius: 12px; }
+.tableWrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--sheet); }
+.table { width: 100%; border-collapse: collapse; font-size: var(--t-sm); }
+.table th, .table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+.table th { color: var(--muted); font-weight: 600; }
+.table tr:last-child td { border-bottom: 0; }
+.risk { color: var(--breach); font-weight: 600; }
+.risk[data-zero] { color: var(--ok); }
+.head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: flex-end; }
+.head p { margin: 4px 0 0; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.filters input, .filters select { padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--sheet); color: var(--ink); font: inherit; font-size: var(--t-sm); }
+.filters input { flex: 1 1 200px; width: auto; min-width: 0; }
+.filters select { flex: 0 0 auto; width: auto; }
+.tabs { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--sheet); }
+.tabs button { border: 0; background: transparent; padding: 7px 12px; font: inherit; font-size: var(--t-sm); color: var(--ink); cursor: pointer; }
+.tabs button + button { border-left: 1px solid var(--line); }
+.tabs button[aria-selected="true"] { background: var(--desk); color: #fff; }
+.star { color: #c98a00; }
+.renameForm { display: flex; gap: 8px; }
+.renameForm input { flex: 1; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--canvas); color: var(--ink); font: inherit; }

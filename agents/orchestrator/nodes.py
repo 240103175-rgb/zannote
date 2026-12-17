@@ -165,8 +165,18 @@ Before finishing run `make lint test contract CHECK=1` and fix until green.
 Commit with "<type>: <summary>\\n\\nRefs #{issue}". Never push."""
 
 
+def install_deps(wt: Path) -> None:
+    """A fresh worktree has no node_modules; `uv run` installs the Python side by itself."""
+    web = wt / "apps" / "web"
+    if not (web / "node_modules").exists():
+        r = sh("npm ci", web, timeout=900)
+        if not r.ok:
+            raise RuntimeError(f"npm ci failed: {r.out[-500:]}")
+
+
 def dev(ctx: Ctx, run: Run) -> tuple[Outcome, dict[str, Any]]:
     wt = ctx.git.worktree(run.branch or "")
+    install_deps(wt)
     run.dev_iterations += 1
     feedback = run.context.get("qa_feedback", "")
     tdd = f"The regression test {run.context.get('repro_test')} must turn green." if run.kind == "bug" else ""

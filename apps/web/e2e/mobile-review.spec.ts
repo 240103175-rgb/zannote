@@ -3,10 +3,11 @@ import { registerNew } from "./auth";
 import { CONTRACT, LABOR_LIMITS } from "./fixtures";
 
 /**
- * Design-review D1: on a phone the panes stack and the source viewer sits below the whole report.
- * Tapping a citation must bring the article on screen, and «Закрыть» must return to the report.
+ * Design-review D1 (#364: in the studio): on a phone a tapped citation must bring the cited
+ * paragraph on screen, and closing the provision must leave the reader where they were.
  */
-test("on a phone a tapped citation scrolls the article into view and back", async ({ page }) => {
+test("on a phone a tapped citation shows the cited paragraph and closing keeps the place", async ({ page }) => {
+  test.setTimeout(90_000);
   await registerNew(page, "e2e-mob");
   await page.waitForLoadState("networkidle");
   await page.getByTestId("nb-title").fill("Договор на телефоне");
@@ -26,15 +27,18 @@ test("on a phone a tapped citation scrolls the article into view and back", asyn
   await page.getByTestId("mode-review").click();
   await page.getByTestId("review-source").selectOption({ label: "Трудовой договор № 17" });
   await page.getByTestId("review-start").click();
-  await expect(page.getByTestId("review")).toHaveAttribute("data-status", "done", { timeout: 20_000 });
-
-  const cite = page.locator('[data-testid="finding"][data-verdict="conflict"]').first().getByTestId("review-cite");
+  // #364: the finished review opens the studio; on a phone the inspector is its own pane
+  await expect(page).toHaveURL(/\/review\//, { timeout: 25_000 });
+  await expect(page.getByTestId("studio")).toHaveAttribute("data-status", "done");
+  if (await page.getByTestId("studio-pane-list").isVisible()) await page.getByTestId("studio-pane-list").click();
+  await page.getByTestId("studio-item").filter({ hasText: "48 часов" }).click();
+  const cite = page.getByTestId("studio-cite").first();
   await cite.scrollIntoViewIfNeeded();
   await cite.click();
-  const viewer = page.getByTestId("viewer");
-  await expect(viewer.locator("mark.cited")).toContainText("три месяца");
-  await expect(viewer.locator("mark.cited")).toBeInViewport();
+  const law = page.getByTestId("studio-source");
+  await expect(law.getByTestId("law-cited")).toContainText("40 часов");
+  await expect(law.getByTestId("law-cited")).toBeInViewport();
 
-  await viewer.getByRole("button", { name: "Закрыть" }).click();
+  await law.getByTestId("law-close").click();
   await expect(cite).toBeInViewport();
 });

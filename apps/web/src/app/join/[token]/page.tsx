@@ -6,10 +6,12 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { api, errorText } from "@/lib/api/client";
 import { hasSessionHint } from "@/lib/useMe";
 import { Spinner } from "@/components/Skeleton";
+import { useT } from "@/lib/i18n/client";
 
 /** Invite link: a signed-in user joins at once; a guest registers (or logs in) and comes back here. */
 export default function Join({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
+  const { t } = useT();
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     // most invitees are new users, so a guest starts on the register tab; it links to login with the same `next`
@@ -21,21 +23,21 @@ export default function Join({ params }: { params: Promise<{ token: string }> })
         else if (data) window.location.replace(`/app/n/${data.id}`);
         else setErr(errorText(error));
       })
-      .catch(() => setErr("Не удалось связаться с сервером. Проверьте интернет и обновите страницу."));
-  }, [token]);
+      .catch(() => setErr(t("join.offline")));
+  }, [token, t]);
   return (
     <>
       <SiteHeader />
       <main id="main" className="wrap" style={{ paddingTop: 56, maxWidth: 560 }}>
         {err ? (
           <>
-            <h1 style={{ fontSize: "var(--t-lg)" }}>Не получилось открыть блокнот</h1>
+            <h1 style={{ fontSize: "var(--t-lg)" }}>{t("join.failed")}</h1>
             <p className="error" role="alert" data-testid="join-error">{err}</p>
-            <p className="muted">Попросите владельца блокнота прислать новую ссылку. <Link href="/app">Мои блокноты</Link></p>
+            <p className="muted">{t("join.askOwner")} <Link href="/app">{t("join.mine")}</Link></p>
           </>
         ) : (
           <p className="muted" role="status" style={{ display: "flex", alignItems: "center", gap: 10, fontSize: "var(--t-md)" }}>
-            <Spinner /> Открываем общий блокнот…
+            <Spinner /> {t("join.opening")}
           </p>
         )}
       </main>

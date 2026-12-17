@@ -1,7 +1,13 @@
 import uuid
 
 from app.services.answering import build_prompt, validate_citations
-from app.services.retrieval import Retrieved, build_tsquery, is_sufficient, rrf_fuse
+from app.services.retrieval import (
+    Retrieved,
+    build_tsquery,
+    is_sufficient,
+    rrf_fuse,
+    search_terms,
+)
 
 
 def _chunk(path: str, text: str) -> Retrieved:
@@ -92,25 +98,22 @@ def test_tsquery_drops_question_words() -> None:
     assert build_tsquery("Еңбек демалысы қанша күн?") == "еңбек:* | демалы:* | күн:*"
 
 
-def test_select_terms_drops_words_found_in_most_chunks() -> None:
-    """#250: «работник» is in most Labour Code chunks; «испытательный» decides the article."""
-    from app.services.retrieval import select_terms
-
-    terms = ["работн:*", "испыта:*", "сроком:*", "месяце:*", "36"]
-    df = {"работн:*": 400, "испыта:*": 6, "сроком:*": 150, "месяце:*": 90, "36": 3}
-    assert select_terms(terms, df, total=632) == ["испыта:*", "месяце:*", "36"]
+def test_search_terms_drop_endings_and_contract_values() -> None:
+    terms = search_terms("Испытательный срок устанавливается сроком 6 месяцев")
+    assert "срок:*" in terms and "месяц:*" in terms  # "сроком" must find "срок"
+    assert "6" not in terms  # the clause's own value, not an article number
+    assert "52" in search_terms("Что говорит статья 52?")
 
 
-def test_select_terms_keeps_the_two_rarest_when_all_are_common() -> None:
-    from app.services.retrieval import select_terms
-
-    terms = ["работн:*", "трудов:*", "догово:*"]
-    df = {"работн:*": 400, "трудов:*": 300, "догово:*": 200}
-    assert select_terms(terms, df, total=632) == ["трудов:*", "догово:*"]
+def test_search_terms_translate_everyday_words() -> None:
+    terms = search_terms("Можно ли уволить работника на больничном?")
+    assert "расторж:*" in terms and "нетрудосп:*" in terms
+    assert search_terms("a; DROP") == ["drop:*"]
 
 
-def test_select_terms_keeps_everything_in_a_small_notebook() -> None:
-    from app.services.retrieval import select_terms
+def test_question_retry_only_when_a_second_attempt_fits_the_budget() -> None:
+    """#307: a quick overload error (19 s) is retried; a slow one would cross the 60 s ingress."""
+    from app.services.qa import retry_fits
 
-    terms = ["растор:*", "догово:*", "работн:*"]
-    assert select_terms(terms, {t: 3 for t in terms}, total=6) == terms
+    assert retry_fits(elapsed_s=19, attempt_s=19, wait_s=2, budget_s=50)
+    assert not retry_fits(elapsed_s=30, attempt_s=30, wait_s=2, budget_s=50)

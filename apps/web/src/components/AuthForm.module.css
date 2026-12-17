@@ -30,6 +30,7 @@
 .strength[data-level="2"] i { background: #d98a00; }
 .strength[data-level="3"] i, .strength[data-level="4"] i { background: var(--ok); }
 .forgot { margin: -6px 0 0; text-align: right; font-size: var(--t-sm); }
+.forgot a { display: inline-flex; align-items: center; min-height: 32px; }
 .fine { font-size: 0.78rem; color: var(--muted); margin: 0; text-align: center; }
 .or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: var(--t-sm); margin: 14px 0 6px; }
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }

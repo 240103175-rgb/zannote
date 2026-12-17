@@ -14,6 +14,12 @@ echo "registered (throwaway account)"
 cleanup() { j -X POST "$API/v1/me/delete" -d "{\"confirm_email\":\"$EMAIL\"}" -o /dev/null -w "account deleted: HTTP %{http_code}\n" || true; }
 trap cleanup EXIT
 NB=$(j -X POST "$API/v1/notebooks" -d '{"title":"CI smoke"}' | jq -r .id); echo "notebook $NB"
+# #317: PATCH and DELETE must reach the API through the WAF (it once answered them with an nginx 403)
+TMP=$(j -X POST "$API/v1/notebooks" -d '{"title":"CI methods"}' | jq -r .id)
+p=$(j -X PATCH "$API/v1/notebooks/$TMP" -d '{"title":"CI methods renamed"}' -o /dev/null -w '%{http_code}')
+d=$(j -X DELETE "$API/v1/notebooks/$TMP" -o /dev/null -w '%{http_code}')
+echo "rename notebook: HTTP $p, delete notebook: HTTP $d"
+[ "$p" = 200 ] && [ "$d" = 204 ] || { echo "PATCH/DELETE blocked before the API"; exit 1; }
 LAW=$(cat <<'TXT'
 Статья 54. Ограничение расторжения трудового договора
 1. Не допускается расторжение трудового договора по инициативе работодателя в период временной нетрудоспособности работника, а также в период пребывания работника в ежегодном оплачиваемом трудовом отпуске.

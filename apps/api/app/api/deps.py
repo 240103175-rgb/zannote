@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
-from app.core.security import read_session_claims
+from app.core.security import read_admin_claims, read_session_claims
 from app.core.telemetry import current_user_id
 from app.db import get_session
 from app.models import AppUser, Notebook, NotebookMember, Role
@@ -47,6 +47,26 @@ async def current_user(
 
 
 UserDep = Annotated[AppUser, Depends(current_user)]
+
+
+ADMIN_COOKIE = "zn_admin"
+
+
+async def admin_user(user: UserDep, settings: SettingsDep, request: Request) -> AppUser:
+    """Admin area guard: accounts listed in ZN_ADMINS (#265) that also passed the separate
+    admin login (#319). A user session alone is not enough to change the site."""
+    from app.services.admin import is_admin
+
+    if not is_admin(settings, user):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "admin_only")
+    token = request.cookies.get(ADMIN_COOKIE) or request.headers.get("x-admin-token")
+    claims = read_admin_claims(settings, token) if token else None
+    if claims is None or claims.user_id != user.id or claims.version != user.token_version:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "admin_reauth_required")
+    return user
+
+
+AdminDep = Annotated[AppUser, Depends(admin_user)]
 
 
 async def notebook_role(

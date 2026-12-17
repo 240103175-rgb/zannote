@@ -1,16 +1,23 @@
 import type { Metadata } from "next";
+import { getT } from "@/lib/i18n/server";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { UserMenu } from "@/components/UserMenu";
 import doc from "../doc.module.css";
+import { LegalLangNote } from "@/components/LegalLangNote";
+import { canonical } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Условия использования — ZanNote" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("meta.terms"), alternates: canonical("/terms") };
+}
 
 export default function Terms() {
   return (
     <>
       <SiteHeader right={<UserMenu />} />
-      <main id="main" className={`wrap ${doc.doc}`}>
+      <main id="main" lang="ru" className={`wrap ${doc.doc}`}>
+        <LegalLangNote />
         <h1>Условия использования</h1>
         <p className={doc.updated}>Редакция от 13 декабря 2026 года</p>
         <h2>1. Что такое ZanNote</h2>

@@ -1,0 +1,52 @@
+# Re-applies the AI on-call responder and its secrets (#446). Touches only the observability
+# namespace: no app workload, no data. The Telegram bot token is read from the GitHub secret
+# ONCALL_TG_TOKEN (set by the owner with `gh secret set`), never from a file or a log.
+name: oncall-repair
+on: workflow_dispatch
+permissions: { contents: read, id-token: write }
+concurrency: { group: oncall-repair, cancel-in-progress: false }
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production  # the workload identity federation trusts this environment only
+    env:
+      YC_CI_SA_ID: "${{ vars.YC_CI_SA_ID || 'b2boh1cob3qvhigngogo' }}"
+      YC_CLUSTER_ID: "${{ vars.YC_CLUSTER_ID || 'b87v30it557gnkhm6bpk' }}"
+      NS: observability
+      TG_CHAT: "-5373144972"  # group "ZanNote Alerts" (an id, not a secret)
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - id: yc
+        uses: ./.github/actions/yc-oidc
+        with: { service-account-id: "${{ env.YC_CI_SA_ID }}" }
+      - name: Kubeconfig
+        env: { YC_TOKEN: "${{ steps.yc.outputs.iam-token }}" }
+        run: scripts/ci/k8s-credentials.sh
+      - name: Secrets for the responder and Alertmanager
+        env: { TG_TOKEN: "${{ secrets.ONCALL_TG_TOKEN }}" }
+        run: |
+          set -euo pipefail
+          WH=$(kubectl -n "$NS" get secret oncall-webhook -o jsonpath='{.data.token}' | base64 -d)
+          echo "::add-mask::$WH"
+          kubectl -n "$NS" get secret oncall-responder >/dev/null 2>&1 \
+            || kubectl -n "$NS" create secret generic oncall-responder --from-literal=ONCALL_TG_CHAT="$TG_CHAT"
+          patch=$(jq -nc --arg wh "$WH" --arg chat "$TG_CHAT" '{stringData:{ONCALL_WEBHOOK_TOKEN:$wh, ONCALL_TG_CHAT:$chat}}')
+          if [ -n "${TG_TOKEN:-}" ]; then
+            patch=$(jq -c --arg t "$TG_TOKEN" '.stringData.ONCALL_TG_TOKEN=$t' <<<"$patch")
+            kubectl -n "$NS" patch secret oncall-telegram --type merge \
+              -p "$(jq -nc --arg t "$TG_TOKEN" '{stringData:{token:$t}}')" >/dev/null
+            echo "Telegram token set for the responder and Alertmanager."
+          else
+            echo "::warning::GitHub secret ONCALL_TG_TOKEN is not set: the responder runs but cannot send to Telegram."
+          fi
+          kubectl -n "$NS" patch secret oncall-responder --type merge -p "$patch" >/dev/null
+          kubectl -n "$NS" get secret oncall-responder -o json | jq -r '.data | keys | join(", ")'
+      - name: Apply the responder and wait
+        run: |
+          set -euo pipefail
+          kubectl apply -f infra/observability/oncall-responder.yaml
+          kubectl -n "$NS" rollout restart deploy/oncall-responder
+          kubectl -n "$NS" rollout status deploy/oncall-responder --timeout=240s
+          kubectl -n "$NS" get deploy oncall-responder -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}' \
+            | sed -E 's#(cr.yandexcloud.kz/)[^/]+#\1REGISTRY#'

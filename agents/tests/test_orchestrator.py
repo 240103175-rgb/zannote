@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -201,3 +202,11 @@ def test_finops_dollars_per_shipped_feature() -> None:
 def test_parse_json_block() -> None:
     assert parse_json_block('blah ```json {"decision": "approve"} ``` end') == {"decision": "approve"}
     assert parse_json_block("no json") == {}
+
+
+def test_store_works_from_the_bots_background_thread(tmp_path: Path) -> None:
+    """The phone bot opens the store in the main thread and runs each task in another one."""
+    store = Store(tmp_path / "s.db")
+    with ThreadPoolExecutor(1) as pool:
+        run = pool.submit(store.create, "feature", "t", "phone", {"chat_id": 1}).result()
+    assert store.load(run.id).title == "t"

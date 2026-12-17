@@ -5,6 +5,8 @@ public endpoint is required. Only chat ids in DEVBOT_ALLOWED_CHATS may trigger r
 
     DEVBOT_TOKEN=... DEVBOT_ALLOWED_CHATS=123,456 GEMINI_API_KEY=... \
       uv run python -m telegram_devbot.bot
+
+Setup, step by step: docs/agents/TELEGRAM_BOT.ru.md
 """
 
 from __future__ import annotations
@@ -23,6 +25,8 @@ from orchestrator.store import Run
 
 log = logging.getLogger("devbot")
 TG = "https://api.telegram.org"
+GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
+GEMINI_MODEL = "gemini-3.5-flash-lite"  # same default as apps/api/app/core/config.py
 TRANSCRIBE_PROMPT = (
     "Transcribe this voice message verbatim. It is a feature request or bug report for a web "
     "app, spoken in Russian, Kazakh or English. Return only the transcript text."
@@ -54,6 +58,11 @@ class Telegram:
         return self.http.get(f"{self.file_base}/{info['file_path']}").content
 
 
+def gemini_url() -> str:
+    base = os.environ.get("GEMINI_BASE_URL") or GEMINI_BASE_URL
+    return f"{base.rstrip('/')}/models/{os.environ.get('GEMINI_MODEL') or GEMINI_MODEL}:generateContent"
+
+
 def transcribe(audio: bytes, mime: str = "audio/ogg") -> str:
     """Speech-to-text via Gemini (multimodal audio input)."""
     key = os.environ["GEMINI_API_KEY"]
@@ -68,7 +77,7 @@ def transcribe(audio: bytes, mime: str = "audio/ogg") -> str:
         ]
     }
     r = httpx.post(
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        gemini_url(),
         headers={"x-goog-api-key": key},
         json=body,
         timeout=60,
@@ -103,7 +112,12 @@ class DevBot:
         text = msg.get("text") or ""
         if msg.get("voice"):
             self.tg.send(chat_id, "🎙 Расшифровываю голосовое…")
-            text = transcribe(self.tg.download(msg["voice"]["file_id"]))
+            try:
+                text = transcribe(self.tg.download(msg["voice"]["file_id"]))
+            except (httpx.HTTPError, LookupError) as exc:
+                log.warning("transcription failed: %s", type(exc).__name__)
+                self.tg.send(chat_id, "Не получилось расшифровать голосовое. Напишите задачу текстом.")
+                return
             self.tg.send(chat_id, f"📝 Понял так: «{text}»")
         if text.startswith(("/approve", "/decline")):
             cmd, _, run_id = text.partition(" ")
@@ -133,7 +147,15 @@ class DevBot:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
-    DevBot(Telegram(os.environ["DEVBOT_TOKEN"])).poll()
+    # httpx logs every URL at INFO, and Telegram URLs contain the bot token
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    # out of the environment, so the agents started by the orchestrator do not inherit it
+    tg = Telegram(os.environ.pop("DEVBOT_TOKEN"))
+    me = tg.call("getMe")
+    if not me:
+        raise SystemExit("Telegram не принял токен. Проверьте его в @BotFather и запустите снова.")
+    log.info("@%s is listening, allowed chats: %d", me.get("username"), len(allowed_chats()))
+    DevBot(tg).poll()
 
 
 if __name__ == "__main__":

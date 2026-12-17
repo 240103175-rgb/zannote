@@ -1,47 +1,48 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { api, errorText, type Finding, type Review, type ReviewDetail, type Source } from "@/lib/api/client";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { api, errorText, type Review, type ReviewDetail, type Source } from "@/lib/api/client";
+import { isLawSource, lawUri } from "@/lib/law";
+import { studioHref } from "@/lib/dashboard";
+import { useT } from "@/lib/i18n/client";
+import type { Key, T } from "@/lib/i18n/core";
+import { ErrorLine } from "./ErrorLine";
+import { Loading, Skeleton } from "./Skeleton";
+import styles from "./ReviewPanel.module.css";
+import { fmtDate } from "@/lib/i18n/format";
 
 type Law = { slug: string; title: string; url: string; ready: boolean };
-import { plural, shortTitle, splitQuote } from "@/lib/text";
-import type { Selected } from "./SourceViewer";
-import { copyText } from "@/lib/toast";
-import { ErrorLine } from "./ErrorLine";
-import { Loading, Skeleton, SkeletonText } from "./Skeleton";
-import styles from "./ReviewPanel.module.css";
-
-const VERDICT: Record<Finding["verdict"], string> = {
-  conflict: "Противоречит закону",
-  compliant: "Соответствует",
-  not_covered: "Нормы в блокноте нет",
-  unchecked: "Не проверен",
-};
 
 /**
- * Contract review: pick a document, ZanNote checks it clause by clause against the other
- * sources of the notebook. Every verdict links to the article it rests on.
+ * Start a contract review and follow it; the results live in one place, the contract studio
+ * (#364). A review started here opens the studio by itself when it finishes, and every earlier
+ * review of the notebook is a link into the studio, so there is no second report to keep in sync.
  */
-export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, reviewId, onReviewChange, onSourcesChanged }: {
+export function ReviewPanel({ notebookId, sources, canEdit, reviewId, onReviewChange, onSourcesChanged, prefer }: {
   notebookId: string;
   sources: Source[];
   canEdit: boolean;
-  selected: Selected | null;
-  onSelect: (s: Selected) => void;
   reviewId: string | null;
   onReviewChange: (id: string | null) => void;
   onSourcesChanged: () => Promise<unknown>;
+  /** «Проверить как договор» from a document's «⋯» menu: preselect it (`n` makes a repeat click count). */
+  prefer?: { id: string; n: number } | null;
 }) {
+  const router = useRouter();
   const ready = useMemo(() => sources.filter((s) => s.status === "ready"), [sources]);
   // The contract is the document the user added themselves. Library laws are added with one
   // click, so "the most recent document" must skip them, or a law becomes the default target.
-  const contractCandidates = useMemo(() => ready.filter((s) => s.kind !== "adilet"), [ready]);
+  const contractCandidates = useMemo(() => ready.filter((s) => !isLawSource(s)), [ready]);
   const [pick, setPick] = useState<string>("");
   const [reviews, setReviews] = useState<Review[] | null>(null);
   const [current, setCurrent] = useState<ReviewDetail | null>(null);
-  const [onlyConflicts, setOnlyConflicts] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [opts, setOpts] = useState<StartOptions>(DEFAULT_OPTIONS);
+  // the review started in this visit: when it finishes, the studio opens by itself
+  const started = useRef<string | null>(null);
   const path = { notebook_id: notebookId };
 
   const [touched, setTouched] = useState(false);
@@ -53,6 +54,13 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
     if (pool.length > 0) setPick(pool[pool.length - 1]!.id);
   }, [ready, contractCandidates, touched]);
   const choose = useCallback((id: string) => { setTouched(true); setPick(id); }, []);
+  useEffect(() => {
+    if (!prefer || !ready.some((s) => s.id === prefer.id)) return;
+    choose(prefer.id);
+    const el = document.getElementById("review-source");
+    el?.scrollIntoView({ block: "nearest" });
+    el?.focus();
+  }, [prefer, ready, choose]);
 
   const loadList = useCallback(async () => {
     const { data } = await api.GET("/v1/notebooks/{notebook_id}/reviews", { params: { path, query: { limit: 20 } } })
@@ -69,64 +77,125 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
     if (data) setCurrent(data);
   }, [notebookId]);
 
-  const [opening, setOpening] = useState(true);
+  // a review still running when the tab opens (or named in the link) is followed live here
   useEffect(() => {
     void loadList().then(async (items) => {
-      const id = reviewId ?? items[0]?.id;
-      if (id) await open(id);
-      setOpening(false);
+      const run = items.find((r) => r.id === reviewId && isRunning(r)) ?? items.find(isRunning);
+      if (run) { started.current = run.id; await open(run.id); }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadList]);
 
-  // live progress while the worker checks clauses
   useEffect(() => {
-    if (!current || (current.status !== "queued" && current.status !== "running")) return;
-    const t = setTimeout(() => {
-      void open(current.id).then(() => loadList());
-    }, 1200);
-    return () => clearTimeout(t);
-  }, [current, open, loadList]);
+    if (!current) return;
+    if (current.status === "done" && started.current === current.id) {
+      router.push(studioHref(notebookId, current.id));
+      return;
+    }
+    if (!isRunning(current)) return;
+    const h = setTimeout(() => { void open(current.id).then(() => loadList()); }, 1200);
+    return () => clearTimeout(h);
+  }, [current, open, loadList, router, notebookId]);
 
   async function start(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setErr(null);
-    const { data, error } = await api.POST("/v1/notebooks/{notebook_id}/reviews", { params: { path }, body: { source_id: pick } });
+    const { data, error } = await api.POST("/v1/notebooks/{notebook_id}/reviews", { params: { path }, body: {
+      source_id: pick, mode: opts.mode, perspective: opts.perspective,
+      focus: opts.mode === "custom" && opts.focus.trim() ? opts.focus.trim() : null,
+    } });
     setBusy(false);
     if (error) return setErr(errorText(error));
+    started.current = data.id;
     setCurrent(data);
-    setOnlyConflicts(false);
     onReviewChange(data.id);
     void loadList();
   }
 
-  const findings = current?.findings ?? [];
-  const shown = onlyConflicts ? findings.filter((f) => f.verdict === "conflict") : findings;
-
   return (
     <div className={styles.panel}>
-      {canEdit && <StartForm ready={ready} pick={pick} setPick={choose} busy={busy} running={isRunning(current)} onSubmit={start} />}
-      {opening && <ReportSkeleton />}
+      {canEdit && <StartForm ready={ready} pick={pick} setPick={choose} busy={busy} running={isRunning(current)} onSubmit={start}
+        opts={opts} setOpts={setOpts} />}
+      {reviews === null && <ListSkeleton />}
       {ready.length < 2 && (
         <NeedLaws notebookId={notebookId} sources={sources} canEdit={canEdit} onAdded={onSourcesChanged}
           hasContract={contractCandidates.length > 0} />
       )}
       <ErrorLine text={err} />
-      {current && (
-        <section className={styles.report} data-testid="review" data-status={current.status} aria-live="polite" data-print="report">
-          <p className="print-only">Отчёт о проверке договора · ZanNote · {new Date().toLocaleDateString("ru-RU")}</p>
-          <Summary review={current} onlyConflicts={onlyConflicts} setOnlyConflicts={setOnlyConflicts} />
-          <ReportActions review={current} />
-          <ol className={styles.findings}>
-            {shown.map((f) => <FindingItem key={f.id} f={f} selected={selected} onSelect={onSelect} />)}
-          </ol>
-          <p className="muted">Проверка помогает найти риски, но не заменяет юриста. Проверяйте актуальную редакцию закона на adilet.zan.kz.</p>
-        </section>
-      )}
-      <History reviews={reviews ?? []} currentId={current?.id}
-        onOpen={(id) => { void open(id); onReviewChange(id); }} />
+      {current && current.status !== "done" && <Live review={current} />}
+      {current?.status === "done" && started.current === current.id && <Opening />}
+      <ReviewList notebookId={notebookId} reviews={reviews ?? []} highlight={reviewId} />
     </div>
+  );
+}
+
+/** The live state of the review being checked: the real stage, or why it stopped. */
+function Live({ review }: { review: ReviewDetail }) {
+  const { t } = useT();
+  return (
+    <section className={styles.report} data-testid="review" data-status={review.status} aria-live="polite">
+      <p className={styles.doc} data-content>{review.source_title}</p>
+      {review.status === "failed"
+        ? <h2 className={styles.headline}>{t("rv.failedHead", { reason: failReason(review.error, t) })}</h2>
+        : <Progress review={review} />}
+    </section>
+  );
+}
+
+function Opening() {
+  const { t } = useT();
+  return (
+    <section className={styles.report} data-testid="review" data-status="done" aria-live="polite">
+      <h2 className={styles.headline} data-testid="review-opening">{t("rs.opening")}</h2>
+      <span className="indeterminate" role="progressbar" aria-label={t("rs.opening")} />
+    </section>
+  );
+}
+
+/** Every review of this notebook, each opening the studio; the counters are the server's `stats`. */
+function ReviewList({ notebookId, reviews, highlight }: { notebookId: string; reviews: Review[]; highlight: string | null }) {
+  const { t, tag } = useT();
+  if (reviews.length === 0) return null;
+  return (
+    <section className={styles.history} aria-label={t("rs.reviews")} data-testid="review-list">
+      <h3>{t("rs.reviews")}</h3>
+      <p className="muted">{t("rs.studioNote")}</p>
+      <ul className={styles.cards}>
+        {reviews.map((r) => (
+          <li key={r.id} className={styles.card} data-testid="review-card" data-status={r.status}
+            data-current={r.id === highlight || undefined}>
+            <div className={styles.cardHead}>
+              <span className={styles.doc} data-content>{r.title ?? r.source_title}</span>
+              <span className="muted">{fmtDate(tag, r.created_at)}</span>
+            </div>
+            <p className={styles.counts} data-testid="review-summary">{cardLine(r, t)}</p>
+            {r.status === "done" && (
+              <Link href={studioHref(notebookId, r.id)} className="btn" data-testid="open-studio">{t("st.openStudio")}</Link>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function cardLine(r: Review, t: T): string {
+  if (r.status === "failed") return t("rs.failed");
+  if (r.status !== "done") return t("rs.running");
+  const st = r.stats;
+  return t("rs.summary", {
+    clauses: st.clauses, issues: st.issues, conflict: st.clauses_conflict, missing: st.missing, decided: st.issues_decided,
+  });
+}
+
+function ListSkeleton() {
+  const { t } = useT();
+  return (
+    <Loading label={t("rv.loadingLast")} style={{ display: "grid", gap: 12 }}>
+      <Skeleton w="40%" h={14} />
+      <Skeleton w="100%" h={64} />
+    </Loading>
   );
 }
 
@@ -137,6 +206,7 @@ export function ReviewPanel({ notebookId, sources, canEdit, selected, onSelect, 
 function NeedLaws({ notebookId, sources, canEdit, onAdded, hasContract }: {
   notebookId: string; sources: Source[]; canEdit: boolean; onAdded: () => Promise<unknown>; hasContract: boolean;
 }) {
+  const { t } = useT();
   const [laws, setLaws] = useState<Law[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -152,7 +222,7 @@ function NeedLaws({ notebookId, sources, canEdit, onAdded, hasContract }: {
     setBusy(true);
     setErr(null);
     const have = new Set(sources.map((s) => s.uri));
-    for (const law of laws.filter((l) => l.ready && !have.has(l.url))) {
+    for (const law of laws.filter((l) => l.ready && !have.has(lawUri(l)))) {
       const { error } = await api.POST("/v1/notebooks/{notebook_id}/sources/library", {
         params: { path: { notebook_id: notebookId } }, body: { slug: law.slug },
       });
@@ -163,27 +233,24 @@ function NeedLaws({ notebookId, sources, canEdit, onAdded, hasContract }: {
   }
 
   const readyLaws = laws?.filter((l) => l.ready) ?? [];
-  const missing = readyLaws.filter((l) => !sources.some((s) => s.uri === l.url));
+  const missing = readyLaws.filter((l) => !sources.some((s) => s.uri === lawUri(l)));
   return (
     <div className={styles.needLaws} data-testid="review-need-laws">
       {!hasContract ? (
-        <p className="muted">Загрузите договор: файлом (PDF, DOCX) или вставьте текст.</p>
+        <p className="muted">{t("rv.needContract")}</p>
       ) : laws === null ? (
-        <p className="muted">Проверяем библиотеку законов…</p>
+        <p className="muted">{t("rv.checkingLibrary")}</p>
       ) : readyLaws.length === 0 ? (
         <p className="muted" data-testid="review-library-preparing">
-          Законы из библиотеки ещё готовятся. Проверка станет доступна, когда хотя бы один закон будет готов.
+          {t("rv.libraryPreparing")}
         </p>
       ) : (
         <>
-          <p className="muted">
-            ZanNote сравнит каждый пункт договора с нормами закона. Законы берутся из библиотеки ZanNote,
-            ссылки искать не нужно.
-          </p>
+          <p className="muted">{t("rv.howItWorks")}</p>
           {canEdit && missing.length > 0 && (
             <button className="btn" type="button" onClick={addLaws} disabled={busy}
               aria-busy={busy} data-testid="review-add-library">
-              {busy ? "Добавляем…" : `Добавить законы из библиотеки (${missing.length})`}
+              {busy ? t("rv.adding") : t("rv.addLaws", { n: missing.length })}
             </button>
           )}
         </>
@@ -193,62 +260,71 @@ function NeedLaws({ notebookId, sources, canEdit, onAdded, hasContract }: {
   );
 }
 
-function isRunning(r: ReviewDetail | null): boolean {
+function isRunning(r: { status: string } | null | undefined): boolean {
   return r?.status === "queued" || r?.status === "running";
 }
 
-function StartForm({ ready, pick, setPick, busy, running, onSubmit }: {
+type Mode = "quick" | "comprehensive" | "compliance" | "negotiation" | "custom";
+type Perspective = "neutral" | "employee" | "employer" | "customer" | "provider" | "tenant" | "landlord" | "buyer" | "seller";
+type StartOptions = { mode: Mode; perspective: Perspective; focus: string };
+const DEFAULT_OPTIONS: StartOptions = { mode: "comprehensive", perspective: "neutral", focus: "" };
+const MODES: Mode[] = ["comprehensive", "quick", "compliance", "negotiation", "custom"];
+const PERSPECTIVES: Perspective[] = ["neutral", "employee", "employer", "customer", "provider", "tenant", "landlord", "buyer", "seller"];
+
+/** How to check (#346): the mode changes what the backend does, the side changes the prompt. */
+function StartOptionsFields({ opts, setOpts }: { opts: StartOptions; setOpts: (o: StartOptions) => void }) {
+  const { t } = useT();
+  return (
+    <details className={styles.options} data-testid="review-options">
+      <summary>{t("st.modeLabel")}: {t(`st.mode.${opts.mode}` as Key)}{opts.perspective !== "neutral" && <> · {t(`st.persp.${opts.perspective}` as Key)}</>}</summary>
+      <div className={styles.optionGrid}>
+        <label>
+          {t("st.modeLabel")}
+          <select value={opts.mode} onChange={(e) => setOpts({ ...opts, mode: e.target.value as Mode })} data-testid="review-mode">
+            {MODES.map((m) => <option key={m} value={m}>{t(`st.mode.${m}` as Key)}</option>)}
+          </select>
+        </label>
+        <label>
+          {t("st.perspLabel")}
+          <select value={opts.perspective} onChange={(e) => setOpts({ ...opts, perspective: e.target.value as Perspective })}
+            data-testid="review-perspective">
+            {PERSPECTIVES.map((p) => <option key={p} value={p}>{t(`st.persp.${p}` as Key)}</option>)}
+          </select>
+        </label>
+      </div>
+      <p className="muted">{t(`st.modeHint.${opts.mode}` as Key)}</p>
+      {opts.mode === "custom" && (
+        <label className={styles.focus}>
+          {t("st.focusLabel")}
+          <textarea value={opts.focus} maxLength={500} rows={2} placeholder={t("st.focusPh")}
+            onChange={(e) => setOpts({ ...opts, focus: e.target.value })} data-testid="review-focus" />
+        </label>
+      )}
+    </details>
+  );
+}
+
+function StartForm({ ready, pick, setPick, busy, running, onSubmit, opts, setOpts }: {
   ready: Source[]; pick: string; setPick: (v: string) => void; busy: boolean; running: boolean;
-  onSubmit: (e: React.FormEvent) => void;
+  onSubmit: (e: React.FormEvent) => void; opts: StartOptions; setOpts: (o: StartOptions) => void;
 }) {
+  const { t } = useT();
   return (
     <form onSubmit={onSubmit} className={styles.start}>
       <div className={styles.pick}>
-        <label htmlFor="review-source">Какой документ проверить</label>
+        <label htmlFor="review-source">{t("rv.which")}</label>
         <select id="review-source" value={pick} onChange={(e) => setPick(e.target.value)}
           disabled={ready.length === 0} data-testid="review-source">
-          {ready.length === 0 && <option value="">Сначала добавьте источники слева</option>}
-          {ready.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
+          {ready.length === 0 && <option value="">{t("rv.addFirst")}</option>}
+          {ready.map((s) => <option key={s.id} value={s.id} data-content>{s.title}</option>)}
         </select>
       </div>
       <button className="btn" type="submit" disabled={busy || running || !pick || ready.length < 2} aria-busy={busy || running}
         data-testid="review-start">
-        {startLabel(busy, running)}
+        {startLabel(busy, running, t)}
       </button>
+      <StartOptionsFields opts={opts} setOpts={setOpts} />
     </form>
-  );
-}
-
-function Summary({ review, onlyConflicts, setOnlyConflicts }: {
-  review: ReviewDetail; onlyConflicts: boolean; setOnlyConflicts: (v: boolean) => void;
-}) {
-  const running = review.status === "queued" || review.status === "running";
-  return (
-    <header className={styles.summary}>
-      <p className={styles.doc}>{review.source_title}</p>
-      {running && <Progress review={review} />}
-      {review.status === "failed" && (
-        <h2 className={styles.headline}>Не удалось проверить документ: {failReason(review.error)}</h2>
-      )}
-      {review.status === "done" && (
-        <>
-          <h2 className={styles.headline} data-testid="review-headline">{headline(review.conflicts)}</h2>
-          <p className={styles.counts}>
-            {plural(review.clause_total, "пункт проверен", "пункта проверено", "пунктов проверено")}
-            {" · "}соответствуют: {review.compliant}
-            {" · "}нормы в блокноте нет: {review.not_covered}
-            {review.unchecked > 0 && <> · не проверены: {review.unchecked}</>}
-          </p>
-          {review.truncated && <p className="muted">Документ длинный: проверены первые {review.clause_total} пунктов.</p>}
-          {review.conflicts > 0 && (
-            <label className={styles.filter}>
-              <input type="checkbox" checked={onlyConflicts} onChange={(e) => setOnlyConflicts(e.target.checked)} />
-              Показать только нарушения
-            </label>
-          )}
-        </>
-      )}
-    </header>
   );
 }
 
@@ -257,16 +333,17 @@ function Summary({ review, onlyConflicts, setOnlyConflicts }: {
  * yet, so the bar has no end), then clause by clause with a real count.
  */
 function Progress({ review }: { review: ReviewDetail }) {
+  const { t } = useT();
   const total = review.clause_total;
   const counting = review.status === "running" && total > 0;
   const title = review.status === "queued"
-    ? "Проверка в очереди…"
-    : counting ? `Проверяем пункты: ${review.clause_done} из ${total}` : "Разбираем договор на пункты…";
+    ? t("rv.queued")
+    : counting ? t("rv.counting", { done: review.clause_done, total }) : t("rv.splitting");
   return (
     <>
       <h2 className={styles.headline} data-testid="review-progress">{title}</h2>
       {counting ? (
-        <div className={styles.progress} role="progressbar" aria-label="Проверено пунктов" aria-valuemin={0}
+        <div className={styles.progress} role="progressbar" aria-label={t("rv.checkedBar")} aria-valuemin={0}
           aria-valuemax={total} aria-valuenow={review.clause_done}>
           <span style={{ width: `${Math.max(3, (100 * review.clause_done) / total)}%` }} />
         </div>
@@ -274,123 +351,20 @@ function Progress({ review }: { review: ReviewDetail }) {
         <span className="indeterminate" role="progressbar" aria-label={title} />
       )}
       <p className={styles.counts}>
-        Каждый пункт сверяется с нормами из блокнота. Страницу можно закрыть — проверка продолжится, и отчёт откроется здесь, когда вы вернётесь.
+        {t("rv.progressNote")}
       </p>
     </>
   );
 }
 
-function ReportSkeleton() {
-  return (
-    <Loading label="Загружаем последнюю проверку…" style={{ display: "grid", gap: 14 }}>
-      <Skeleton w="40%" h={14} />
-      <Skeleton w="75%" h={26} />
-      <Skeleton w="55%" h={14} />
-      <div style={{ display: "grid", gap: 22, marginTop: 10 }}>
-        {[0, 1].map((i) => (
-          <div key={i} style={{ display: "grid", gap: 10, paddingLeft: 14, borderLeft: "3px solid var(--line)" }}>
-            <Skeleton w={150} h={16} />
-            <SkeletonText lines={2} />
-          </div>
-        ))}
-      </div>
-    </Loading>
-  );
+function startLabel(busy: boolean, running: boolean, t: T): string {
+  if (busy) return t("rv.starting");
+  return running ? t("rv.running") : t("rv.start");
 }
 
-function FindingItem({ f, selected, onSelect }: { f: Finding; selected: Selected | null; onSelect: (s: Selected) => void }) {
-  const body = f.clause_text.replace(/^\s*\d+(\.\d+)*\.?\s*/, "");
-  return (
-    <li className={styles.finding} data-verdict={f.verdict} data-testid="finding">
-      <div className={styles.meta}>
-        <span className={styles.clauseNo}>{f.path.split(" > ").at(-1)}</span>
-        <span className={styles.verdict}>{VERDICT[f.verdict]}</span>
-      </div>
-      <p className={styles.clause}>
-        {splitQuote(body, f.quote).map((s, i) =>
-          s.hit ? <mark key={i} className={styles.breach}>{s.text}</mark> : <span key={i}>{s.text}</span>)}
-      </p>
-      {f.explanation.length > 0 && (
-        <p className={styles.why}>
-          {f.explanation.map((s, i) => (
-            <span key={i}>
-              {s.text}
-              {s.citations.map((c) => (
-                <button key={c.chunk_id} type="button" className="cite" data-testid="review-cite"
-                  aria-pressed={selected?.citation.chunk_id === c.chunk_id && selected.claim === s.text}
-                  onClick={() => onSelect({ citation: c, claim: s.text })} title={c.snippet}>
-                  {shortTitle(c.source_title)}, {c.path.split(" > ").slice(-2).join(", ")}
-                </button>
-              ))}{" "}
-            </span>
-          ))}
-        </p>
-      )}
-    </li>
-  );
-}
-
-function History({ reviews, currentId, onOpen }: { reviews: Review[]; currentId?: string; onOpen: (id: string) => void }) {
-  if (reviews.length < 2) return null;
-  return (
-    <nav className={styles.history} aria-label="Прошлые проверки">
-      <h3>Прошлые проверки</h3>
-      <ul>
-        {reviews.map((r) => (
-          <li key={r.id}>
-            <button type="button" onClick={() => onOpen(r.id)} aria-current={r.id === currentId}>
-              {r.source_title} — {historyStatus(r)}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
-}
-
-function startLabel(busy: boolean, running: boolean): string {
-  if (busy) return "Запускаем…";
-  return running ? "Идёт проверка…" : "Проверить договор";
-}
-
-function historyStatus(r: Review): string {
-  if (r.status === "done") return `нарушений: ${r.conflicts}`;
-  if (r.status === "failed") return "не удалась";
-  return "идёт проверка…";
-}
-
-function headline(conflicts: number): string {
-  if (conflicts === 0) return "Противоречий с законом не найдено";
-  return `${plural(conflicts, "пункт противоречит", "пункта противоречат", "пунктов противоречат")} закону`;
-}
-
-function failReason(code: string | null | undefined): string {
-  if (code === "no_clauses_found") return "в нём не нашлось пунктов. Проверьте, что это текст договора.";
-  if (code === "llm_unavailable") return "модель сейчас недоступна, попробуйте через минуту. Проверка не списана с лимита.";
-  if (code === "timed_out") return "проверка не завершилась вовремя. Она не списана с лимита — запустите её ещё раз.";
-  return "внутренняя ошибка, попробуйте ещё раз. Проверка не списана с лимита.";
-}
-
-/** Save the finished report as PDF (browser print dialog) or copy it as plain text. */
-function ReportActions({ review }: { review: ReviewDetail }) {
-  if (review.status !== "done") return null;
-  return (
-    <div className={styles.reportActions} data-print="hide">
-      <button type="button" className="btn btn-quiet" onClick={() => window.print()} data-testid="report-pdf">
-        Сохранить отчёт в PDF
-      </button>
-      <button type="button" className="btn btn-quiet" onClick={() => void copyText(reviewToText(review), "Отчёт скопирован")}
-        data-testid="report-copy">
-        Скопировать текстом
-      </button>
-    </div>
-  );
-}
-
-function reviewToText(r: ReviewDetail): string {
-  const items = r.findings.map((f) => {
-    const why = f.explanation.map((s) => s.text + (s.citations.length ? ` [${s.citations.map((c) => `${c.source_title}, ${c.path}`).join("; ")}]` : "")).join(" ");
-    return `${f.path}: ${VERDICT[f.verdict]}\n  «${f.clause_text.trim()}»${why ? `\n  ${why}` : ""}`;
-  });
-  return [`Проверка: ${r.source_title}`, headline(r.conflicts), "", ...items, "", "ZanNote — не является юридической консультацией."].join("\n");
+function failReason(code: string | null | undefined, t: T): string {
+  if (code === "no_clauses_found") return t("rv.failNoClauses");
+  if (code === "llm_unavailable") return t("rv.failLlm");
+  if (code === "timed_out") return t("rv.failTimeout");
+  return t("rv.failOther");
 }

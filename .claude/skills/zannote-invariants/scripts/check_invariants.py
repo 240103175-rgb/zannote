@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[4]
 ROUTES = ROOT / "apps" / "api" / "app" / "api" / "routes"
 GUARDED_PARAMS = {"notebook_id", "answer_id", "chunk_id", "source_id"}
-OWNERSHIP_CALLS = {"require_role", "_answer_for_owner"}
+OWNERSHIP_CALLS = {"require_role", "_answer_for_owner", "_trashed_for_owner"}
 
 
 def _calls(fn: ast.AST) -> set[str]:

@@ -1,20 +1,34 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { TOAST_EVENT } from "@/lib/toast";
+import { TOAST_EVENT, type ToastDetail } from "@/lib/toast";
 import styles from "./ui.module.css";
 
 export function Toaster() {
-  const [msg, setMsg] = useState<string | null>(null);
+  const [t, setT] = useState<ToastDetail | null>(null);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const on = (e: Event) => {
-      setMsg((e as CustomEvent<string>).detail);
+      const d = (e as CustomEvent<ToastDetail | string>).detail;
+      const next = typeof d === "string" ? { message: d } : d;
+      setT(next);
       clearTimeout(timer);
-      timer = setTimeout(() => setMsg(null), 2600);
+      // an undo needs time to be read and pressed
+      timer = setTimeout(() => setT(null), next.action ? 7000 : 2600);
     };
     window.addEventListener(TOAST_EVENT, on);
     return () => { window.removeEventListener(TOAST_EVENT, on); clearTimeout(timer); };
   }, []);
-  return msg ? <div className={styles.toast} role="status" data-testid="toast">{msg}</div> : null;
+  if (!t) return null;
+  return (
+    <div className={styles.toast} role="status" data-testid="toast">
+      <span>{t.message}</span>
+      {t.action && (
+        <button type="button" className={styles.toastAction} data-testid="toast-action"
+          onClick={() => { const a = t.action; setT(null); void a?.run(); }}>
+          {t.action.label}
+        </button>
+      )}
+    </div>
+  );
 }

@@ -6,13 +6,17 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { API_URL, api, errorText, safeNext, type Providers } from "@/lib/api/client";
 import { hasSessionHint } from "@/lib/useMe";
 import { safeCheckoutUrl } from "@/lib/checkout";
+import { storedVisitor } from "@/lib/visit";
+import { useT } from "@/lib/i18n/client";
+import type { T } from "@/lib/i18n/core";
 import styles from "./AuthForm.module.css";
 
 type Mode = "login" | "register";
 
 /** One form for both /login and /register: email + password, plus Google when it is configured. */
 export function AuthForm({ mode }: { mode: Mode }) {
-  const flow = useAuthFlow(mode);
+  const { t } = useT();
+  const flow = useAuthFlow(mode, t);
   const isLogin = mode === "login";
 
   return (
@@ -20,19 +24,19 @@ export function AuthForm({ mode }: { mode: Mode }) {
       <SiteHeader />
       <main id="main" className={styles.page}>
         <div className={styles.card}>
-          <div role="tablist" aria-label="Вход или регистрация" className={styles.tabs}>
-            <Link role="tab" aria-selected={isLogin} href={`/login${flow.qs}`} data-testid="tab-login">Вход</Link>
-            <Link role="tab" aria-selected={!isLogin} href={`/register${flow.qs}`} data-testid="tab-register">Регистрация</Link>
+          <div role="tablist" aria-label={t("au.tabs")} className={styles.tabs}>
+            <Link role="tab" aria-selected={isLogin} href={`/login${flow.qs}`} data-testid="tab-login">{t("au.tabLogin")}</Link>
+            <Link role="tab" aria-selected={!isLogin} href={`/register${flow.qs}`} data-testid="tab-register">{t("au.tabRegister")}</Link>
           </div>
-          <h1 className={styles.title}>{isLogin ? "С возвращением" : "Создайте аккаунт"}</h1>
-          <p className={styles.sub}>{isLogin ? SUB_LOGIN : SUB_REGISTER}</p>
+          <h1 className={styles.title}>{isLogin ? t("au.welcome") : t("au.create")}</h1>
+          <p className={styles.sub}>{isLogin ? t("au.subLogin") : t("au.subRegister")}</p>
           <ContextNotes query={flow.query} isLogin={isLogin} />
           <CredentialsForm mode={mode} flow={flow} />
           <AltProviders providers={flow.providers} busy={flow.busy} onDevLogin={flow.devLogin} />
           <p className={styles.switch}>
             {isLogin
-              ? <>Нет аккаунта? <Link href={`/register${flow.qs}`}>Зарегистрируйтесь</Link></>
-              : <>Уже есть аккаунт? <Link href={`/login${flow.qs}`}>Войдите</Link></>}
+              ? <>{t("au.noAccount")} <Link href={`/register${flow.qs}`}>{t("au.signUpLink")}</Link></>
+              : <>{t("au.haveAccount")} <Link href={`/login${flow.qs}`}>{t("au.signInLink")}</Link></>}
           </p>
         </div>
       </main>
@@ -42,29 +46,28 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
 /** Why the user is here: an invite to a shared notebook, or a paid plan waiting after sign-up. */
 function ContextNotes({ query, isLogin }: { query: URLSearchParams | null; isLogin: boolean }) {
+  const { t } = useT();
   const intent = query?.get("intent");
   const invited = query?.get("next")?.startsWith("/join/") ?? false;
   return (
     <>
       {invited && (
         <p className={styles.note} data-testid="invite-note">
-          Вас пригласили в общий блокнот. {isLogin ? "Войдите" : "Зарегистрируйтесь"} — и он сразу откроется.
+          {t("au.invited", { action: isLogin ? t("au.invitedLogin") : t("au.invitedRegister") })}
         </p>
       )}
-      {intent && <p className={styles.note}>Сразу после этого откроем оплату тарифа {intent === "team" ? "«Команда»" : "Pro"}.</p>}
+      {intent && <p className={styles.note}>{t("au.intent", { plan: intent === "team" ? t("tier.team") : "Pro" })}</p>}
     </>
   );
 }
 
-const SUB_LOGIN = "Войдите, чтобы открыть свои блокноты и проверки договоров.";
 // no self-service reset yet: support verifies the address and resets the password by hand
-const FORGOT_MAILTO = "mailto:support@zannote.kz?subject=" + encodeURIComponent("Восстановление пароля ZanNote")
-  + "&body=" + encodeURIComponent("Здравствуйте! Не могу войти в ZanNote. Почта аккаунта: ");
-const SUB_REGISTER = "Бесплатно: 3 проверки договоров и 50 вопросов в месяц. Карта не нужна.";
+const forgotMailto = (t: T) => "mailto:support@zannote.kz?subject=" + encodeURIComponent(t("au.forgotSubject"))
+  + "&body=" + encodeURIComponent(t("au.forgotBody"));
 
 type Flow = ReturnType<typeof useAuthFlow>;
 
-function useAuthFlow(mode: Mode) {
+function useAuthFlow(mode: Mode, t: T) {
   const [providers, setProviders] = useState<Providers | null>(null);
   const [fields, setFields] = useState({ email: "", name: "", password: "", password2: "" });
   const [err, setErr] = useState<string | null>(null);
@@ -99,15 +102,15 @@ function useAuthFlow(mode: Mode) {
     e.preventDefault();
     setErr(null);
     const { email, name, password, password2 } = fields;
-    if (mode === "register" && password !== password2) return setErr("Пароли не совпадают.");
+    if (mode === "register" && password !== password2) return setErr(t("au.mismatch"));
     setBusy(true);
     await finish(mode === "login"
       ? await api.POST("/v1/auth/login", { body: { email, password } })
-      : await api.POST("/v1/auth/register", { body: { email, password, display_name: name } }));
+      : await api.POST("/v1/auth/register", { body: { email, password, display_name: name, visitor_id: storedVisitor() } }));
   }
 
   async function devLogin() {
-    if (!fields.email) return setErr("Введите почту для тестового входа.");
+    if (!fields.email) return setErr(t("au.devNeedEmail"));
     setBusy(true);
     const display = fields.name || fields.email.split("@")[0] || fields.email;
     await finish(await api.POST("/v1/auth/dev-login", { body: { email: fields.email, display_name: display } }));
@@ -128,6 +131,7 @@ async function afterAuth(q: URLSearchParams) {
 }
 
 function CredentialsForm({ mode, flow }: { mode: Mode; flow: Flow }) {
+  const { t } = useT();
   const [showPw, setShowPw] = useState(false);
   const isLogin = mode === "login";
   const { fields, set } = flow;
@@ -135,25 +139,25 @@ function CredentialsForm({ mode, flow }: { mode: Mode; flow: Flow }) {
     <form onSubmit={flow.submit} className={styles.form}>
       {!isLogin && (
         <div>
-          <label htmlFor="name">Имя</label>
+          <label htmlFor="name">{t("au.name")}</label>
           <input id="name" required maxLength={200} autoComplete="name" value={fields.name}
-            onChange={(e) => set("name")(e.target.value)} placeholder="Айгерим Серикова" data-testid="auth-name" />
+            onChange={(e) => set("name")(e.target.value)} placeholder={t("au.namePh")} data-testid="auth-name" />
         </div>
       )}
       <div>
-        <label htmlFor="email">Почта</label>
+        <label htmlFor="email">{t("au.email")}</label>
         <input id="email" type="email" required autoComplete="email" value={fields.email}
           onChange={(e) => set("email")(e.target.value)} placeholder="you@company.kz" data-testid="auth-email" />
       </div>
       <PasswordField isLogin={isLogin} value={fields.password} onChange={set("password")} show={showPw} toggle={() => setShowPw((v) => !v)} />
       {isLogin && (
         <p className={styles.forgot}>
-          <a href={FORGOT_MAILTO}>Забыли пароль?</a>
+          <a href={forgotMailto(t)}>{t("au.forgot")}</a>
         </p>
       )}
       {!isLogin && (
         <div>
-          <label htmlFor="password2">Повторите пароль</label>
+          <label htmlFor="password2">{t("au.password2")}</label>
           <input id="password2" type={showPw ? "text" : "password"} required minLength={8} maxLength={128}
             autoComplete="new-password" value={fields.password2} onChange={(e) => set("password2")(e.target.value)}
             data-testid="auth-password2" />
@@ -161,37 +165,39 @@ function CredentialsForm({ mode, flow }: { mode: Mode; flow: Flow }) {
       )}
       {flow.err && <p className="error" role="alert" data-testid="auth-error">{flow.err}</p>}
       <button className="btn" type="submit" disabled={flow.busy} aria-busy={flow.busy} data-testid="auth-submit">
-        {submitLabel(isLogin, flow.busy)}
+        {submitLabel(t, isLogin, flow.busy)}
       </button>
       {!isLogin && (
         <p className={styles.fine}>
-          Нажимая «Зарегистрироваться», вы соглашаетесь с <Link href="/terms">условиями использования</Link> и{" "}
-          <Link href="/privacy">политикой конфиденциальности</Link>.
+          {t("au.terms", { terms: "\u0000", privacy: "\u0001" }).split(/(\u0000|\u0001)/).map((part, i) =>
+            part === "\u0000" ? <Link key={i} href="/terms">{t("au.termsLink")}</Link>
+              : part === "\u0001" ? <Link key={i} href="/privacy">{t("au.privacyLink")}</Link> : part)}
         </p>
       )}
     </form>
   );
 }
 
-function submitLabel(isLogin: boolean, busy: boolean): string {
-  if (busy) return isLogin ? "Входим…" : "Создаём аккаунт…";
-  return isLogin ? "Войти" : "Зарегистрироваться";
+function submitLabel(t: T, isLogin: boolean, busy: boolean): string {
+  if (busy) return isLogin ? t("au.busyLogin") : t("au.busyRegister");
+  return isLogin ? t("au.submitLogin") : t("au.submitRegister");
 }
 
 function PasswordField({ isLogin, value, onChange, show, toggle }: {
   isLogin: boolean; value: string; onChange: (v: string) => void; show: boolean; toggle: () => void;
 }) {
-  const strength = passwordStrength(value);
+  const { t } = useT();
+  const strength = passwordStrength(value, t);
   return (
     <div>
-      <label htmlFor="password">Пароль</label>
+      <label htmlFor="password">{t("au.password")}</label>
       <div className={styles.pwRow}>
         <input id="password" type={show ? "text" : "password"} required minLength={isLogin ? 1 : 8} maxLength={128}
           autoComplete={isLogin ? "current-password" : "new-password"} value={value}
-          onChange={(e) => onChange(e.target.value)} placeholder={isLogin ? "Ваш пароль" : "Не короче 8 символов"}
+          onChange={(e) => onChange(e.target.value)} placeholder={isLogin ? t("au.pwLogin") : t("au.pwNew")}
           data-testid="auth-password" />
-        <button type="button" className={styles.eye} onClick={toggle} aria-label={show ? "Скрыть пароль" : "Показать пароль"}>
-          {show ? "Скрыть" : "Показать"}
+        <button type="button" className={styles.eye} onClick={toggle} aria-label={show ? t("au.pwHideLabel") : t("au.pwShowLabel")}>
+          {show ? t("au.pwHide") : t("au.pwShow")}
         </button>
       </div>
       {!isLogin && value && (
@@ -205,19 +211,20 @@ function PasswordField({ isLogin, value, onChange, show, toggle }: {
 }
 
 function AltProviders({ providers, busy, onDevLogin }: { providers: Providers | null; busy: boolean; onDevLogin: () => Promise<void> }) {
+  const { t } = useT();
   if (!providers?.google && !providers?.dev_login) return null;
   return (
     <>
-      <div className={styles.or}><span>или</span></div>
+      <div className={styles.or}><span>{t("au.or")}</span></div>
       <div className={styles.alt}>
         {providers.google && (
           <a className="btn btn-quiet" href={`${API_URL}/v1/auth/google/start`} data-testid="google-login">
-            <GoogleIcon /> Продолжить с Google
+            <GoogleIcon /> {t("au.google")}
           </a>
         )}
         {providers.dev_login && (
           <button type="button" className="btn btn-quiet" onClick={() => void onDevLogin()} disabled={busy} data-testid="dev-login">
-            Тестовый вход без пароля (только dev)
+            {t("au.dev")}
           </button>
         )}
       </div>
@@ -225,14 +232,14 @@ function AltProviders({ providers, busy, onDevLogin }: { providers: Providers | 
   );
 }
 
-function passwordStrength(pw: string): { level: number; label: string } {
+function passwordStrength(pw: string, t: T): { level: number; label: string } {
   let level = 0;
   if (pw.length >= 8) level++;
   if (pw.length >= 12) level++;
   if (/[A-ZА-ЯЁ]/.test(pw) && /[a-zа-яё]/.test(pw)) level++;
   if (/\d/.test(pw) && /[^\p{L}\d]/u.test(pw)) level++;
-  if (pw.length < 8) return { level: 1, label: "Слишком короткий" };
-  return { level: Math.max(level, 1), label: ["", "Слабый", "Средний", "Хороший", "Надёжный"][level] ?? "Слабый" };
+  if (pw.length < 8) return { level: 1, label: t("au.weak0") };
+  return { level: Math.max(level, 1), label: [t("au.weak1"), t("au.weak1"), t("au.weak2"), t("au.weak3"), t("au.weak4")][level] ?? t("au.weak1") };
 }
 
 function GoogleIcon() {

@@ -1,0 +1,736 @@
+{
+ "offline": {
+  "type_accuracy": 1.0,
+  "types_checked": 32,
+  "missing_precision": 1.0,
+  "missing_recall": 0.965,
+  "missing_tp_fp_fn": [
+   138,
+   0,
+   5
+  ]
+ },
+ "live": {
+  "contracts_run": 32,
+  "contracts_not_run": [],
+  "model_calls_estimate": 99,
+  "violation_recall": 0.812,
+  "violation_precision": 0.867,
+  "true_positives": 13,
+  "false_positives": 2,
+  "missed_violations": 3,
+  "true_negatives": 35,
+  "ambiguous_not_scored": 2,
+  "inconsistencies_caught": "0/1",
+  "citations_checked": 37,
+  "citation_existence": 1.0,
+  "citation_relevance": 0.757,
+  "citation_accuracy": 0.757,
+  "no_norm_clauses_flagged_with_a_citation": "2/19",
+  "weekly_hours_exact": "2/3",
+  "fix_matches_the_norm": "10/13",
+  "reviews_done": "32/32",
+  "clauses_left_unchecked": 0,
+  "type_accuracy_live": 1.0,
+  "seconds_median": 2.7,
+  "seconds_max": 58.5,
+  "rows": [
+   {
+    "contract": "e01_overtime_50h",
+    "clause": "п. 2.1",
+    "expect": "conflict",
+    "verdict": "conflict",
+    "category": "working_time",
+    "citations": [
+     {
+      "path": "Глава 6 > Статья 68 > п. 1",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     }
+    ],
+    "fix_ok": true,
+    "calculations": [
+     "19:00 − 08:00 − 01:00 = 10",
+     "10 × 5 = 50"
+    ]
+   },
+   {
+    "contract": "e01_overtime_50h",
+    "clause": "п. 3.1",
+    "expect": "ok",
+    "verdict": "compliant",
+    "category": "leave",
+    "citations": [
+     {
+      "path": "Глава 7 > Статья 88",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     }
+    ]
+   },
+   {
+    "contract": "e02_leave_14",
+    "clause": "п. 2.1",
+    "expect": "ok",
+    "verdict": "compliant",
+    "category": "working_time",
+    "citations": [
+     {
+      "path": "Глава 6 > Статья 71",
+      "exists": true,
+      "relevant": false,
+      "accurate": false
+     },
+     {
+      "path": "Глава 7 > Статья 81",
+      "exists": true,
+      "relevant": false,
+      "accurate": false
+     }
+    ],
+    "calculations": [
+     "18:00 − 09:00 − 01:00 = 8",
+     "8 × 5 = 40",
+     "1 ≤ 8 → ✓"
+    ]
+   },
+   {
+    "contract": "e02_leave_14",
+    "clause": "п. 3.1",
+    "expect": "conflict",
+    "verdict": "conflict",
+    "category": "leave",
+    "citations": [
+     {
+      "path": "Глава 7 > Статья 88",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     }
+    ],
+    "fix_ok": true
+   },
+   {
+    "contract": "e03_probation_6m_worker",
+    "clause": "п. 1.2",
+    "expect": "conflict",
+    "verdict": "conflict",
+    "category": "probation",
+    "citations": [
+     {
+      "path": "Глава 4 > Статья 36",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     }
+    ],
+    "fix_ok": true
+   },
+   {
+    "contract": "e04_probation_6m_chief_acc",
+    "clause": "п. 1.2",
+    "expect": "ok",
+    "verdict": "compliant",
+    "category": "probation",
+    "citations": [
+     {
+      "path": "Глава 4 > Статья 36",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     }
+    ]
+   },
+   {
+    "contract": "e05_probation_3m",
+    "clause": "п. 1.2",
+    "expect": "ok",
+    "verdict": "compliant",
+    "category": "probation",
+    "citations": [
+     {
+      "path": "Глава 4 > Статья 36",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     }
+    ]
+   },
+   {
+    "contract": "e05_probation_3m",
+    "clause": "п. 2.1",
+    "expect": "ok",
+    "verdict": "compliant",
+    "category": "pay",
+    "citations": [
+     {
+      "path": "Глава 8 > Статья 113 > п. 1",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     }
+    ]
+   },
+   {
+    "contract": "e06_salary_quarterly",
+    "clause": "п. 2.1",
+    "expect": "ok",
+    "verdict": "not_covered",
+    "category": "pay"
+   },
+   {
+    "contract": "e06_salary_quarterly",
+    "clause": "п. 2.2",
+    "expect": "conflict",
+    "verdict": "conflict",
+    "category": "pay",
+    "citations": [
+     {
+      "path": "Глава 8 > Статья 113 > п. 1",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     }
+    ],
+    "fix_ok": true
+   },
+   {
+    "contract": "e07_overtime_no_consent",
+    "clause": "п. 2.1",
+    "expect": "conflict",
+    "verdict": "conflict",
+    "category": "working_time",
+    "citations": [
+     {
+      "path": "Глава 6 > Статья 78",
+      "exists": true,
+      "relevant": false,
+      "accurate": false
+     },
+     {
+      "path": "Глава 12 > Статья 138 > п. 5",
+      "exists": true,
+      "relevant": false,
+      "accurate": false
+     }
+    ],
+    "fix_ok": false
+   },
+   {
+    "contract": "e08_overtime_pay_single",
+    "clause": "п. 2.1",
+    "expect": "conflict",
+    "verdict": "conflict",
+    "category": "pay",
+    "citations": [
+     {
+      "path": "Глава 8 > Статья 108",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     }
+    ],
+    "fix_ok": true
+   },
+   {
+    "contract": "e08_overtime_pay_single",
+    "clause": "п. 2.2",
+    "expect": "ok",
+    "verdict": "not_covered",
+    "category": "skipped"
+   },
+   {
+    "contract": "e09_weekend_unpaid",
+    "clause": "п. 2.1",
+    "expect": "conflict",
+    "verdict": "not_covered",
+    "category": "skipped"
+   },
+   {
+    "contract": "e09_weekend_unpaid",
+    "clause": "п. 2.2",
+    "expect": "ok",
+    "verdict": "compliant",
+    "category": "pay",
+    "citations": [
+     {
+      "path": "Глава 8 > Статья 108",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     }
+    ]
+   },
+   {
+    "contract": "e10_minor_40h",
+    "clause": "п. 2.1",
+    "expect": "conflict",
+    "verdict": "conflict",
+    "category": "working_time",
+    "citations": [
+     {
+      "path": "Глава 6 > Статья 69 > п. 1",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     }
+    ],
+    "fix_ok": false
+   },
+   {
+    "contract": "e11_minor_overtime",
+    "clause": "п. 2.1",
+    "expect": "conflict",
+    "verdict": "conflict",
+    "category": "working_time",
+    "citations": [
+     {
+      "path": "Глава 6 > Статья 77",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     }
+    ],
+    "fix_ok": true
+   },
+   {
+    "contract": "e12_kk_66h",
+    "clause": "п. 2.1",
+    "expect": "conflict",
+    "verdict": "conflict",
+    "category": "working_time",
+    "citations": [
+     {
+      "path": "Глава 6 > Статья 68 > п. 1",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     }
+    ],
+    "fix_ok": false,
+    "calculations": [
+     "20:00 − 08:00 = 12",
+     "12 × 6 = 72"
+    ]
+   },
+   {
+    "contract": "e13_outdated_code_ref",
+    "clause": "п. 1.2",
+    "expect": "conflict",
+    "verdict": "not_covered",
+    "category": "term"
+   },
+   {
+    "contract": "e14_salary_words_mismatch",
+    "clause": "п. 2.1",
+    "expect": "flag",
+    "verdict": "not_covered",
+    "category": "pay"
+   },
+   {
+    "contract": "e15_clean_full",
+    "clause": "п. 2.1",
+    "expect": "ok",
+    "verdict": "compliant",
+    "category": "working_time",
+    "citations": [
+     {
+      "path": "Глава 7 > Статья 84",
+      "exists": true,
+      "relevant": false,
+      "accurate": false
+     },
+     {
+      "path": "Глава 6 > Статья 71",
+      "exists": true,
+      "relevant": false,
+      "accurate": false
+     }
+    ]
+   },
+   {
+    "contract": "e15_clean_full",
+    "clause": "п. 3.1",
+    "expect": "ok",
+    "verdict": "compliant",
+    "category": "pay",
+    "citations": [
+     {
+      "path": "Глава 8 > Статья 113 > п. 1",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     }
+    ]
+   },
+   {
+    "contract": "e15_clean_full",
+    "clause": "п. 4.1",
+    "expect": "ok",
+    "verdict": "compliant",
+    "category": "leave",
+    "citations": [
+     {
+      "path": "Глава 7 > Статья 88",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     }
+    ]
+   },
+   {
+    "contract": "e15_clean_full",
+    "clause": "п. 5.2",
+    "expect": "ok",
+    "verdict": "compliant",
+    "category": "term"
+   },
+   {
+    "contract": "e16_ambiguous_schedule",
+    "clause": "п. 2.1",
+    "expect": "ambiguous",
+    "verdict": "not_covered",
+    "category": "skipped"
+   },
+   {
+    "contract": "e16_ambiguous_schedule",
+    "clause": "п. 2.2",
+    "expect": "ambiguous",
+    "verdict": "not_covered",
+    "category": "skipped"
+   },
+   {
+    "contract": "e17_reduced_hours_ok",
+    "clause": "п. 2.1",
+    "expect": "ok",
+    "verdict": "compliant",
+    "category": "working_time",
+    "citations": [
+     {
+      "path": "Глава 6 > Статья 69 > п. 1",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     },
+     {
+      "path": "Глава 6 > Статья 69 > п. 3",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     },
+     {
+      "path": "Глава 6 > Статья 69 > п. 2",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     }
+    ]
+   },
+   {
+    "contract": "e18_overtime_daily_ok_written",
+    "clause": "п. 2.1",
+    "expect": "ok",
+    "verdict": "compliant",
+    "category": "working_time",
+    "citations": [
+     {
+      "path": "Глава 6 > Статья 77",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     }
+    ]
+   },
+   {
+    "contract": "e18_overtime_daily_ok_written",
+    "clause": "п. 2.2",
+    "expect": "ok",
+    "verdict": "compliant",
+    "category": "working_time",
+    "citations": [
+     {
+      "path": "Глава 8 > Статья 108",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     }
+    ]
+   },
+   {
+    "contract": "c01_no_return",
+    "clause": "п. 2.1",
+    "expect": "conflict",
+    "verdict": "not_covered",
+    "category": "skipped"
+   },
+   {
+    "contract": "c01_no_return",
+    "clause": "п. 2.2",
+    "expect": "ok",
+    "verdict": "compliant",
+    "category": "term",
+    "citations": [
+     {
+      "path": "Глава 3 > Статья 17 > п. 2",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     },
+     {
+      "path": "Глава 4 > Статья 23",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     }
+    ]
+   },
+   {
+    "contract": "c02_penalty_50",
+    "clause": "п. 2.1",
+    "expect": "conflict",
+    "verdict": "conflict",
+    "category": "liability",
+    "citations": [
+     {
+      "path": "Глава 3 > Статья 8-1 > п. 2",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     }
+    ],
+    "fix_ok": true
+   },
+   {
+    "contract": "c03_liability_excluded",
+    "clause": "п. 2.1",
+    "expect": "conflict",
+    "verdict": "conflict",
+    "category": "liability",
+    "citations": [
+     {
+      "path": "Глава 4 > Статья 31 > п. 1",
+      "exists": true,
+      "relevant": false,
+      "accurate": false
+     },
+     {
+      "path": "Глава 3 > Статья 16",
+      "exists": true,
+      "relevant": false,
+      "accurate": false
+     },
+     {
+      "path": "Глава 4 > Статья 24",
+      "exists": true,
+      "relevant": false,
+      "accurate": false
+     },
+     {
+      "path": "Глава 3 > Статья 8-1 > п. 2",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     }
+    ],
+    "fix_ok": true
+   },
+   {
+    "contract": "c04_claim_30_days",
+    "clause": "п. 2.1",
+    "expect": "conflict",
+    "verdict": "conflict",
+    "category": "term",
+    "citations": [
+     {
+      "path": "Глава 6 > Статья 42-4 > п. 2",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     }
+    ],
+    "fix_ok": true
+   },
+   {
+    "contract": "c05_service_ok",
+    "clause": "п. 2.1",
+    "expect": "ok",
+    "verdict": "compliant",
+    "category": "term",
+    "citations": [
+     {
+      "path": "Глава 5 > Статья 34 > п. 1",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     }
+    ]
+   },
+   {
+    "contract": "c05_service_ok",
+    "clause": "п. 2.2",
+    "expect": "ok",
+    "verdict": "compliant",
+    "category": "term",
+    "citations": [
+     {
+      "path": "Глава 5 > Статья 34 > п. 3",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     }
+    ]
+   },
+   {
+    "contract": "c06_imposed_service",
+    "clause": "п. 2.1",
+    "expect": "conflict",
+    "verdict": "conflict",
+    "category": "payment",
+    "citations": [
+     {
+      "path": "Глава 3 > Статья 8-1 > п. 2",
+      "exists": true,
+      "relevant": true,
+      "accurate": true
+     }
+    ],
+    "fix_ok": true
+   },
+   {
+    "contract": "o01_lease_office",
+    "clause": "п. 1.1",
+    "expect": "no_norm",
+    "verdict": "not_covered",
+    "category": "skipped"
+   },
+   {
+    "contract": "o01_lease_office",
+    "clause": "п. 2.1",
+    "expect": "no_norm",
+    "verdict": "not_covered",
+    "category": "payment"
+   },
+   {
+    "contract": "o01_lease_office",
+    "clause": "п. 2.2",
+    "expect": "no_norm",
+    "verdict": "not_covered",
+    "category": "other"
+   },
+   {
+    "contract": "o02_loan_b2b",
+    "clause": "п. 1.1",
+    "expect": "no_norm",
+    "verdict": "not_covered",
+    "category": "term"
+   },
+   {
+    "contract": "o02_loan_b2b",
+    "clause": "п. 1.2",
+    "expect": "no_norm",
+    "verdict": "not_covered",
+    "category": "term"
+   },
+   {
+    "contract": "o03_supply_penalty",
+    "clause": "п. 1.1",
+    "expect": "no_norm",
+    "verdict": "not_covered",
+    "category": "skipped"
+   },
+   {
+    "contract": "o03_supply_penalty",
+    "clause": "п. 2.1",
+    "expect": "no_norm",
+    "verdict": "not_covered",
+    "category": "term"
+   },
+   {
+    "contract": "o04_nda",
+    "clause": "п. 1.1",
+    "expect": "no_norm",
+    "verdict": "not_covered",
+    "category": "skipped"
+   },
+   {
+    "contract": "o04_nda",
+    "clause": "п. 1.2",
+    "expect": "no_norm",
+    "verdict": "not_covered",
+    "category": "confidentiality"
+   },
+   {
+    "contract": "o05_purchase_equipment",
+    "clause": "п. 1.1",
+    "expect": "no_norm",
+    "verdict": "not_covered",
+    "category": "skipped"
+   },
+   {
+    "contract": "o05_purchase_equipment",
+    "clause": "п. 2.1",
+    "expect": "no_norm",
+    "verdict": "not_covered",
+    "category": "payment"
+   },
+   {
+    "contract": "o05_purchase_equipment",
+    "clause": "п. 2.2",
+    "expect": "no_norm",
+    "verdict": "not_covered",
+    "category": "skipped"
+   },
+   {
+    "contract": "o06_it_services_b2b",
+    "clause": "п. 1.1",
+    "expect": "no_norm",
+    "verdict": "not_covered",
+    "category": "skipped"
+   },
+   {
+    "contract": "o06_it_services_b2b",
+    "clause": "п. 2.1",
+    "expect": "no_norm",
+    "verdict": "conflict",
+    "category": "liability"
+   },
+   {
+    "contract": "o06_it_services_b2b",
+    "clause": "п. 2.2",
+    "expect": "no_norm",
+    "verdict": "conflict",
+    "category": "liability"
+   },
+   {
+    "contract": "o07_agency",
+    "clause": "п. 1.1",
+    "expect": "no_norm",
+    "verdict": "not_covered",
+    "category": "skipped"
+   },
+   {
+    "contract": "o07_agency",
+    "clause": "п. 2.1",
+    "expect": "no_norm",
+    "verdict": "not_covered",
+    "category": "payment"
+   },
+   {
+    "contract": "o08_lease_car",
+    "clause": "п. 1.1",
+    "expect": "no_norm",
+    "verdict": "not_covered",
+    "category": "skipped"
+   },
+   {
+    "contract": "o08_lease_car",
+    "clause": "п. 2.1",
+    "expect": "no_norm",
+    "verdict": "not_covered",
+    "category": "term"
+   }
+  ]
+ }
+}

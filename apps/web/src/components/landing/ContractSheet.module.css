@@ -69,7 +69,8 @@
 .cardSrc { margin: 0; font-size: 0.78rem; color: #6b6458; font-family: var(--sans); }
 .card h3 { margin: 2px -20px 14px; padding: 0 20px 10px; border-bottom: 1px solid #efc9c9; /* index-card red rule */ font-family: var(--sans); font-size: 1.02rem; letter-spacing: -0.01em; }
 .cardText { margin: 0; font-family: var(--serif); font-size: 0.98rem; line-height: 1.65; }
-.card :global(mark.cited) { background: linear-gradient(100deg, transparent 0.4em, #ffe45c 0.5em, #ffe45c calc(100% - 0.4em), transparent calc(100% - 0.3em)); padding: 0.05em 0.25em; margin: 0 -0.15em; }
+.card :global(mark.cited) { background: linear-gradient(100deg, transparent 0.4em, #ffe45c 0.5em, #ffe45c calc(100% - 0.4em), transparent calc(100% - 0.3em)); padding: 0.05em 0.25em; margin: 0 -0.15em;
+  color: #15233f; /* #396: paper card + yellow marker in every theme, so the ink stays dark */ }
 
 /* hover a margin note → its card lifts: the note and its proof are one thing */
 :global(body):has(.clauses li[data-k="36"]:hover) .card[data-k="36"],
