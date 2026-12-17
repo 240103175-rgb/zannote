@@ -13,7 +13,7 @@ Architecture overview: ![app](diagrams/1-application.png)
 |---|---|---|
 | gstack office-hours / CEO / design / eng reviews | `docs/product/*-review.md` | Run 13.12, **after** V1 was built (stated in each file). CEO review → SCOPE REDUCTION to the contract-check workflow; design review → mobile citation fix; eng review → quota-refund and stale-review fixes, each with a failing-first test |
 | LLM-graded legal benchmark | `docs/qa/legal-bench/` | Offline grading of 56 clauses; expert review sheet prepared (`EXPERT_REVIEW.csv`), **expert scores not yet filled** |
-| Mom Test interviews | `docs/product/cusdev-log.md` | **0 / 15 recorded.** Not done yet |
+| Mom Test interviews | `docs/product/cusdev-log.md` | The owner states 15 interviews were held; **notes not yet handed over, so 0 / 15 recorded** |
 | Kill criteria (set before interviews) | `cusdev-synthesis.md` | Thresholds set (e.g. 0 LOIs after 30 contacts → kill H3); no results yet |
 | Anti-wrapper / kill-the-prompt | `anti-wrapper.md` | **Workflow comparison done** (17.12): 12 steps of the contract review job, each mapped to implemented code, a test and a screenshot. Steps 6–12 (decisions with undo, comments, versions, comparison, exports, team access, quotas) are state that a chat window does not keep. **The chatbot side-by-side is not run** (it needs interview questions and an LLM budget) |
 | Benchmark vs the Әділет bot | `benchmark-vs-adilet.md` | Template only, not run |
@@ -21,10 +21,19 @@ Architecture overview: ![app](diagrams/1-application.png)
 | Cold outreach | `outreach.md` | Not sent yet |
 | Concierge pilot | `concierge-pilot.md` | Not run |
 
-## Traction
-No users outside the team are recorded yet, so the funnel (visits → signups → first cited
-answer → D7) has no numbers. The funnel events and UTM tags are in the product; the numbers will
-come from the admin stats page once real users arrive.
+## Traction (measured from prod, read-only, 17.12 17:42 UTC — `docs/product/user-metrics-2026-12-17.md`)
+| Metric | Value |
+|---|---|
+| Accounts ever / active | 55 / 11 (44 deleted CI smoke accounts) |
+| Excluded from active | team 2, test 1, university/course 2, duplicates 0 |
+| **External users** | **6** (pending the owner's check) |
+| Activated (cited answer or finished review) | 4 → **67 %** signup → activation |
+| Finished first contract review | 2 |
+| Sources | direct 4, untracked 2; no UTM campaign yet |
+| Day-7 retention | not measurable yet (first signup 15.12) |
+| Plans | all Free; 0 paid (Polar sandbox) |
+
+University target: ≥ 20 external users or ≥ 5 pilot teams → **at least 14 more external users needed**.
 
 ## Unit economics (`docs/product/unit-economics.md`)
 Computed from list prices: LLM ≈ **$0.00196 per question** (3 600 in + 350 out tokens, Gemini 2.5
