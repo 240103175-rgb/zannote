@@ -197,3 +197,36 @@ def test_prompt_marks_the_clause_as_data() -> None:
 
 def test_csv_cells_cannot_start_a_formula() -> None:
     assert _safe("=HYPERLINK(1)") == "'=HYPERLINK(1)" and _safe("ok") == "ok"
+
+
+def test_compare_lists_what_moved() -> None:
+    from app.services.compare import changes, compare
+
+    found = changes("Испытательный срок 3 месяца.", "Испытательный срок 6 месяцев. Штраф 5%.")
+    kinds = {(c.kind, c.before, c.after) for c in found}
+    assert ("duration", "3 месяца", "6 месяцев") in kinds and ("amount", None, "5%") in kinds
+    assert ("penalty", None, "Штраф") in kinds
+    left = "1. Оклад 200 000 тенге в месяц и премия.\n2. Работник обязан соблюдать правила."
+    right = "1. Оклад 200 000 тенге в месяц и премия.\n3. Отпуск 24 календарных дня в году."
+    out = compare("a", left, "b", right)
+    assert [c.status for c in out.clauses] == ["same", "removed", "added"]
+
+
+def test_language_and_alternatives() -> None:
+    from app.integrations.gemini import ALT_SEP, _alternatives
+    from app.services.contract_intel import language_of
+    from app.services.review import _alts
+
+    assert language_of("Жұмыс уақыты аптасына қырық сағат") == "kk"
+    assert language_of("Рабочее время сорок часов в неделю") == "ru"
+    j = Judgement("conflict", [], "", 0, 0, "m", "A", _alternatives(["A", "B", " ", "B"]))
+    assert j.extra["alternatives"] == ALT_SEP.join(["A", "B", "B"])
+    assert _alts(j, "A") == ["B"] and _alts(j, None) == []
+    assert _alternatives("not a list") == {}
+
+
+def test_xlsx_cells_are_text_only() -> None:
+    from app.services.review_export import _cell
+
+    cell = _cell('=HYPERLINK("x")<b>\x07')
+    assert cell.startswith('<c t="inlineStr">') and "&lt;b&gt;" in cell and "\x07" not in cell

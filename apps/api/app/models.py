@@ -15,6 +15,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -180,6 +181,21 @@ class Source(Base):
     created_at: Mapped[datetime] = _now()
 
 
+class SourceFile(Base):
+    """The uploaded PDF/DOCX as it was (#352), so the studio can show the real document.
+    Readable only through the notebook-scoped route; never through a public URL."""
+
+    __tablename__ = "source_file"
+    source_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("source.id", ondelete="CASCADE"), primary_key=True
+    )
+    filename: Mapped[str] = mapped_column(String(300))
+    mime: Mapped[str] = mapped_column(String(100))
+    size: Mapped[int] = mapped_column(Integer)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = _now()
+
+
 class Chunk(Base):
     __tablename__ = "chunk"
     __table_args__ = (
@@ -319,6 +335,12 @@ class ContractReview(Base):
     type_confidence: Mapped[str | None] = mapped_column(String(8))  # high | low
     type_set_by_user: Mapped[bool] = mapped_column(default=False, server_default=sa_text("false"))
     stage: Mapped[str] = mapped_column(String(24), default="queued", server_default="queued")
+    # #352 contracts dashboard: the user's own name for it, favourite, archive, trash
+    title: Mapped[str | None] = mapped_column(String(300))
+    favorite: Mapped[bool] = mapped_column(default=False, server_default=sa_text("false"))
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancel_requested: Mapped[bool] = mapped_column(default=False, server_default=sa_text("false"))
 
 
 class ClauseFinding(Base):
@@ -355,6 +377,9 @@ class ClauseFinding(Base):
     )
     edited_text: Mapped[str | None] = mapped_column(Text)  # the user's own wording, AI's kept
     reject_reason: Mapped[str | None] = mapped_column(Text)
+    bookmarked: Mapped[bool] = mapped_column(default=False, server_default=sa_text("false"))
+    # other acceptable wordings the model offered (#352); the main one is `suggestion`
+    alternatives: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
 
 
 class ReviewComment(Base):

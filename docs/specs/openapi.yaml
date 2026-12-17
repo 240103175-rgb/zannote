@@ -1353,6 +1353,47 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/sources/{source_id}/file:
+    get:
+      tags:
+      - sources
+      summary: Get Source File
+      description: The original uploaded PDF/DOCX, for notebook members only (never cached publicly).
+      operationId: getSourceFile
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: source_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Source Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: The uploaded file
+          content:
+            application/pdf: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/library:
     get:
       tags:
@@ -1752,7 +1793,7 @@ paths:
       tags:
       - reviews
       summary: Patch Review
-      description: Correct the contract type the review detected.
+      description: Correct the contract type, rename, star or archive the review.
       operationId: patchReview
       parameters:
       - name: notebook_id
@@ -1790,6 +1831,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReviewDetailOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - reviews
+      summary: Delete Review
+      description: Move the review to the trash; the contract file and the notebook stay.
+      operationId: deleteReview
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Review Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '204':
+          description: Successful Response
         '422':
           description: Validation Error
           content:
@@ -2425,14 +2504,144 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/reviews/{review_id}/cancel:
+    post:
+      tags:
+      - reviews
+      summary: Cancel Review
+      description: Stop a queued or running review; what it stored so far stays, the quota unit returns.
+      operationId: cancelReview
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Review Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/reviews/{review_id}/reanalyze:
+    post:
+      tags:
+      - reviews
+      summary: Reanalyze
+      description: Run the same contract again with the same mode, side and focus (a new review).
+      operationId: reanalyzeReview
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Review Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/reviews/{review_id}/restore:
+    post:
+      tags:
+      - reviews
+      summary: Restore Review
+      operationId: restoreReview
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Review Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/notebooks/{notebook_id}/reviews/{review_id}/export:
     get:
       tags:
       - reviews
       summary: Export Review
-      description: 'docx — the corrected contract (current draft or a version); report — the review report;
+      description: 'docx — the corrected contract (current draft or a version), with no comments or
 
-        csv — the findings table.'
+        analysis in it; report — the review report with the parts in `include` (all by default);
+
+        csv / xlsx — the findings table.'
       operationId: exportReview
       parameters:
       - name: notebook_id
@@ -2457,6 +2666,7 @@ paths:
           - docx
           - report
           - csv
+          - xlsx
           type: string
           default: docx
           title: Format
@@ -2469,6 +2679,23 @@ paths:
             minimum: 1
           - type: 'null'
           title: Version
+      - name: include
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: array
+            items:
+              enum:
+              - summary
+              - findings
+              - suggestions
+              - citations
+              - comments
+              - history
+              type: string
+          - type: 'null'
+          title: Include
       - name: authorization
         in: header
         required: false
@@ -2483,6 +2710,68 @@ paths:
           content:
             application/vnd.openxmlformats-officedocument.wordprocessingml.document: {}
             text/csv: {}
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/compare:
+    get:
+      tags:
+      - reviews
+      summary: Compare Contracts
+      description: Clause-aligned differences, with changed amounts, dates, durations and obligations.
+      operationId: compareContracts
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: left
+        in: query
+        required: true
+        schema:
+          type: string
+          pattern: ^(source:[0-9a-f-]{36}|draft:[0-9a-f-]{36}|version:[0-9a-f-]{36}:\d{1,6})$
+          title: Left
+      - name: right
+        in: query
+        required: true
+        schema:
+          type: string
+          pattern: ^(source:[0-9a-f-]{36}|draft:[0-9a-f-]{36}|version:[0-9a-f-]{36}:\d{1,6})$
+          title: Right
+      - name: format
+        in: query
+        required: false
+        schema:
+          enum:
+          - json
+          - docx
+          type: string
+          default: json
+          title: Format
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompareOut'
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document: {}
         '422':
           description: Validation Error
           content:
@@ -3034,6 +3323,36 @@ paths:
           minimum: 1
           default: 50
           title: Limit
+      - name: view
+        in: query
+        required: false
+        schema:
+          enum:
+          - active
+          - favorites
+          - archived
+          - trash
+          type: string
+          default: active
+          title: View
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Q
+      - name: contract_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 24
+          - type: 'null'
+          title: Contract Type
       - name: authorization
         in: header
         required: false
@@ -3049,6 +3368,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReviewList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/reviews/stats:
+    get:
+      tags:
+      - reviews
+      summary: Review Stats
+      description: Analytics of the user's own reviews, counted from stored findings; days=0 is all time.
+      operationId: getReviewStats
+      parameters:
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 3650
+          minimum: 0
+          default: 30
+          title: Days
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewStatsOut'
         '422':
           description: Validation Error
           content:
@@ -3562,6 +3919,12 @@ components:
           - type: string
           - type: 'null'
           title: Source Uri
+        source_added_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Source Added At
       type: object
       required:
       - chunk_id
@@ -3697,6 +4060,105 @@ components:
       additionalProperties: false
       type: object
       title: CommentPatch
+    CompareChange:
+      properties:
+        kind:
+          type: string
+          enum:
+          - amount
+          - date
+          - number
+          - duration
+          - obligation
+          - penalty
+          - termination
+          title: Kind
+        before:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Before
+        after:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: After
+      type: object
+      required:
+      - kind
+      title: CompareChange
+    CompareClause:
+      properties:
+        status:
+          type: string
+          enum:
+          - same
+          - changed
+          - added
+          - removed
+          title: Status
+        left_path:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Left Path
+        right_path:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Right Path
+        left:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Left
+        right:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Right
+        similarity:
+          type: number
+          title: Similarity
+        changes:
+          items:
+            $ref: '#/components/schemas/CompareChange'
+          type: array
+          title: Changes
+        significant:
+          type: boolean
+          title: Significant
+          default: false
+      type: object
+      required:
+      - status
+      - similarity
+      title: CompareClause
+    CompareOut:
+      properties:
+        left_title:
+          type: string
+          title: Left Title
+        right_title:
+          type: string
+          title: Right Title
+        clauses:
+          items:
+            $ref: '#/components/schemas/CompareClause'
+          type: array
+          title: Clauses
+        summary:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Summary
+      type: object
+      required:
+      - left_title
+      - right_title
+      - clauses
+      - summary
+      title: CompareOut
     DashboardOut:
       properties:
         notebooks:
@@ -3963,6 +4425,15 @@ components:
           - type: string
           - type: 'null'
           title: Reject Reason
+        bookmarked:
+          type: boolean
+          title: Bookmarked
+          default: false
+        alternatives:
+          items:
+            type: string
+          type: array
+          title: Alternatives
       type: object
       required:
       - id
@@ -4006,6 +4477,11 @@ components:
             maxLength: 2000
           - type: 'null'
           title: Reject Reason
+        bookmarked:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Bookmarked
       additionalProperties: false
       type: object
       title: FindingPatch
@@ -4672,6 +5148,55 @@ components:
           - type: string
           - type: 'null'
           title: Notebook Title
+        title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Title
+        favorite:
+          type: boolean
+          title: Favorite
+          default: false
+        archived:
+          type: boolean
+          title: Archived
+          default: false
+        deleted_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Deleted At
+        cancel_requested:
+          type: boolean
+          title: Cancel Requested
+          default: false
+        source_kind:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source Kind
+        has_file:
+          type: boolean
+          title: Has File
+          default: false
+        language:
+          anyOf:
+          - type: string
+            enum:
+            - ru
+            - kk
+            - mixed
+          - type: 'null'
+          title: Language
+        prompt_tokens:
+          type: integer
+          title: Prompt Tokens
+          default: 0
+        completion_tokens:
+          type: integer
+          title: Completion Tokens
+          default: 0
         findings:
           items:
             $ref: '#/components/schemas/FindingOut'
@@ -4900,6 +5425,55 @@ components:
           - type: string
           - type: 'null'
           title: Notebook Title
+        title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Title
+        favorite:
+          type: boolean
+          title: Favorite
+          default: false
+        archived:
+          type: boolean
+          title: Archived
+          default: false
+        deleted_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Deleted At
+        cancel_requested:
+          type: boolean
+          title: Cancel Requested
+          default: false
+        source_kind:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source Kind
+        has_file:
+          type: boolean
+          title: Has File
+          default: false
+        language:
+          anyOf:
+          - type: string
+            enum:
+            - ru
+            - kk
+            - mixed
+          - type: 'null'
+          title: Language
+        prompt_tokens:
+          type: integer
+          title: Prompt Tokens
+          default: 0
+        completion_tokens:
+          type: integer
+          title: Completion Tokens
+          default: 0
       type: object
       required:
       - id
@@ -4915,25 +5489,126 @@ components:
     ReviewPatch:
       properties:
         contract_type:
-          type: string
-          enum:
-          - employment
-          - service
-          - lease
-          - purchase
-          - supply
-          - loan
-          - nda
-          - partnership
-          - contractor
-          - other
+          anyOf:
+          - type: string
+            enum:
+            - employment
+            - service
+            - lease
+            - purchase
+            - supply
+            - loan
+            - nda
+            - partnership
+            - contractor
+            - other
+          - type: 'null'
           title: Contract Type
+        title:
+          anyOf:
+          - type: string
+            maxLength: 300
+          - type: 'null'
+          title: Title
+        favorite:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Favorite
+        archived:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Archived
       additionalProperties: false
       type: object
-      required:
-      - contract_type
       title: ReviewPatch
-      description: Correct the detected contract type (it is used by the next review of this contract).
+      description: 'Correct the detected contract type, rename the review, star or archive it (#352).
+
+        A field left out stays as it is; `title: ""` goes back to the document''s own title.'
+    ReviewStatsOut:
+      properties:
+        days:
+          type: integer
+          title: Days
+        total:
+          type: integer
+          title: Total
+        done:
+          type: integer
+          title: Done
+        running:
+          type: integer
+          title: Running
+        failed:
+          type: integer
+          title: Failed
+        unfinished:
+          type: integer
+          title: Unfinished
+        completion_rate:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Completion Rate
+        by_severity:
+          additionalProperties:
+            type: integer
+          type: object
+          title: By Severity
+        by_category:
+          additionalProperties:
+            type: integer
+          type: object
+          title: By Category
+        by_decision:
+          additionalProperties:
+            type: integer
+          type: object
+          title: By Decision
+        by_type:
+          additionalProperties:
+            type: integer
+          type: object
+          title: By Type
+        per_day:
+          items:
+            prefixItems:
+            - type: string
+            - type: integer
+            type: array
+            maxItems: 2
+            minItems: 2
+          type: array
+          title: Per Day
+        ai_tokens:
+          type: integer
+          title: Ai Tokens
+        reviews_this_month:
+          type: integer
+          title: Reviews This Month
+        questions_this_month:
+          type: integer
+          title: Questions This Month
+      type: object
+      required:
+      - days
+      - total
+      - done
+      - running
+      - failed
+      - unfinished
+      - completion_rate
+      - by_severity
+      - by_category
+      - by_decision
+      - by_type
+      - per_day
+      - ai_tokens
+      - reviews_this_month
+      - questions_this_month
+      title: ReviewStatsOut
+      description: Contract analytics from stored reviews only (#352); `days=0` means all time.
     ReviewStatus:
       type: string
       enum:

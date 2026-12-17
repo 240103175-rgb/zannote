@@ -182,6 +182,8 @@ class CitationOut(BaseModel):
     snippet: str
     # where the cited law was taken from (adilet.zan.kz page) when it is known (#346)
     source_uri: str | None = None
+    # when this law text was put into ZanNote; the effective date of the act is not stored
+    source_added_at: datetime | None = None
 
 
 class SentenceOut(BaseModel):
@@ -318,10 +320,14 @@ class ReviewIn(BaseModel):
 
 
 class ReviewPatch(BaseModel):
-    """Correct the detected contract type (it is used by the next review of this contract)."""
+    """Correct the detected contract type, rename the review, star or archive it (#352).
+    A field left out stays as it is; `title: ""` goes back to the document's own title."""
 
     model_config = ConfigDict(extra="forbid")
-    contract_type: ContractType
+    contract_type: ContractType | None = None
+    title: str | None = Field(default=None, max_length=300)
+    favorite: bool | None = None
+    archived: bool | None = None
 
 
 FindingDecision = Literal["open", "accepted", "dismissed", "edited", "deferred", "verify"]
@@ -340,6 +346,7 @@ class FindingPatch(BaseModel):
     note: str | None = Field(default=None, max_length=NOTE_MAX)
     edited_text: str | None = Field(default=None, max_length=EDIT_MAX)
     reject_reason: str | None = Field(default=None, max_length=NOTE_MAX)
+    bookmarked: bool | None = None
 
 
 class BulkDecisionIn(BaseModel):
@@ -394,6 +401,17 @@ class ReviewOut(BaseModel):
     by_decision: dict[str, int] = Field(default_factory=dict)
     notebook_id: uuid.UUID | None = None
     notebook_title: str | None = None
+    # #352: the user's name for the review (null = the document title), dashboard state
+    title: str | None = None
+    favorite: bool = False
+    archived: bool = False
+    deleted_at: datetime | None = None
+    cancel_requested: bool = False
+    source_kind: str | None = None
+    has_file: bool = False
+    language: Literal["ru", "kk", "mixed"] | None = None
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
 
 
 class FindingOut(BaseModel):
@@ -422,6 +440,8 @@ class FindingOut(BaseModel):
     calculations: list[CalculationOut] = Field(default_factory=list)
     edited_text: str | None = None
     reject_reason: str | None = None
+    bookmarked: bool = False
+    alternatives: list[str] = Field(default_factory=list)
 
 
 class ReviewDetailOut(ReviewOut):
@@ -512,3 +532,47 @@ class EventOut(BaseModel):
 
 class EventList(BaseModel):
     items: list[EventOut]
+
+
+class ReviewStatsOut(BaseModel):
+    """Contract analytics from stored reviews only (#352); `days=0` means all time."""
+
+    days: int
+    total: int
+    done: int
+    running: int
+    failed: int
+    unfinished: int  # done reviews with at least one finding still open
+    completion_rate: float | None  # share of actionable findings decided; null = none yet
+    by_severity: dict[str, int]
+    by_category: dict[str, int]
+    by_decision: dict[str, int]
+    by_type: dict[str, int]
+    per_day: list[tuple[str, int]]
+    ai_tokens: int
+    reviews_this_month: int
+    questions_this_month: int
+
+
+class CompareChange(BaseModel):
+    kind: Literal["amount", "date", "number", "duration", "obligation", "penalty", "termination"]
+    before: str | None = None
+    after: str | None = None
+
+
+class CompareClause(BaseModel):
+    status: Literal["same", "changed", "added", "removed"]
+    left_path: str | None = None
+    right_path: str | None = None
+    left: str | None = None
+    right: str | None = None
+    similarity: float
+    changes: list[CompareChange] = Field(default_factory=list)
+    significant: bool = False
+
+
+class CompareOut(BaseModel):
+    left_title: str
+    right_title: str
+    clauses: list[CompareClause]
+    summary: dict[str, int]
