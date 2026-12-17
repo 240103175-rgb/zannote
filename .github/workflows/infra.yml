@@ -33,7 +33,21 @@ jobs:
             const plan = require('fs').readFileSync('infra/terraform/plan.txt', 'utf8').slice(-60000);
             await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number,
               body: '### terraform plan\n```\n' + plan + '\n```' });
-      - if: github.event_name == 'push'
+      - name: Refuse destructive plans (delete / replace needs a human)
+        run: |
+          terraform show -json tfplan > plan.json
+          n=$(jq '[.resource_changes[]? | select(.change.actions | index("delete"))] | length' plan.json)
+          jq -r '.resource_changes[]? | select(.change.actions | index("delete")) | "\(.change.actions | join("+")) \(.address)"' plan.json
+          echo "resources to delete or replace: $n"
+          echo "destructive=$([ "$n" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+        id: guard
+      - if: github.event_name == 'pull_request' && steps.guard.outputs.destructive == 'true'
+        run: echo "::warning title=terraform::this plan deletes or replaces resources; it will not be auto-applied"
+      - if: github.event_name == 'push' && steps.guard.outputs.destructive == 'true'
+        run: |
+          echo "::error title=terraform::plan deletes or replaces resources; review and apply it by hand"
+          exit 1
+      - if: github.event_name == 'push' && steps.guard.outputs.destructive == 'false'
         run: terraform apply -auto-approve tfplan
         env: { YC_TOKEN: "${{ steps.yc.outputs.iam-token }}", AWS_ACCESS_KEY_ID: "${{ secrets.TFSTATE_ACCESS_KEY }}", AWS_SECRET_ACCESS_KEY: "${{ secrets.TFSTATE_SECRET_KEY }}" }
       - name: Billing budget as code (infra/billing/budget.json)
