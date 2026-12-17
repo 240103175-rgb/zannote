@@ -19,6 +19,8 @@ config:
   ZN_DB_POOL_SIZE: "8"
   ZN_DB_MAX_OVERFLOW: "4"
   ZN_RATE_LIMIT_PER_MINUTE: "30"
+  ZN_SOURCE_LIMIT_PER_MINUTE: "20" # documents added per user (#371)
+  ZN_SOURCE_LIMIT_PER_HOUR: "120"
 
 migrate:
   helmHook: false   # true only for plain `helm upgrade` (deploy-dev); Argo CD uses sync waves
