@@ -4,7 +4,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
-from sqlalchemy import select
+from sqlalchemy import select, tuple_
 
 from app.api.deps import SessionDep, SettingsDep, UserDep, require_role
 from app.core.ratelimit import enforce
@@ -50,16 +50,34 @@ async def list_answers(
     user: UserDep,
     session: SessionDep,
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    before: Annotated[uuid.UUID | None, Query(description="id of the oldest answer seen")] = None,
 ) -> AnswerList:
+    """The user's answers in this notebook, newest first, a page at a time (#367).
+
+    Keyset on (created_at, id): answers with the same timestamp are neither repeated nor skipped.
+    """
     await require_role(session, notebook_id, user, Role.viewer)
-    rows = await session.execute(
+    query = (
         select(Answer, Question)
         .join(Question, Question.id == Answer.question_id)
         .where(Question.notebook_id == notebook_id, Question.user_id == user.id)
-        .order_by(Answer.created_at.desc())
-        .limit(limit)
     )
-    return AnswerList(items=[await qa.render_answer(session, a, q) for a, q in rows])
+    if before is not None:
+        cursor = await _answer_for_owner(session, before, user)
+        if cursor[1].notebook_id != notebook_id:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "answer_not_found")
+        query = query.where(
+            tuple_(Answer.created_at, Answer.id) < (cursor[0].created_at, cursor[0].id)
+        )
+    rows = list(
+        await session.execute(
+            query.order_by(Answer.created_at.desc(), Answer.id.desc()).limit(limit + 1)
+        )
+    )
+    page = rows[:limit]
+    return AnswerList(
+        items=[await qa.render_answer(session, a, q) for a, q in page], has_more=len(rows) > limit
+    )
 
 
 async def _answer_for_owner(

@@ -7,10 +7,11 @@ import { UserMenu } from "@/components/UserMenu";
 import styles from "../landing.module.css";
 import doc from "../doc.module.css";
 import { getT } from "@/lib/i18n/server";
+import { canonical } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getT();
-  return { ...META, title: t("pr.meta") };
+  return { ...META, title: t("pr.meta"), alternates: canonical("/pricing") };
 }
 
 const META: Metadata = {

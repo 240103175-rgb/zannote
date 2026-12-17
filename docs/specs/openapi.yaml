@@ -1739,6 +1739,10 @@ paths:
       tags:
       - questions
       summary: List Answers
+      description: 'The user''s answers in this notebook, newest first, a page at a time (#367).
+
+
+        Keyset on (created_at, id): answers with the same timestamp are neither repeated nor skipped.'
       operationId: listAnswers
       parameters:
       - name: notebook_id
@@ -1757,6 +1761,17 @@ paths:
           minimum: 1
           default: 20
           title: Limit
+      - name: before
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          description: id of the oldest answer seen
+          title: Before
+        description: id of the oldest answer seen
       - name: authorization
         in: header
         required: false
@@ -3857,6 +3872,10 @@ components:
             $ref: '#/components/schemas/AnswerOut'
           type: array
           title: Items
+        has_more:
+          type: boolean
+          title: Has More
+          default: false
       type: object
       required:
       - items

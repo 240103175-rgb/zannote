@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useCallback, useEffect, useRef, useState } from "react";
+import { use, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Crumbs } from "@/components/Crumbs";
 import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -30,6 +30,7 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
   const [nb, setNb] = useState<Notebook | null>(null);
   const { sources, sourcesLoaded, loadSources } = useSources(id);
   const [answers, setAnswers] = useState<Answer[] | null>(null);
+  const [hasMore, setHasMore] = useState(false); // older answers exist beyond the loaded page (#367)
   const [pending, setPending] = useState<string | null>(null);
   const [seed, setSeed] = useState<Seed | null>(null);
   const [selected, setSelected] = useState<Selected | null>(null);
@@ -66,10 +67,22 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
       if (response.status === 404) setMissing(true);
       setNb(data ?? null);
     });
-    api.GET("/v1/notebooks/{notebook_id}/answers", { params: { path: { notebook_id: id }, query: { limit: 20 } } })
-      .then(({ data }) => setAnswers((data?.items ?? []).reverse()))
+    api.GET("/v1/notebooks/{notebook_id}/answers", { params: { path: { notebook_id: id }, query: { limit: PAGE } } })
+      .then(({ data }) => { setAnswers((data?.items ?? []).reverse()); setHasMore(data?.has_more ?? false); })
       .catch(() => setAnswers([]));
   }, [id]);
+
+  // #367: the page before the oldest loaded answer goes on top of the thread
+  const loadEarlier = useCallback(async () => {
+    const oldest = answers?.[0];
+    if (!oldest) return;
+    const { data, error } = await api.GET("/v1/notebooks/{notebook_id}/answers", {
+      params: { path: { notebook_id: id }, query: { limit: PAGE, before: oldest.id } },
+    });
+    if (error || !data) { toast(t("ws.earlierFailed")); return; }
+    setAnswers((a) => [...data.items.reverse(), ...(a ?? [])]);
+    setHasMore(data.has_more);
+  }, [answers, id, t]);
 
   const onAsk = useCallback((q: string) => setPending(q), []);
   const onFail = useCallback(() => setPending(null), []);
@@ -88,12 +101,21 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
   const onExample = useCallback((text: string) => setSeed({ text, n: Date.now() }), []);
 
   const deleteSource = useCallback(async (sourceId: string) => {
-    await api.DELETE("/v1/notebooks/{notebook_id}/sources/{source_id}", {
+    const { error } = await api.DELETE("/v1/notebooks/{notebook_id}/sources/{source_id}", {
       params: { path: { notebook_id: id, source_id: sourceId } },
     });
+    if (error) { toast(t("src.deleteFailed")); return; } // #365: never a silent no-op
     setSelected(null);
     await loadSources();
-  }, [id, loadSources]);
+  }, [id, loadSources, t]);
+
+  const retrySource = useCallback(async (sourceId: string) => {
+    const { error } = await api.POST("/v1/notebooks/{notebook_id}/sources/{source_id}/retry", {
+      params: { path: { notebook_id: id, source_id: sourceId } },
+    });
+    if (error) { toast(t("src.retryFailed")); return; }
+    await loadSources(); // queued again: the list polls until it is ready or fails
+  }, [id, loadSources, t]);
 
   if (missing) return <MissingNotebook />;
 
@@ -106,7 +128,7 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
           <NotebookHeader nb={nb} setNb={setNb} canEdit={canEdit} editing={editingTitle} setEditing={setEditingTitle}
             onShare={() => setSharing(true)} onDelete={() => setDeleting(true)} />
           <SourcesPanel notebookId={id} sources={sources} loaded={ready} canEdit={canEdit}
-            onChange={loadSources} onDelete={deleteSource}
+            onChange={loadSources} onDelete={deleteSource} onRetry={retrySource}
             onReview={(sourceId) => { switchTab("review"); setPrefer({ id: sourceId, n: Date.now() }); }} />
         </aside>
 
@@ -121,7 +143,8 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
           </div>
           {tab === "ask" ? (
             <>
-              <Thread answers={ready ? answers : null} pending={pending} selected={selected} onSelect={setSelected}>
+              <Thread answers={ready ? answers : null} pending={pending} selected={selected} onSelect={setSelected}
+                hasMore={hasMore} onLoadEarlier={loadEarlier}>
                 <GettingStarted sources={sources} canEdit={canEdit} onExample={onExample} onReview={() => switchTab("review")} />
               </Thread>
               <AskBox notebookId={id} disabledReason={askBlocker(sources, sourcesLoaded, t)} seed={seed}
@@ -257,23 +280,18 @@ function askBlocker(sources: Source[], loaded: boolean, t: T): string | null {
   return t("ws.blockEmpty");
 }
 
-/** The answers, the one being written, and the scrolling that keeps the newest in view. */
-function Thread({ answers, pending, selected, onSelect, children }: {
-  answers: Answer[] | null; pending: string | null; selected: Selected | null;
-  onSelect: (s: Selected) => void; children: React.ReactNode;
-}) {
-  const { t } = useT();
-  const box = useRef<HTMLDivElement>(null);
-  const count = answers?.length ?? -1;
-  const seen = useRef(-1);
+const PAGE = 20;
 
-  // open on the latest answer; afterwards follow the pending card and each new answer
-  // (a failed question only removes the pending card: nothing new to scroll to)
+/** Open on the latest answer (or ?answer=<id>), then follow the pending card and each new answer. */
+function useFollowNewest(box: React.RefObject<HTMLDivElement | null>, count: number, pending: string | null,
+  restored: React.MutableRefObject<boolean>) {
+  const seen = useRef(-1);
   useEffect(() => {
     const el = box.current;
     if (!el || count < 0) return;
     const before = seen.current;
     seen.current = count;
+    if (restored.current) { restored.current = false; return; } // earlier answers went on top
     if (before < 0) {
       // ?answer=<id> (from search, #275): open on that answer and mark it; otherwise on the latest
       const target = new URLSearchParams(window.location.search).get("answer");
@@ -285,7 +303,41 @@ function Thread({ answers, pending, selected, onSelect, children }: {
     } else if (pending || count > before) {
       (el.lastElementChild as HTMLElement | null)?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
-  }, [count, pending]);
+  }, [box, count, pending, restored]);
+}
+
+/** #367: earlier answers are added above; the reader stays on the answer they were looking at. */
+function useLoadEarlier(box: React.RefObject<HTMLDivElement | null>, count: number, onLoad: () => Promise<void>) {
+  const fromBottom = useRef<number | null>(null);
+  const restored = useRef(false);
+  const [loading, setLoading] = useState(false);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || fromBottom.current === null) return;
+    el.scrollTop = el.scrollHeight - fromBottom.current;
+    fromBottom.current = null;
+    restored.current = true;
+  }, [box, count]);
+  const load = async () => {
+    const el = box.current;
+    if (!el || loading) return;
+    setLoading(true);
+    fromBottom.current = el.scrollHeight - el.scrollTop;
+    try { await onLoad(); } finally { setLoading(false); }
+  };
+  return { load, loading, restored };
+}
+
+/** The answers, the one being written, and the scrolling that keeps the newest in view. */
+function Thread({ answers, pending, selected, onSelect, hasMore, onLoadEarlier, children }: {
+  answers: Answer[] | null; pending: string | null; selected: Selected | null;
+  onSelect: (s: Selected) => void; hasMore: boolean; onLoadEarlier: () => Promise<void>; children: React.ReactNode;
+}) {
+  const { t } = useT();
+  const box = useRef<HTMLDivElement>(null);
+  const count = answers?.length ?? -1;
+  const earlier = useLoadEarlier(box, count, onLoadEarlier);
+  useFollowNewest(box, count, pending, earlier.restored);
 
   if (answers === null) {
     return (
@@ -303,6 +355,12 @@ function Thread({ answers, pending, selected, onSelect, children }: {
   }
   return (
     <div className={styles.thread} ref={box} aria-live="polite">
+      {hasMore && (
+        <button type="button" className={styles.earlier} onClick={() => void earlier.load()} disabled={earlier.loading}
+          aria-busy={earlier.loading} data-testid="answers-earlier">
+          {earlier.loading ? t("ws.earlierLoading") : t("ws.earlier")}
+        </button>
+      )}
       {answers.length === 0 && !pending && children}
       {answers.map((a) => <AnswerView key={a.id} answer={a} selected={selected} onSelect={onSelect} />)}
       {pending && <PendingAnswer question={pending} />}

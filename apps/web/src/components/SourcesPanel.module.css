@@ -40,6 +40,9 @@
 }
 .tabs button { font: 500 var(--t-sm) var(--sans); background: none; border: 1px solid var(--rule); border-radius: 4px; padding: 6px 8px; cursor: pointer; color: var(--graphite); }
 .tabs button[aria-selected="true"] { border-color: var(--ink); color: var(--ink); background: var(--sheet); }
+.retry { justify-self: start; display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; background: none; border: 1px solid var(--rule); border-radius: 6px; padding: 3px 10px; font: 600 0.78rem var(--sans); color: var(--ink); cursor: pointer; }
+.retry:hover:not(:disabled) { border-color: var(--ink); }
+.retry:disabled { opacity: 0.6; cursor: progress; }
 .confirm { font-size: 0.8rem; color: var(--danger); display: flex; gap: 8px; align-items: center; }
 .confirm button { background: none; border: 1px solid var(--rule); border-radius: 6px; padding: 2px 8px; font: 600 0.78rem var(--sans); cursor: pointer; }
 .confirm button:first-of-type { border-color: var(--danger); color: var(--danger); }

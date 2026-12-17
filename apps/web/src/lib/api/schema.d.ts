@@ -847,7 +847,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Answers */
+        /**
+         * List Answers
+         * @description The user's answers in this notebook, newest first, a page at a time (#367).
+         *
+         *     Keyset on (created_at, id): answers with the same timestamp are neither repeated nor skipped.
+         */
         get: operations["listAnswers"];
         put?: never;
         post?: never;
@@ -1692,6 +1697,11 @@ export interface components {
         AnswerList: {
             /** Items */
             items: components["schemas"]["AnswerOut"][];
+            /**
+             * Has More
+             * @default false
+             */
+            has_more: boolean;
         };
         /** AnswerOut */
         AnswerOut: {
@@ -5137,6 +5147,8 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                /** @description id of the oldest answer seen */
+                before?: string | null;
             };
             header?: {
                 authorization?: string | null;

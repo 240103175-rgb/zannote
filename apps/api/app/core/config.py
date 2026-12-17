@@ -86,6 +86,10 @@ class Settings(BaseSettings):
     answer_budget_s: float = 50.0
 
     rate_limit_per_minute: int = 30
+    # adding / re-uploading / retrying documents, per user (#371): each one costs worker time and
+    # Gemini embeddings shared by everyone, so one account must not be able to flood the queue
+    source_limit_per_minute: int = 20
+    source_limit_per_hour: int = 120
     # new accounts per IP per minute (#311); CI e2e raises it, its suite registers ~18 accounts
     register_limit_per_minute: int = 20
     admin_login_limit_per_minute: int = 5
