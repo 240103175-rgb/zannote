@@ -22,7 +22,7 @@ jobs:
     defaults: { run: { working-directory: apps/api } }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4.2.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync --frozen
       - name: Lint (ruff, complexity <= 10), strict typing (mypy), dead code (vulture)
         run: |
@@ -67,7 +67,7 @@ jobs:
     defaults: { run: { working-directory: agents } }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4.2.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync --frozen && uv run ruff check . && uv run mypy orchestrator oncall telegram_devbot && uv run pytest -q
 
   e2e:
@@ -83,7 +83,7 @@ jobs:
     env: { ZN_ENV: local, ZN_LLM_MODE: fake, ZN_POLAR_MODE: fake, ZN_TELEGRAM_MODE: fake, ZN_ADMINS: e2e-admin@zannote.kz, ZN_REGISTER_LIMIT_PER_MINUTE: "200", ZN_ADMIN_LOGIN_LIMIT_PER_MINUTE: "200" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4.2.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json }
       - name: Start api + worker
