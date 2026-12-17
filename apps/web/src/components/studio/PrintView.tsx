@@ -93,13 +93,13 @@ function ReportSheet({ review, title, parts, comments, events }: {
 
 function Summary({ review }: { review: ReviewDetail }) {
   const { t } = useT();
-  const sev = review.by_severity ?? {};
+  const st = review.stats;
   return (
     <section>
       <h2>{t("st.part.summary")}</h2>
-      <p>{t("st.printSummary", {
-        clauses: review.clause_total, conflicts: review.conflicts, missing: review.missing,
-        critical: sev.critical ?? 0, compliant: review.compliant,
+      <p>{t("rs.summary", {
+        clauses: st.clauses, issues: st.issues, conflict: st.clauses_conflict, missing: st.missing,
+        decided: st.issues_decided,
       })}</p>
     </section>
   );

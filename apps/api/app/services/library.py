@@ -460,3 +460,15 @@ async def search_library(
         if rows:
             return [Hit(sources[r.source_id], r.ord, r.path, r.snippet) for r in rows]
     return []
+
+
+async def law_for_source(session: AsyncSession, source: Source) -> tuple[Law, Source] | None:
+    """The library law a notebook source was copied from (same content key), with the library's
+    own copy, whose `created_at` is when the text was loaded into ZanNote (#364)."""
+    if not source.content_sha256:
+        return None
+    lib = (await _library_sources(session)).get(source.content_sha256)
+    if lib is None:
+        return None
+    law = next((x for x in await catalog(session) if law_sha(x) == source.content_sha256), None)
+    return (law, lib) if law else None

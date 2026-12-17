@@ -146,10 +146,12 @@ def report_docx(r: ReviewDetailOut, extras: ReportExtras | None = None) -> bytes
 
 
 def _summary_block(doc: object, r: ReviewDetailOut) -> None:
+    st = r.stats
     doc.add_paragraph(  # type: ignore[attr-defined]
-        f"Пунктов проверено: {r.clause_done} из {r.clause_total}. Противоречий: {r.conflicts}. "
-        f"Недостающих условий: {r.missing}. Соответствуют: {r.compliant}. "
-        f"Нет нормы: {r.not_covered}. Не проверено: {r.unchecked}."
+        f"Пунктов в договоре: {st.clauses}, проверено: {st.clauses_checked}. "
+        f"Пунктов с нарушением: {st.clauses_conflict}. Соответствуют: {st.clauses_compliant}. "
+        f"Нет нормы: {st.clauses_not_covered}. Недостающих условий: {st.missing}. "
+        f"Замечаний, требующих решения: {st.issues}, решено: {st.issues_decided}."
     )
     doc.add_paragraph(  # type: ignore[attr-defined]
         f"Режим: {r.mode}. Позиция: {r.perspective}. Тип договора: {r.contract_type or '—'}."

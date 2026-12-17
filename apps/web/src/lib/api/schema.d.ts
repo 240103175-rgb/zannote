@@ -679,6 +679,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/notebooks/{notebook_id}/chunks/{chunk_id}/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Chunk Context
+         * @description The article a citation points into, read from this notebook's own stored text.
+         */
+        get: operations["getChunkContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/notebooks/{notebook_id}/sources/{source_id}/file": {
         parameters: {
             query?: never;
@@ -1828,6 +1848,40 @@ export interface components {
             /** Checkout Url */
             checkout_url: string;
         };
+        /**
+         * ChunkContextOut
+         * @description The cited fragment inside its whole article, with where the text comes from (#364).
+         *     `added_at` is when it was added to this notebook and `law.meta.synced_at` when the text was
+         *     loaded into ZanNote: neither is the law's effective date (`law.meta.effective_on`).
+         */
+        ChunkContextOut: {
+            /**
+             * Chunk Id
+             * Format: uuid
+             */
+            chunk_id: string;
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Source Title */
+            source_title: string;
+            /** Source Uri */
+            source_uri: string | null;
+            /** Source Kind */
+            source_kind: string;
+            /**
+             * Added At
+             * Format: date-time
+             */
+            added_at: string;
+            /** Article */
+            article: string;
+            /** Fragments */
+            fragments: components["schemas"]["ContextFragment"][];
+            law?: components["schemas"]["ContextLaw"] | null;
+        };
         /** ChunkOut */
         ChunkOut: {
             /**
@@ -1984,6 +2038,37 @@ export interface components {
             summary: {
                 [key: string]: number;
             };
+        };
+        /** ContextFragment */
+        ContextFragment: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Path */
+            path: string;
+            /** Text */
+            text: string;
+            /** Cited */
+            cited: boolean;
+            /**
+             * Repealed
+             * @default false
+             */
+            repealed: boolean;
+            /** Amended On */
+            amended_on?: string | null;
+        };
+        /** ContextLaw */
+        ContextLaw: {
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            meta: components["schemas"]["LawMetaOut"];
         };
         /** DashboardOut */
         DashboardOut: {
@@ -2610,6 +2695,7 @@ export interface components {
             by_decision?: {
                 [key: string]: number;
             };
+            stats: components["schemas"]["ReviewStats"];
             /** Notebook Id */
             notebook_id?: string | null;
             /** Notebook Title */
@@ -2781,6 +2867,7 @@ export interface components {
             by_decision?: {
                 [key: string]: number;
             };
+            stats: components["schemas"]["ReviewStats"];
             /** Notebook Id */
             notebook_id?: string | null;
             /** Notebook Title */
@@ -2838,6 +2925,48 @@ export interface components {
             favorite?: boolean | null;
             /** Archived */
             archived?: boolean | null;
+        };
+        /**
+         * ReviewStats
+         * @description The review's counters, computed once on the server (#364); every screen reads these.
+         *
+         *     clause = a numbered clause of the contract; missing = a provision the contract lacks;
+         *     finding = clause findings + missing; issue = a finding that needs a decision (a risk
+         *     severity or a missing provision).
+         */
+        ReviewStats: {
+            /** Clauses */
+            clauses: number;
+            /** Clauses Checked */
+            clauses_checked: number;
+            /** Clauses Conflict */
+            clauses_conflict: number;
+            /** Clauses Compliant */
+            clauses_compliant: number;
+            /** Clauses Not Covered */
+            clauses_not_covered: number;
+            /** Clauses Unchecked */
+            clauses_unchecked: number;
+            /** Missing */
+            missing: number;
+            /** Findings */
+            findings: number;
+            /** Issues */
+            issues: number;
+            /** Issues Decided */
+            issues_decided: number;
+            /** Issues Open */
+            issues_open: number;
+            /** Critical */
+            critical: number;
+            /** By Severity */
+            by_severity: {
+                [key: string]: number;
+            };
+            /** By Decision */
+            by_decision: {
+                [key: string]: number;
+            };
         };
         /**
          * ReviewStatsOut
@@ -4704,6 +4833,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChunkOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    getChunkContext: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                notebook_id: string;
+                chunk_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChunkContextOut"];
                 };
             };
             /** @description Validation Error */

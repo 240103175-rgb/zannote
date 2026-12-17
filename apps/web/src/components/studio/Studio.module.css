@@ -53,7 +53,7 @@
 
 /* overview */
 .overview { background: var(--sheet); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 12px; }
-.tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.tiles { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
 .tile {
   display: grid; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
   background: var(--canvas); color: var(--ink); font: inherit; cursor: pointer;
@@ -338,3 +338,44 @@
   .paper { border: 0; box-shadow: none; padding: 0; }
 }
 .repealedNote { color: var(--breach); font-weight: 600; font-size: var(--t-sm); margin: 0; }
+
+/* #364 — the legal provision panel: the whole article, the cited paragraph marked in the brand's
+   soft emerald (not a yellow marker), its own scroll box the reader can resize */
+.law { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-left: 3px solid var(--marker-edge); border-radius: 10px; background: var(--sheet); }
+.law[data-open="false"] { gap: 0; }
+.lawHead { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lawToggle { display: inline-flex; gap: 6px; align-items: center; background: none; border: 0; padding: 2px 0; font: 600 var(--t-sm) var(--sans); color: var(--ink); cursor: pointer; white-space: nowrap; }
+.lawToggle:hover { color: var(--sky-ink); }
+.lawPath { flex: 1; min-width: 0; font-size: var(--t-xs, 12px); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lawSource { margin: 0; font-weight: 600; font-size: var(--t-sm); }
+.lawText {
+  display: grid; gap: 6px; height: 240px; min-height: 120px; max-height: 70vh; overflow: auto; resize: vertical;
+  padding: 10px 12px; border-radius: 8px; background: var(--canvas); border: 1px solid var(--line);
+  font-family: var(--serif); line-height: 1.65; font-size: 0.95rem;
+}
+.lawText:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
+.lawArticle { margin: 0 0 2px; font: 600 var(--t-sm) var(--sans); color: var(--sky-ink); }
+.lawFrag { position: relative; padding: 4px 8px; border-radius: 6px; border-left: 3px solid transparent; }
+.lawFrag p { margin: 0; white-space: pre-line; }
+.lawFrag[data-cited="true"] { background: var(--marker-soft); border-left-color: var(--marker-edge); color: var(--ink); }
+.lawFrag[data-repealed] { opacity: 0.7; }
+.lawCitedTag { display: inline-block; margin-bottom: 2px; font: 600 var(--t-xs, 12px) var(--sans); color: var(--sky-ink); }
+.lawMeta { margin: 0; display: grid; gap: 2px; font-size: var(--t-sm); }
+.lawMeta dt { font-weight: 600; margin-bottom: 2px; }
+.lawMeta dd { margin: 0; color: var(--muted); }
+
+/* #364 — compact decision controls */
+.decide { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.decideBtn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 5px 11px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--sheet); color: var(--ink);
+  font: 500 var(--t-sm) var(--sans); cursor: pointer; transition: border-color 150ms ease, background 150ms ease;
+}
+.decideBtn:hover:not(:disabled) { border-color: var(--sky); background: var(--sky-soft); }
+.decideBtn:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
+.decideBtn:disabled { opacity: 0.55; cursor: progress; }
+.decideBtn[data-main] { background: var(--desk); border-color: var(--desk); color: #fff; }
+.decideBtn[data-main]:hover:not(:disabled) { background: var(--sky-ink); border-color: var(--sky-ink); }
+.decideBtn[data-kind="reject"]:hover:not(:disabled) { border-color: var(--breach); background: var(--breach-soft); }
+.decideIcon { font-size: 0.95em; line-height: 1; }
+.decideBusy { font-size: var(--t-xs, 12px); color: var(--muted); }

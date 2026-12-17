@@ -118,7 +118,6 @@ export const studio2 = {
   "st.printBtn": ["Печать / сохранить в PDF", "Басып шығару / PDF-ке сақтау", "Print / save as PDF"],
   "st.printNote": ["В окне печати выберите «Сохранить как PDF».", "Басып шығару терезесінде «PDF ретінде сақтау» таңдаңыз.", "In the print dialog choose “Save as PDF”."],
   "st.reportTitle": ["Отчёт о проверке: {title}", "Тексеру есебі: {title}", "Review report: {title}"],
-  "st.printSummary": ["Пунктов: {clauses}. Противоречий: {conflicts}, из них критичных: {critical}. Отсутствующих условий: {missing}. Соответствуют: {compliant}.", "Тармақтар: {clauses}. Қайшылықтар: {conflicts}, оның ішінде сыни: {critical}. Жетіспейтін талаптар: {missing}. Сәйкес: {compliant}.", "Clauses: {clauses}. Conflicts: {conflicts}, critical: {critical}. Missing provisions: {missing}. Compliant: {compliant}."],
 
   // comparison
   "st.cmpTitle": ["Сравнение договоров", "Шарттарды салыстыру", "Contract comparison"],

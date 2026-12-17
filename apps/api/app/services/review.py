@@ -50,7 +50,7 @@ from app.schemas import (
     ReviewOut,
     SentenceOut,
 )
-from app.services import contract_math, quota, studio, workspace
+from app.services import contract_math, quota, review_stats, studio, workspace
 from app.services.answering import validate_citations
 from app.services.clauses import Clause, split_contract
 from app.services.contract_intel import classify, is_risky, language_of, missing_topics
@@ -620,16 +620,8 @@ Counts = dict[str, Any]
 
 
 def _tally(c: Counts, f: Any) -> None:
-    """Fold one finding (row or ORM object) into a review's counters."""
-    if f.kind == "missing":
-        c["missing"] = c.get("missing", 0) + 1
-    else:
-        c[f.verdict.value] = c.get(f.verdict.value, 0) + 1
-    sev, dec = c.setdefault("sev", {}), c.setdefault("dec", {})
-    if f.severity:
-        sev[f.severity] = sev.get(f.severity, 0) + 1
-    d = f.decision or "open"
-    dec[d] = dec.get(d, 0) + 1
+    """Fold one finding (row or ORM object) into a review's counters (#364: one rule)."""
+    review_stats.tally(c, f)
 
 
 async def _counts(session: AsyncSession, review_ids: list[uuid.UUID]) -> dict[uuid.UUID, Counts]:
@@ -673,6 +665,7 @@ def _summary(review: ContractReview, title: str, counts: Counts, **extra: Any) -
         "missing": counts.get("missing", 0),
         "by_severity": counts.get("sev", {}),
         "by_decision": counts.get("dec", {}),
+        "stats": review_stats.stats(counts, review.clause_total),
         "error": review.error,
         "created_at": review.created_at,
         "finished_at": review.finished_at,

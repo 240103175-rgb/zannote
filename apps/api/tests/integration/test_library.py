@@ -67,6 +67,15 @@ async def test_library_seed_add_and_ask(client: Any, monkeypatch: Any) -> None:
     body = ans.json()
     assert body["status"] == "ok"
     assert any("Статья 52" in c["path"] for s in body["sentences"] for c in s["citations"])
+    # #364: the citation opens its article with the library's provenance; the import date is
+    # `synced_at`, the effective date stays empty until an admin fills it from the official source
+    cite = next(c for s in body["sentences"] for c in s["citations"] if "Статья 52" in c["path"])
+    r = await client.get(f"/v1/notebooks/{nb}/chunks/{cite['chunk_id']}/context", headers=h)
+    assert r.status_code == 200, r.text
+    law = r.json()["law"]
+    assert law["slug"] == "labor-code" and law["url"].startswith("https://adilet.zan.kz/")
+    assert law["meta"]["synced_at"] and law["meta"]["effective_on"] is None
+    assert law["meta"]["legal_status"] == "unknown"
 
 
 async def test_library_add_requires_membership(client: Any) -> None:

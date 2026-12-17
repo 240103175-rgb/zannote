@@ -16,13 +16,13 @@ describe("dashboard", () => {
       finding_id: "f1", review_id: "r1", notebook_id: "nb", notebook_title: "Кадры",
       source_title: "Договор", path: "1 > п. 1.1", verdict: "conflict",
     };
-    expect(attentionHref(a)).toBe("/app/n/nb?tab=review&review=r1&show=conflict&status=open&finding=f1");
+    expect(attentionHref(a)).toBe("/app/n/nb/review/r1?finding=f1");
   });
 
   it("links activity to the answer, the review or the notebook", () => {
     expect(activityHref(act("question", "a1"))).toBe("/app/n/nb?answer=a1");
     expect(activityHref(act("question"))).toBe("/app/n/nb");
-    expect(activityHref(act("review"))).toBe("/app/n/nb?tab=review&review=x1");
+    expect(activityHref(act("review"))).toBe("/app/n/nb/review/x1");
     expect(activityHref(act("source"))).toBe("/app/n/nb");
   });
 

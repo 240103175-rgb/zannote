@@ -7,10 +7,13 @@ export type ReviewRow = {
   status: string;
   by_severity?: Record<string, number>;
   by_decision?: Record<string, number>;
+  /** #364: the server's counters; preferred over counting here */
+  stats?: { issues: number; issues_decided: number; critical: number };
 };
 export type ReviewSort = "date" | "name" | "risk" | "progress";
 
 export function contractRisk(r: ReviewRow): { risks: number; critical: number } {
+  if (r.stats) return { risks: r.stats.issues, critical: r.stats.critical };
   const sev = r.by_severity ?? {};
   const risks = ["critical", "high", "medium", "low"].reduce((n, k) => n + (sev[k] ?? 0), 0);
   return { risks, critical: sev.critical ?? 0 };
@@ -18,6 +21,7 @@ export function contractRisk(r: ReviewRow): { risks: number; critical: number } 
 
 /** Share of findings with a decision; null when there is nothing to decide. */
 export function decidedShare(r: ReviewRow): number | null {
+  if (r.stats) return r.stats.issues ? r.stats.issues_decided / r.stats.issues : null;
   const dec = r.by_decision ?? {};
   const all = Object.values(dec).reduce((a, b) => a + b, 0);
   return all ? (all - (dec.open ?? 0)) / all : null;

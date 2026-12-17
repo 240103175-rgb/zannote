@@ -1393,6 +1393,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/chunks/{chunk_id}/context:
+    get:
+      tags:
+      - sources
+      summary: Get Chunk Context
+      description: The article a citation points into, read from this notebook's own stored text.
+      operationId: getChunkContext
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: chunk_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Chunk Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChunkContextOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/notebooks/{notebook_id}/sources/{source_id}/file:
     get:
       tags:
@@ -4081,6 +4124,59 @@ components:
       required:
       - checkout_url
       title: CheckoutOut
+    ChunkContextOut:
+      properties:
+        chunk_id:
+          type: string
+          format: uuid
+          title: Chunk Id
+        source_id:
+          type: string
+          format: uuid
+          title: Source Id
+        source_title:
+          type: string
+          title: Source Title
+        source_uri:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source Uri
+        source_kind:
+          type: string
+          title: Source Kind
+        added_at:
+          type: string
+          format: date-time
+          title: Added At
+        article:
+          type: string
+          title: Article
+        fragments:
+          items:
+            $ref: '#/components/schemas/ContextFragment'
+          type: array
+          title: Fragments
+        law:
+          anyOf:
+          - $ref: '#/components/schemas/ContextLaw'
+          - type: 'null'
+      type: object
+      required:
+      - chunk_id
+      - source_id
+      - source_title
+      - source_uri
+      - source_kind
+      - added_at
+      - article
+      - fragments
+      title: ChunkContextOut
+      description: 'The cited fragment inside its whole article, with where the text comes from (#364).
+
+        `added_at` is when it was added to this notebook and `law.meta.synced_at` when the text was
+
+        loaded into ZanNote: neither is the law''s effective date (`law.meta.effective_on`).'
     ChunkOut:
       properties:
         id:
@@ -4386,6 +4482,58 @@ components:
       - clauses
       - summary
       title: CompareOut
+    ContextFragment:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        path:
+          type: string
+          title: Path
+        text:
+          type: string
+          title: Text
+        cited:
+          type: boolean
+          title: Cited
+        repealed:
+          type: boolean
+          title: Repealed
+          default: false
+        amended_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Amended On
+      type: object
+      required:
+      - id
+      - path
+      - text
+      - cited
+      title: ContextFragment
+    ContextLaw:
+      properties:
+        slug:
+          type: string
+          title: Slug
+        title:
+          type: string
+          title: Title
+        url:
+          type: string
+          title: Url
+        meta:
+          $ref: '#/components/schemas/LawMetaOut'
+      type: object
+      required:
+      - slug
+      - title
+      - url
+      - meta
+      title: ContextLaw
     DashboardOut:
       properties:
         notebooks:
@@ -5522,6 +5670,8 @@ components:
             type: integer
           type: object
           title: By Decision
+        stats:
+          $ref: '#/components/schemas/ReviewStats'
         notebook_id:
           anyOf:
           - type: string
@@ -5597,6 +5747,7 @@ components:
       - clause_done
       - truncated
       - created_at
+      - stats
       - findings
       title: ReviewDetailOut
     ReviewIn:
@@ -5799,6 +5950,8 @@ components:
             type: integer
           type: object
           title: By Decision
+        stats:
+          $ref: '#/components/schemas/ReviewStats'
         notebook_id:
           anyOf:
           - type: string
@@ -5869,6 +6022,7 @@ components:
       - clause_done
       - truncated
       - created_at
+      - stats
       title: ReviewOut
       description: Summary of a contract review; `clause_done / clause_total` drives the progress bar.
     ReviewPatch:
@@ -5911,6 +6065,79 @@ components:
       description: 'Correct the detected contract type, rename the review, star or archive it (#352).
 
         A field left out stays as it is; `title: ""` goes back to the document''s own title.'
+    ReviewStats:
+      properties:
+        clauses:
+          type: integer
+          title: Clauses
+        clauses_checked:
+          type: integer
+          title: Clauses Checked
+        clauses_conflict:
+          type: integer
+          title: Clauses Conflict
+        clauses_compliant:
+          type: integer
+          title: Clauses Compliant
+        clauses_not_covered:
+          type: integer
+          title: Clauses Not Covered
+        clauses_unchecked:
+          type: integer
+          title: Clauses Unchecked
+        missing:
+          type: integer
+          title: Missing
+        findings:
+          type: integer
+          title: Findings
+        issues:
+          type: integer
+          title: Issues
+        issues_decided:
+          type: integer
+          title: Issues Decided
+        issues_open:
+          type: integer
+          title: Issues Open
+        critical:
+          type: integer
+          title: Critical
+        by_severity:
+          additionalProperties:
+            type: integer
+          type: object
+          title: By Severity
+        by_decision:
+          additionalProperties:
+            type: integer
+          type: object
+          title: By Decision
+      type: object
+      required:
+      - clauses
+      - clauses_checked
+      - clauses_conflict
+      - clauses_compliant
+      - clauses_not_covered
+      - clauses_unchecked
+      - missing
+      - findings
+      - issues
+      - issues_decided
+      - issues_open
+      - critical
+      - by_severity
+      - by_decision
+      title: ReviewStats
+      description: 'The review''s counters, computed once on the server (#364); every screen reads these.
+
+
+        clause = a numbered clause of the contract; missing = a provision the contract lacks;
+
+        finding = clause findings + missing; issue = a finding that needs a decision (a risk
+
+        severity or a missing provision).'
     ReviewStatsOut:
       properties:
         days:

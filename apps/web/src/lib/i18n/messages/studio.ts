@@ -62,12 +62,12 @@ export const studio = {
   "st.stage.failed": ["Проверка не завершилась", "Тексеру аяқталмады", "The review did not finish"],
 
   // overview
-  "st.ovIssues": ["Проблемы", "Мәселелер", "Issues"],
+  "st.ovIssues": ["Замечания", "Ескертулер", "Issues"],
   "st.ovCritical": ["Критичные", "Сыни", "Critical"],
-  "st.ovMissing": ["Нет условий", "Талаптар жоқ", "Missing"],
-  "st.ovCompliant": ["Соответствуют", "Сәйкес", "Compliant"],
-  "st.ovNoNorm": ["Нет нормы", "Норма жоқ", "No norm"],
-  "st.ovUnchecked": ["Не проверены", "Тексерілмеген", "Not checked"],
+  "st.ovMissing": ["Отсутствующие условия", "Жетіспейтін талаптар", "Missing provisions"],
+  "st.ovCompliant": ["Пункты соответствуют", "Сәйкес тармақтар", "Compliant clauses"],
+  "st.ovNoNorm": ["Пункты без нормы", "Нормасыз тармақтар", "Clauses with no norm"],
+  "st.ovUnchecked": ["Пункты не проверены", "Тексерілмеген тармақтар", "Clauses not checked"],
   "st.ovDecided": ["Решено {done} из {total}", "{total} ішінен {done} шешілді", "{done} of {total} decided"],
   "st.ovRisk": ["Распределение рисков", "Тәуекелдердің бөлінуі", "Risk distribution"],
 

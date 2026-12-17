@@ -50,7 +50,7 @@ const GROUP: Record<Hit["kind"], Group> = {
 /** Where a result opens: a question scrolls the notebook to its answer, a review opens itself. */
 export function hrefFor(h: Hit): string {
   const nb = `/app/n/${h.notebook_id}`;
-  if (h.kind === "review") return `${nb}?tab=review&review=${h.id}`;
+  if (h.kind === "review") return `${nb}/review/${h.id}`;
   if (h.kind === "question" && h.answer_id) return `${nb}?answer=${h.answer_id}`;
   return nb;
 }

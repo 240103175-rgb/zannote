@@ -3,13 +3,16 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import uuid
+from datetime import date, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, Response, UploadFile, status
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import SessionDep, UserDep, require_role
+from app.api.routes.library import LawMetaOut, law_meta_out
 from app.core.config import get_settings
 from app.core.ratelimit import enforce
 from app.integrations.fetcher import is_adilet
@@ -23,8 +26,9 @@ from app.schemas import (
     SourceTextIn,
     SourceUrlIn,
 )
-from app.services import docx_preview
+from app.services import citation_context, docx_preview, library
 from app.services.ingestion import parse_docx, parse_pdf, sha256_text
+from app.services.law_meta import article_meta
 from app.workers.queue import enqueue_ingest
 
 router = APIRouter(prefix="/v1/notebooks/{notebook_id}", tags=["sources"])
@@ -209,6 +213,85 @@ async def get_chunk(
     if chunk is None or chunk.notebook_id != notebook_id:  # IDOR guard
         raise HTTPException(status.HTTP_404_NOT_FOUND, "chunk_not_found")
     return ChunkOut.model_validate(chunk)
+
+
+class ContextFragment(BaseModel):
+    id: uuid.UUID
+    path: str
+    text: str
+    cited: bool
+    repealed: bool = False
+    amended_on: date | None = None
+
+
+class ContextLaw(BaseModel):
+    slug: str
+    title: str
+    url: str
+    meta: LawMetaOut
+
+
+class ChunkContextOut(BaseModel):
+    """The cited fragment inside its whole article, with where the text comes from (#364).
+    `added_at` is when it was added to this notebook and `law.meta.synced_at` when the text was
+    loaded into ZanNote: neither is the law's effective date (`law.meta.effective_on`)."""
+
+    chunk_id: uuid.UUID
+    source_id: uuid.UUID
+    source_title: str
+    source_uri: str | None
+    source_kind: str
+    added_at: datetime
+    article: str
+    fragments: list[ContextFragment]
+    law: ContextLaw | None = None
+
+
+@router.get(
+    "/chunks/{chunk_id}/context", response_model=ChunkContextOut, operation_id="getChunkContext"
+)
+async def get_chunk_context(
+    notebook_id: uuid.UUID, chunk_id: uuid.UUID, user: UserDep, session: SessionDep
+) -> ChunkContextOut:
+    """The article a citation points into, read from this notebook's own stored text."""
+    await require_role(session, notebook_id, user, Role.viewer)
+    chunk = await session.get(Chunk, chunk_id)
+    if chunk is None or chunk.notebook_id != notebook_id:  # IDOR guard
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "chunk_not_found")
+    source = await session.get(Source, chunk.source_id)
+    if source is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "chunk_not_found")
+    ctx = await citation_context.article_of(session, chunk)
+    fragments = []
+    for c in ctx.fragments:
+        m = article_meta(c.text, c.path)
+        fragments.append(
+            ContextFragment(
+                id=c.id,
+                path=c.path,
+                text=c.text,
+                cited=c.id == chunk.id,
+                repealed=m.repealed,
+                amended_on=m.amended_on,
+            )
+        )
+    law = None
+    found = await library.law_for_source(session, source)
+    if found is not None:
+        lw, lib = found
+        meta = law_meta_out(await library.meta_row(session, lw.slug), synced_at=lib.created_at)
+        law = ContextLaw(slug=lw.slug, title=lw.title, url=lw.url, meta=meta)
+    return ChunkContextOut(
+        chunk_id=chunk.id,
+        source_id=source.id,
+        source_title=source.title,
+        source_uri=source.uri,
+        source_kind=source.kind.value,
+        added_at=source.created_at,
+        article=ctx.article,
+        fragments=fragments,
+        law=law,
+    )
 
 
 @router.get(

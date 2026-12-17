@@ -8,6 +8,7 @@ import { landing } from "./messages/landing";
 import { library } from "./messages/library";
 import { studio } from "./messages/studio";
 import { studio2 } from "./messages/studio2";
+import { review3 } from "./messages/review3";
 import { workspace } from "./messages/workspace";
 
 export type Entry = readonly [ru: string, kk: string, en: string];
@@ -23,4 +24,5 @@ export const MESSAGES = {
   ...workspace,
   ...studio,
   ...studio2,
+  ...review3,
 } as const satisfies Record<string, Entry>;

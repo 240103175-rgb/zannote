@@ -15,8 +15,12 @@
   --sky: #2b7a5e;        /* emerald for fills, focus, decoration */
   --sky-ink: #18543e;    /* rich emerald for text and links (8.9:1) */
   --sky-soft: #ddede5;   /* soft mint */
-  --marker: #ffe45c;     /* highlighter on the supporting norm */
-  --marker-soft: #fff3b0; /* a whole highlighted block (an article opened by a link): text stays --ink */
+  /* #364: the highlighter on the supporting norm is a soft emerald, not a yellow marker: calm,
+     on-brand, and the text on it keeps at least 7:1 contrast in both themes */
+  --marker: #c9e8d8;     /* highlighter on the supporting norm */
+  --marker-soft: #e9f5ee; /* a whole highlighted block (an article opened by a link): text stays --ink */
+  --marker-ink: #0f2a1f;  /* text on the highlighter */
+  --marker-edge: #2b7a5e; /* the rule beside a highlighted block */
   --breach: #c81e2c;     /* the red pen: a clause that contradicts the law */
   --breach-soft: #fbe9ec;
   --ok: #0f7a55;
@@ -72,7 +76,7 @@
 :root[data-theme="dark"] {
   --canvas: #08120f; --sheet: #0f1c17; --ink: #e6ece8; --muted: #97a9a0; --line: #22332c;
   --desk: #1d6a50; --sky: #3fae8f; --sky-ink: #8fd4b9; --sky-soft: #133127;
-  --marker: #ffe45c; --marker-soft: #3b3415; --breach: #ff6b74; --breach-soft: #3a1e22; --ok: #5fd0a2; --ok-soft: #173329;
+  --marker: #2f6b52; --marker-soft: #17302a; --marker-ink: #eef8f2; --marker-edge: #5fd0a2; --breach: #ff6b74; --breach-soft: #3a1e22; --ok: #5fd0a2; --ok-soft: #173329;
   --header-bg: rgba(8, 18, 15, 0.85); --track: #1b2b25; --chip: #172722; --shimmer: #2a3d36;
     --page: #08120f; --stamp-ink: #8fa8f0;
   --shadow-sheet: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -12px rgba(0, 0, 0, 0.6);
@@ -82,7 +86,7 @@
   :root:not([data-theme="light"]) {
     --canvas: #08120f; --sheet: #0f1c17; --ink: #e6ece8; --muted: #97a9a0; --line: #22332c;
     --desk: #1d6a50; --sky: #3fae8f; --sky-ink: #8fd4b9; --sky-soft: #133127;
-    --marker: #ffe45c; --marker-soft: #3b3415; --breach: #ff6b74; --breach-soft: #3a1e22; --ok: #5fd0a2; --ok-soft: #173329;
+    --marker: #2f6b52; --marker-soft: #17302a; --marker-ink: #eef8f2; --marker-edge: #5fd0a2; --breach: #ff6b74; --breach-soft: #3a1e22; --ok: #5fd0a2; --ok-soft: #173329;
     --header-bg: rgba(8, 18, 15, 0.85); --track: #1b2b25; --chip: #172722; --shimmer: #2a3d36;
     --page: #08120f; --stamp-ink: #8fa8f0;
     --shadow-sheet: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -12px rgba(0, 0, 0, 0.6);
@@ -157,7 +161,7 @@ label { font-size: var(--t-sm); color: var(--graphite); display: block; margin-b
 /* The signature element: a cited span under a highlighter */
 mark.cited {
   background: linear-gradient(transparent 12%, var(--marker) 12%, var(--marker) 88%, transparent 88%);
-  color: #15233f; /* the highlighter stays yellow, so its text stays dark in both themes */ padding: 0 2px;
+  color: var(--marker-ink); padding: 0 2px; border-radius: 2px;
   -webkit-box-decoration-break: clone; box-decoration-break: clone; /* each wrapped line gets its own marker */
 }
 

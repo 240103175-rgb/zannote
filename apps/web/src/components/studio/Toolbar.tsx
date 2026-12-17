@@ -9,7 +9,7 @@ import type { Key } from "@/lib/i18n/core";
 import { toast } from "@/lib/toast";
 import { MoreMenu } from "@/components/MoreMenu";
 import { Crumbs } from "@/components/Crumbs";
-import { heat, overall, progress, RISKS, severityCounts, sevOf, type Severity } from "@/lib/studio";
+import { heat, overall, RISKS, type Severity } from "@/lib/studio";
 import { Dialog } from "@/components/Dialog";
 import type { Ctx } from "./Studio";
 import { VIEWS, type View } from "./DocView";
@@ -216,7 +216,7 @@ export function Toolbar({ ctx, view, setView, draft, rev }: {
       <div className={styles.titleRow}>
         <Crumbs testId="studio-crumbs" fallback={`/app/n/${ctx.notebookId}?tab=review&review=${r.id}`} trail={[
           { href: "/app", label: t("crumb.home") },
-          { href: `/app/n/${ctx.notebookId}?tab=review&review=${r.id}`, label: ctx.notebookTitle ?? t("crumb.notebook") },
+          { href: `/app/n/${ctx.notebookId}?tab=review`, label: ctx.notebookTitle ?? t("crumb.notebook") },
           { label: t("st.title") },
         ]} />
         <Title ctx={ctx} />
@@ -318,16 +318,17 @@ export function Overview({ ctx, findings, onPick }: {
     const key = review.error === "cancelled" ? "st.stage.cancelled" : "st.stage.failed";
     return <section className={styles.overview} data-testid="studio-failed"><h2 className={styles.failed}>{t(key)}</h2></section>;
   }
-  const sev = severityCounts(findings);
-  const issues = RISKS.reduce((n, s) => n + sev[s], 0);
-  const { decided, total } = progress(findings);
+  // #364: every number here is the server's `stats`, the same object every other screen reads
+  const st = review.stats;
+  const sev = st.by_severity as Record<Severity, number>;
   const tiles: { key: Key; n: number; pick?: "risks" | Severity; tone?: string; id: string }[] = [
-    { key: "st.ovIssues", n: issues, pick: "risks", tone: "risk", id: "issues" },
-    { key: "st.ovCritical", n: sev.critical, pick: "critical", tone: "critical", id: "critical" },
-    { key: "st.ovMissing", n: review.missing, id: "missing" },
-    { key: "st.ovCompliant", n: review.compliant, pick: "none", tone: "ok", id: "compliant" },
-    { key: "st.ovNoNorm", n: review.not_covered, pick: "info", id: "nonorm" },
-    { key: "st.ovUnchecked", n: review.unchecked, pick: "verify", id: "unchecked" },
+    { key: "st.ovIssues", n: st.issues, pick: "risks", tone: "risk", id: "issues" },
+    { key: "st.ovCritical", n: st.critical, pick: "critical", tone: "critical", id: "critical" },
+    { key: "rs.ovConflict", n: st.clauses_conflict, id: "conflict" },
+    { key: "st.ovMissing", n: st.missing, id: "missing" },
+    { key: "st.ovCompliant", n: st.clauses_compliant, pick: "none", tone: "ok", id: "compliant" },
+    { key: "st.ovNoNorm", n: st.clauses_not_covered, pick: "info", id: "nonorm" },
+    { key: "st.ovUnchecked", n: st.clauses_unchecked, pick: "verify", id: "unchecked" },
   ];
   return (
     <section className={styles.overview} data-testid="studio-overview" data-print="hide">
@@ -342,10 +343,13 @@ export function Overview({ ctx, findings, onPick }: {
       </div>
       <div className={styles.riskRow}>
         <div className={styles.riskBar} role="img" aria-label={`${t("st.ovRisk")}: ${RISKS.map((s) => `${t(`st.sev.${s}` as Key)} ${sev[s]}`).join(", ")}`}>
-          {issues > 0 && RISKS.map((s) => sev[s] > 0 && <span key={s} data-sev={s} style={{ flexGrow: sev[s] }} />)}
+          {st.issues > 0 && RISKS.map((s) => sev[s] > 0 && <span key={s} data-sev={s} style={{ flexGrow: sev[s] }} />)}
         </div>
-        <span className={styles.decided} data-testid="studio-decided">{t("st.ovDecided", { done: decided, total })}</span>
+        <span className={styles.decided} data-testid="studio-decided">{t("st.ovDecided", { done: st.issues_decided, total: st.issues })}</span>
       </div>
+      <p className={styles.small} data-testid="studio-legend">
+        {t("rs.legend", { clauses: st.clauses, checked: st.clauses_checked, findings: st.findings })}
+      </p>
       <Facts review={review} findings={findings} />
       <Heatmap ctx={ctx} findings={findings} />
     </section>
@@ -357,19 +361,18 @@ const LANG: Record<string, Key> = { ru: "st.lang.ru", kk: "st.lang.kk", mixed: "
 /** Facts about the document and the review, each from the stored review, with the rule shown. */
 function Facts({ review, findings }: { review: ReviewDetail; findings: Finding[] }) {
   const { t } = useT();
-  const dec = review.by_decision ?? {};
+  const st = review.stats;
+  const dec = st.by_decision;
   const level = overall(findings);
-  const clauses = findings.filter((f) => f.kind !== "missing").length;
-  const unresolved = findings.filter((f) => (RISKS.includes(sevOf(f)) || f.kind === "missing") && f.decision === "open").length;
   return (
     <dl className={styles.facts} data-testid="studio-facts">
       <div><dt>{t("st.ovOverall")}</dt><dd data-level={level} data-testid="studio-overall">{t(`st.overall.${level}` as Key)}</dd></div>
       <div><dt>{t("st.ovJurisdiction")}</dt><dd>{t("st.kz")}</dd></div>
       {review.language && <div><dt>{t("st.ovLanguage")}</dt><dd>{t(LANG[review.language]!)}</dd></div>}
-      <div><dt>{t("st.ovClauses")}</dt><dd>{clauses}{review.truncated ? "+" : ""}</dd></div>
+      <div><dt>{t("st.ovClauses")}</dt><dd data-testid="studio-clauses">{st.clauses}{review.truncated ? "+" : ""}</dd></div>
       <div><dt>{t("st.ovAccepted")}</dt><dd>{(dec.accepted ?? 0) + (dec.edited ?? 0)}</dd></div>
       <div><dt>{t("st.ovRejected")}</dt><dd>{dec.dismissed ?? 0}</dd></div>
-      <div><dt>{t("st.ovUnresolved")}</dt><dd data-testid="studio-unresolved">{unresolved}</dd></div>
+      <div><dt>{t("st.ovUnresolved")}</dt><dd data-testid="studio-unresolved">{st.issues_open}</dd></div>
       <p className={styles.small}>{t("st.overallRule")} {review.type_set_by_user ? t("st.typeByUserRule") : t("st.typeRule")}</p>
     </dl>
   );

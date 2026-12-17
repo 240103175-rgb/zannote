@@ -152,8 +152,7 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
             </>
           ) : (
             <div className={styles.thread}>
-              <ReviewPanel notebookId={id} sources={sources} canEdit={canEdit} selected={selected}
-                onSelect={setSelected} reviewId={reviewId}
+              <ReviewPanel notebookId={id} sources={sources} canEdit={canEdit} reviewId={reviewId}
                 onReviewChange={(r) => { setReviewId(r); switchTab("review", r); }}
                 onSourcesChanged={loadSources} prefer={prefer} />
             </div>
