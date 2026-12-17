@@ -8,7 +8,7 @@ config:
   # the allow-listed relay in infra/gemini-proxy (no key stored there; ours passes through).
   ZN_GEMINI_BASE_URL: https://zannote-gemin.g4256wsyt2.workers.dev/v1beta
   # accounts allowed into /app/admin (#265): account ids, comma-separated
-  ZN_ADMINS: af94353f-2480-40a9-b313-c8921d1ada94
+  ZN_ADMINS: af94353f-2480-40a9-b313-c8921d1ada94,721afe52-f825-4711-93b6-66a45b20f2e3
   # payments (#309): Polar sandbox — real checkout pages, test card only, no money moves.
   # Product ids are not secret; the access token and webhook secret come from Lockbox.
   ZN_POLAR_MODE: sandbox
