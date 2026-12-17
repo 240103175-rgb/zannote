@@ -24,8 +24,8 @@ produced. Fill the column as you use each skill; never pre-fill it.
 | 10 | `systematic-debugging` | obra/superpowers @22f0b46 | Root-causing failures in QA loop | `dev` node retries | |
 | 11 | `semgrep` | [trailofbits/skills](https://github.com/trailofbits/skills) @c8b8821 | SAST rules + triage | CI `security` job, red-team node | |
 | 12 | `differential-review` | trailofbits/skills @c8b8821 | Security review of a diff | Red-team node | |
-| 13 | `supply-chain-risk-auditor` | trailofbits/skills @c8b8821 | Dependency risk review | Monthly dependency PR | |
-| 14 | `terraform-style-guide` | [hashicorp/agent-skills](https://github.com/hashicorp/agent-skills) @5e30fa5 | HCL conventions | `infra/terraform` | |
+| 13 | `supply-chain-risk-auditor` | trailofbits/skills @c8b8821 | Dependency risk review | Monthly dependency PR | `docs/qa/skills-evidence/` (17.12 run on api + web, #425; advisory coverage limited by network, stated) |
+| 14 | `terraform-style-guide` | [hashicorp/agent-skills](https://github.com/hashicorp/agent-skills) @5e30fa5 | HCL conventions | `infra/terraform` | `docs/qa/skills-evidence/README.md` (17.12 checklist, #425 → 15 missing descriptions added; renames and lock file listed, not done) |
 | 15 | `terraform-test` | hashicorp/agent-skills @5e30fa5 | `terraform test` for modules | `infra/terraform/tests` | |
 | 16 | `terraform-skill` | [antonbabenko/terraform-skill](https://github.com/antonbabenko/terraform-skill) @f5a1959 | Module structure, state, CI | `infra/terraform` | |
 | 17 | `otel-instrumentation` | [dash0hq/agent-skills](https://github.com/dash0hq/agent-skills) @845df26 | Spans, metrics, log correlation | `apps/api/app/core/telemetry.py` | |
