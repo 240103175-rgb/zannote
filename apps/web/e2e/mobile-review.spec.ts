@@ -29,6 +29,7 @@ test("on a phone a tapped citation shows the cited paragraph and closing keeps t
   await page.getByTestId("review-start").click();
   // #364: the finished review opens the studio; on a phone the inspector is its own pane
   await expect(page).toHaveURL(/\/review\//, { timeout: 25_000 });
+  await expect(page.getByTestId("studio")).toHaveAttribute("data-status", "done");
   if (await page.getByTestId("studio-pane-list").isVisible()) await page.getByTestId("studio-pane-list").click();
   await page.getByTestId("studio-item").filter({ hasText: "48 часов" }).click();
   const cite = page.getByTestId("studio-cite").first();

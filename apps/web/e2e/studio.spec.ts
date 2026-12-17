@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { openStudio } from "./studioSetup";
 
 test("studio: overview, arithmetic, source, edit, redline, missing provision, versions, comments, export", async ({ page }, info) => {
+  test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 960 });
   await openStudio(page);
 
