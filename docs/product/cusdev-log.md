@@ -6,7 +6,7 @@ One block per interview, written within 2 hours of the call. Keep raw notes/reco
 | ID | Date | Persona (role, company size, city) | Channel | Last-time story (1 line) | Time lost / week | Current tools & spend | Tried AI? Result | Key quote (verbatim) | Commitment | Interviewer |
 |---|---|---|---|---|---|---|---|---|---|---|
 | P01 | 2026-12-17 | Accountant; handles every contract behind outgoing payments; company size and city not asked | Telegram, written answers (Kazakh) | Checked a contract today, for a training course for accountants and finance staff: deadlines, amount and the course programme | not asked; this contract took about 30 min | Reads it herself, then passes it to a lawyer, who puts it in order; cost not stated | not stated | «Өзім оқып шықтым, және заңгерге тапсырдым. Заңгер реттеп береді» (I read it myself and gave it to the lawyer. The lawyer sorts it out.) | 0 (did not understand the referral question) | T1mleR |
-| P02 | | | | | | | | | | |
+| P02 | 2026-12-17 | Commercial director; contracts for equipment and premises rental, subcontracting, procurement; company size and city not stated | Google Meet, 3 min recorded (Kazakh, Russian) | No specific last contract named. Usual path: contract specialist checks details and risks, then he does, then the CEO; a lawyer also takes part | "takes very long", no number | In-house lawyer and contract specialist, own standard template; cost not stated | Uses AI to translate, not to check clauses | «Өте көп алады» (It takes very long) | 0 (none in the recording) | T1mleR |
 | P03 | | | | | | | | | | |
 | P04 | | | | | | | | | | |
 | P05 | | | | | | | | | | |
@@ -25,8 +25,8 @@ Commitment scale: 0 none / compliment · 1 follow-up call booked · 2 intro to c
 3 used it on own documents · 4 LOI · 5 paid deposit.
 
 ## Status on 17.12.2026, 23:40 (UTC+5)
-- **Logged with answers: 1 of 15** (P01).
-- **Video calls held by T1mleR, answers not written up yet:** 6 calls have a screenshot and 2 a recording.
+- **Logged with answers: 2 of 15** (P01, P02). Detailed notes in Russian: [cusdev-notes-ru.md](cusdev-notes-ru.md).
+- **Video calls held by T1mleR, answers not written up yet:** 6 calls have a screenshot and 1 a short recording.
   They are not counted above, because this log counts an interview only with the person's answers.
 - A lawyer contacted on Telegram answered no questions but introduced P01 (commitment 2, an intro).
 - Faces, names and meeting codes are covered in the screenshots below. The originals and the two
