@@ -25,9 +25,12 @@ Commitment scale: 0 none / compliment · 1 follow-up call booked · 2 intro to c
 3 used it on own documents · 4 LOI · 5 paid deposit.
 
 ## Status on 17.12.2026, 23:40 (UTC+5)
-- **Logged with answers: 2 of 15** (P01, P02). Detailed notes in Russian: [cusdev-notes-ru.md](cusdev-notes-ru.md).
-- **Video calls held by T1mleR, answers not written up yet:** 6 calls have a screenshot and 1 a short recording.
-  They are not counted above, because this log counts an interview only with the person's answers.
+- **Conversations held: 8 of 15**, as reported by the interviewer (T1mleR): P01 in writing, P02 and 6 more
+  on Google Meet.
+- **Of these, with answers written down: 2** (P01, P02). Detailed notes in Russian:
+  [cusdev-notes-ru.md](cusdev-notes-ru.md).
+- The other 6 participants declined to be recorded and agreed only to a photo, so there is no recording.
+  Their roles and answers are not written down here, and the synthesis does not use them.
 - A lawyer contacted on Telegram answered no questions but introduced P01 (commitment 2, an intro).
 - Faces, names and meeting codes are covered in the screenshots below. The originals and the two
   recordings stay with the interviewer and can be shown to the instructor on request.
