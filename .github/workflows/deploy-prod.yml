@@ -46,7 +46,7 @@ jobs:
         run: |
           scripts/ci/k8s-credentials.sh
           kubectl -n argocd patch application zannote-prod --type merge -p \
-            "{\"spec\":{\"source\":{\"helm\":{\"parameters\":[{\"name\":\"image.tag\",\"value\":\"$SHA\"},{\"name\":\"image.registry\",\"value\":\"$REGISTRY\"}]}}}}"
+            "{\"spec\":{\"source\":{\"helm\":{\"parameters\":[{\"name\":\"image.tag\",\"value\":\"$SHA\",\"forceString\":true},{\"name\":\"image.registry\",\"value\":\"$REGISTRY\"}]}}}}"
           # Start the sync explicitly: after Argo CD's automatic retries for a revision run out,
           # a param change alone does not sync again.
           kubectl -n argocd patch application zannote-prod --type merge -p \

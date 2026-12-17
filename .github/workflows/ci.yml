@@ -187,6 +187,10 @@ jobs:
           for env in dev staging prod; do
             helm template zannote infra/helm/zannote -f infra/helm/zannote/values.yaml -f infra/helm/zannote/values-$env.yaml > /tmp/$env.yaml
           done
+          # #411: a short SHA of digits only (1388811) reached the chart as a number and broke a deploy
+          helm template zannote infra/helm/zannote -f infra/helm/zannote/values.yaml -f infra/helm/zannote/values-prod.yaml \
+            --set image.tag=1388811 --set image.registry=cr.example > /tmp/numeric.yaml
+          grep -q "migrate-1388811" /tmp/numeric.yaml && grep -q "cr.example/api:1388811" /tmp/numeric.yaml
           curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz
           ./kubeconform -strict -ignore-missing-schemas -summary \
             -schema-location default \

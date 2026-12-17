@@ -44,7 +44,7 @@ jobs:
         run: |
           scripts/ci/k8s-credentials.sh
           kubectl -n argocd patch application zannote-dev --type merge -p \
-            "{\"spec\":{\"source\":{\"targetRevision\":\"$FULL_SHA\",\"helm\":{\"parameters\":[{\"name\":\"image.tag\",\"value\":\"$SHA\"},{\"name\":\"image.registry\",\"value\":\"$REGISTRY\"}]}}}}"
+            "{\"spec\":{\"source\":{\"targetRevision\":\"$FULL_SHA\",\"helm\":{\"parameters\":[{\"name\":\"image.tag\",\"value\":\"$SHA\",\"forceString\":true},{\"name\":\"image.registry\",\"value\":\"$REGISTRY\"}]}}}}"
           kubectl -n argocd patch application zannote-dev --type merge -p \
             "{\"operation\":{\"initiatedBy\":{\"username\":\"github-ci\"},\"sync\":{\"revision\":\"$FULL_SHA\",\"prune\":true}}}"
           # dev has no canary: wait for the api Deployment/Rollout to run the new image
