@@ -33,3 +33,39 @@ Applied the skill's code-review checklist to `infra/terraform/`.
 | `terraform validate` | not run | Same reason as above |
 | Version constraints pinned | yes (`yandex ~> 0.140`, `random ~> 3.6`, `>= 1.10`) | — |
 | No hardcoded secrets | yes; secrets live in Lockbox (`gitleaks` over the full history: 0 leaks) | — |
+
+## `semgrep` (trailofbits/skills @ c8b8821) — issue #431
+
+- Ran the skill's own runner (`scripts/run-scans.sh`) on the whole repo, mode **important-only**,
+  after the scan plan was approved. Output: [`semgrep-2026-12-17/`](semgrep-2026-12-17/)
+  (`rulesets.json` = the approved plan, `scans.json` = what ran, `results/results.sarif` = merged).
+- Rulesets: Trail of Bits and elttam third-party rules (611 files scanned each, 0 failed, 0 skipped,
+  0 oversized). **Coverage limit:** the Semgrep registry (`semgrep.dev`) is blocked from this session,
+  so `p/python`, `p/typescript`, `p/owasp-top-ten` did not run here. They already run in CI
+  (`ci.yml`, `security` job) on every PR.
+- 19 raw findings → 6 after the important-only filter. Triage, all 6 **false positives**:
+
+| Rule | Where | Why it is not a bug |
+|---|---|---|
+| `redis-unencrypted-transport` ×5 | `config.py` default, `.env.example`, `scripts/dev-local.sh`, two eval scripts | all are `redis://localhost` for local dev; prod/dev get `rediss://…:6380` (TLS) from Lockbox (`infra/terraform/secrets_dns_ci.tf`) |
+| `curl-unencrypted-url` | `scripts/ci/prod-status.sh:54` | a diagnostic that deliberately probes the plain-HTTP NodePort and the cloud metadata address to tell a cloud firewall problem from a Kubernetes one |
+
+## `differential-review` (trailofbits/skills @ c8b8821) — issue #431
+
+- Security review of `5fcfaab` (#393, Polar webhook ordering). Report:
+  [`differential-review-pr393.md`](differential-review-pr393.md).
+- **Found one real bug (MEDIUM):** a retried `subscription.created` (`modified_at: null`) could give a
+  revoked user Pro again. Issue #429, fixed in PR #430.
+
+## `test-driven-development` (obra/superpowers @ 22f0b46) — issue #431
+
+- Applied to the fix for #429 (PR #430): the regression test was written first and **watched fail**
+  on main (`AssertionError: 'pro' != 'free'`), then the one-line fix made it pass; full API suite
+  244 passed, ruff and `mypy --strict` clean.
+
+## `otel-collector` (dash0hq/agent-skills @ 845df26) — issue #431
+
+- Checked `infra/observability/otel-collector.values.yaml` against the skill's rules. Report:
+  [`otel-collector-review.md`](otel-collector-review.md). 5 rules pass; 2 findings (tail sampling on
+  two replicas splits cross-service traces; in-memory batching) and 1 note. **Recorded, not applied**
+  (no cluster access from this session).
