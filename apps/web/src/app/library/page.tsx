@@ -8,6 +8,8 @@ import styles from "./library.module.css";
 import { getT } from "@/lib/i18n/server";
 import { formatNumber } from "@/lib/i18n/core";
 import { canonical } from "@/lib/seo";
+import { lawLabel } from "@/lib/lawNames";
+import { LawName } from "@/components/LawName";
 
 const API = process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -53,18 +55,24 @@ export default async function Library() {
           <section aria-labelledby="laws-h">
             <h2 id="laws-h" className="sr-only">{t("lib.laws")}</h2>
             <div className={styles.cards}>
-              {ready.map((l) => (
+              {ready.map((l) => { const n = lawLabel(l, lang); return (
                 <Link key={l.slug} href={`/library/${l.slug}`} className={styles.card} data-testid="library-law">
-                  <h2 data-content>{l.title}</h2>
-                  <p data-content>{l.summary}</p>
+                  <LawName as="h2" n={n} part="title" />
+                  <LawName as="p" n={n} part="summary" />
                   <span className={styles.meta}>{t("lib.fragments", { n: formatNumber(lang, l.chunk_count) })}</span>
                 </Link>
-              ))}
+              ); })}
             </div>
           </section>
         )}
         {items.some((l) => !l.ready) && (
-          <p className={styles.meta} data-content>{t("lib.preparing", { list: items.filter((l) => !l.ready).map((l) => l.title).join(", ") })}</p>
+          <p className={styles.meta} data-testid="library-preparing-list">
+            {t("lib.preparingLabel")}{" "}
+            {items.filter((l) => !l.ready).map((l, i) => {
+              const n = lawLabel(l, lang);
+              return <span key={l.slug}>{i > 0 && ", "}<LawName as="span" n={n} part="title" /></span>;
+            })}.
+          </p>
         )}
       </main>
       <SiteFooter />

@@ -6,6 +6,8 @@ import { Spinner } from "./Skeleton";
 import { lawUri } from "@/lib/law";
 import styles from "./LawLibrary.module.css";
 import { useT } from "@/lib/i18n/client";
+import { LawName } from "@/components/LawName";
+import { lawLabel } from "@/lib/lawNames";
 
 type Law = { slug: string; title: string; summary: string; url: string; ready: boolean; chunk_count: number };
 
@@ -16,7 +18,7 @@ type Law = { slug: string; title: string; summary: string; url: string; ready: b
 export function LawLibrary({ notebookId, sources, onAdded, onNoneReady }: {
   notebookId: string; sources: Source[]; onAdded: () => Promise<unknown>; onNoneReady?: () => void;
 }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const [laws, setLaws] = useState<Law[] | null>(null);
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -69,8 +71,8 @@ export function LawLibrary({ notebookId, sources, onAdded, onNoneReady }: {
           return (
             <li key={l.slug} data-testid="library-law" data-slug={l.slug}>
               <div className={styles.text}>
-                <span className={styles.title} data-content>{l.title}</span>
-                <span className={styles.summary} data-content>{l.summary}</span>
+                <LawName className={styles.title} n={lawLabel(l, lang)} part="title" />
+                <LawName className={styles.summary} n={lawLabel(l, lang)} part="summary" />
               </div>
               {added ? (
                 <span className={styles.added} data-testid="library-added">{t("ll.added")}</span>
