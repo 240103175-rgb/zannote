@@ -36,8 +36,9 @@ export const options = {
     },
   },
   thresholds: {
-    http_req_failed: ["rate<0.01"],
-    "http_req_duration{name:list_notebooks}": ["p(95)<300"],
+    // pass/fail gate, plus a stop condition: above 5 % failed requests (after 1 min of data)
+    // the run aborts instead of hammering a saturated environment (cost and shared-node safety)
+    http_req_failed: ["rate<0.01", { threshold: "rate<0.05", abortOnFail: true, delayAbortEval: "1m" }],
     "http_req_duration{name:get_notebook}": ["p(95)<300"],
     "http_req_duration{name:get_chunk}": ["p(95)<300"],
     "http_req_duration{name:ask_question}": ["p(95)<8000"],
@@ -46,6 +47,8 @@ export const options = {
     // timings (same journey in Playwright on the same Chrome: 0 interactions > 100 ms).
     browser_web_vital_fcp: ["p(75)<1800"],
     ui_errors: ["count<10"],
+    // second stop condition: reads slower than 10 s at p95 means the tier is past saturation
+    "http_req_duration{name:list_notebooks}": ["p(95)<300", { threshold: "p(95)<10000", abortOnFail: true, delayAbortEval: "2m" }],
   },
   summaryTrendStats: ["avg", "p(50)", "p(95)", "p(99)", "max"],
   // Before DNS/TLS are live: RESOLVE_IP pins the target host to the ingress IP (protocol VUs);

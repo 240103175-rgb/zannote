@@ -69,3 +69,58 @@ Applied the skill's code-review checklist to `infra/terraform/`.
   [`otel-collector-review.md`](otel-collector-review.md). 5 rules pass; 2 findings (tail sampling on
   two replicas splits cross-service traces; in-memory batching) and 1 note. **Recorded, not applied**
   (no cluster access from this session).
+
+## `otel-instrumentation` (dash0hq/agent-skills @ 845df26), issue #435
+
+Reviewed `apps/api/app/core/telemetry.py` and the Helm env against the skill's rules
+(`spans.md` § sampling, `resources.md`).
+
+| Rule | Finding | Change |
+|---|---|---|
+| Explicit `AlwaysOn` sampler in the SDK | The TracerProvider used the default `ParentBased(AlwaysOn)`. Any caller could switch tracing off for its requests with a `traceparent` whose sampled flag is 0 | `TracerProvider(sampler=ALWAYS_ON)`. Sampling stays in the collector |
+| `deployment.environment.name` | Only the pre-1.27 attribute `deployment.environment` was set | Both are set: the old one keeps existing queries working |
+| `service.version`, `service.instance.id`, `service.namespace` | Missing | `service.namespace=zannote` in code. The chart now sets `OTEL_RESOURCE_ATTRIBUTES` with `service.version` (the image tag), `service.instance.id` and `k8s.pod.name/uid`, `k8s.namespace.name` from the downward API |
+| Logs carry `trace_id`/`span_id`; PII is kept out | Already in place (`_add_trace_context`, `_redact`) | — |
+
+Test: `tests/unit/test_telemetry_resource.py`.
+
+## `k6-load-test` (grafana/xk6-subcommand-agent @ a331442), issue #435
+
+Reviewed `load-testing/hybrid.js` against the skill's practices: scenarios, executors,
+thresholds tied to SLOs, tags, and data correlation.
+
+- **In place:**
+  - named scenarios per persona (`ramping-vus`) plus a browser scenario;
+  - SLO thresholds per request name;
+  - per-VU session state;
+  - expected 402/409/429 statuses not counted as failures.
+- **Finding:** no threshold stops a run. A tier that saturates the shared node keeps sending traffic
+  until the end of its hold time. That is the risk the 5K run showed on 15.12.
+- **Change:** two stop conditions, checked with `k6 inspect` (k6 v0.55.0):
+  - `http_req_failed` above 5 % (evaluated after 1 min of data);
+  - `list_notebooks` p95 above 10 s (after 2 min).
+
+  Both use `abortOnFail`. The pass/fail SLO thresholds are unchanged.
+
+## `differential-review` (trailofbits/skills @ c8b8821), issue #435
+
+**Target:** commit `ded8cd4` (PR #409: admin legal metadata and law versions). 19 files,
++928/−19. The security-relevant part is `routes/admin.py`, `routes/library.py`, `services/law_versions.py`
+and the migration.
+
+**Risk class:** HIGH, because it adds new admin write endpoints and a new public read endpoint.
+
+| # | Finding | Evidence | Severity | Status |
+|---|---|---|---|---|
+| 1 | Race in the version overlap check. `add_version` lists existing versions and then inserts, with no lock and no DB exclusion constraint, so two concurrent admin requests can both pass the check and store overlapping ranges | `services/law_versions.py` `add_version`; the migration has only a `CHECK` on the range | Low (admin-only; data integrity, not access) | **Fixed:** `pg_advisory_xact_lock` per law before the check |
+| 2 | The public `GET /v1/library/{slug}/versions` returns the full `content` of every version, with no pagination | `routes/library.py` `list_law_versions` | Info. Only admins write versions; responses are bounded by the ingress body limits on writes (1 MB) | Accepted. Revisit if many versions are stored |
+| 3 | `content` is allowed up to 2 000 000 characters in the schema, but the ingress caps request bodies at 1 MB | `AdminLawVersionIn.content`, `ingress-nginx.values.yaml` | Info | Accepted (the ingress is the effective limit) |
+
+**Checked and found sound:**
+- `admin_user` requires an allow-listed account plus a separate admin token bound to the user and token version.
+- Anonymous requests get 401 and plain users 403 (`test_law_meta_versions.py`).
+- `is_adilet` compares the parsed hostname, so `adilet.zan.kz@evil` resolves to the host `evil` and is refused.
+- Audit entries store a summary, not the content.
+- Free-text provenance is rendered by React, which escapes it.
+
+**Coverage limits:** manual review of the diff and its 1-hop callers. No dynamic testing against prod.

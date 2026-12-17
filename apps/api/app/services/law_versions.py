@@ -12,7 +12,7 @@ import uuid
 from datetime import date
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import LawVersion
@@ -42,6 +42,11 @@ async def add_version(
 ) -> LawVersion:
     """Store one version; ranges of the same act or article must not overlap."""
     path = values.get("article_path")
+    # Serialize writers per law: without the lock two concurrent admin requests can both pass the
+    # overlap check and store overlapping ranges (differential review, #435). Released at commit.
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"law_version:{slug}"}
+    )
     for v in await list_versions(session, slug):
         if v.article_path == path and _overlaps(
             v.effective_from, v.effective_to, values["effective_from"], values["effective_to"]

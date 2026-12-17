@@ -12,6 +12,13 @@ zannote.kz/env: {{ .Values.env }}
 envFrom:
   - configMapRef: { name: {{ .Release.Name }}-config }
   - secretRef: { name: {{ .Release.Name }}-secrets }
+env:
+  # OpenTelemetry resource identity (semantic conventions), read by Resource.create in the app
+  - { name: K8S_POD_NAME, valueFrom: { fieldRef: { fieldPath: metadata.name } } }
+  - { name: K8S_POD_UID, valueFrom: { fieldRef: { fieldPath: metadata.uid } } }
+  - { name: K8S_NAMESPACE, valueFrom: { fieldRef: { fieldPath: metadata.namespace } } }
+  - name: OTEL_RESOURCE_ATTRIBUTES
+    value: "service.version={{ .Values.image.tag | toString }},service.instance.id=$(K8S_POD_NAME),k8s.pod.name=$(K8S_POD_NAME),k8s.pod.uid=$(K8S_POD_UID),k8s.namespace.name=$(K8S_NAMESPACE)"
 {{- end }}
 
 {{/* liveness = process alive; readiness = deps reachable; startup = slow first boot */}}
