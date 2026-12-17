@@ -283,6 +283,98 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/admin/audit:
+    get:
+      tags:
+      - admin
+      summary: Admin Audit
+      description: The last changes made in the admin area, newest first.
+      operationId: adminAudit
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 100
+          title: Limit
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/admin/library/completeness:
+    get:
+      tags:
+      - admin
+      summary: Admin Library Completeness
+      operationId: adminLibraryCompleteness
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompletenessOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/admin/health:
+    get:
+      tags:
+      - admin
+      summary: Admin Health
+      operationId: adminHealth
+      parameters:
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/auth/providers:
     get:
       tags:
@@ -3968,6 +4060,60 @@ components:
       - path
       - verdict
       title: AttentionOut
+    AuditEntry:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        at:
+          type: string
+          format: date-time
+          title: At
+        actor:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Actor
+        action:
+          type: string
+          title: Action
+        target:
+          type: string
+          title: Target
+        before:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Before
+        after:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: After
+      type: object
+      required:
+      - id
+      - at
+      - actor
+      - action
+      - target
+      - before
+      - after
+      title: AuditEntry
+    AuditList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: AuditList
     AuthProvidersOut:
       properties:
         password:
@@ -4482,6 +4628,17 @@ components:
       - clauses
       - summary
       title: CompareOut
+    CompletenessOut:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/LawCompleteness'
+          type: array
+          title: Items
+      type: object
+      required:
+      - items
+      title: CompletenessOut
     ContextFragment:
       properties:
         id:
@@ -4936,6 +5093,112 @@ components:
           title: Detail
       type: object
       title: HTTPValidationError
+    HealthOut:
+      properties:
+        measured_at:
+          type: string
+          format: date-time
+          title: Measured At
+        database:
+          additionalProperties:
+            anyOf:
+            - type: number
+            - type: boolean
+            - type: integer
+          type: object
+          title: Database
+        redis:
+          additionalProperties:
+            anyOf:
+            - type: number
+            - type: boolean
+          type: object
+          title: Redis
+        reviews_24h:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Reviews 24H
+        review_seconds_median_24h:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Review Seconds Median 24H
+        review_seconds_max_24h:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Review Seconds Max 24H
+        documents_24h:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Documents 24H
+        answers_24h:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Answers 24H
+        answer_ms_p50_24h:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Answer Ms P50 24H
+        answer_ms_p95_24h:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Answer Ms P95 24H
+        tokens_24h:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Tokens 24H
+        stored_originals:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Stored Originals
+        webhooks_24h:
+          additionalProperties:
+            type: integer
+          type: object
+          title: Webhooks 24H
+        process_external_calls:
+          additionalProperties:
+            type: number
+          type: object
+          title: Process External Calls
+        process_circuit_open:
+          additionalProperties:
+            type: number
+          type: object
+          title: Process Circuit Open
+        not_measured:
+          items:
+            type: string
+          type: array
+          title: Not Measured
+      type: object
+      required:
+      - measured_at
+      - database
+      - redis
+      - reviews_24h
+      - review_seconds_median_24h
+      - review_seconds_max_24h
+      - documents_24h
+      - answers_24h
+      - answer_ms_p50_24h
+      - answer_ms_p95_24h
+      - tokens_24h
+      - stored_originals
+      - webhooks_24h
+      - process_external_calls
+      - process_circuit_open
+      - not_measured
+      title: HealthOut
+      description: Measured now or counted in the database; `not_measured` names what nothing records.
     LandingIn:
       properties:
         values:
@@ -4974,6 +5237,58 @@ components:
       - path
       - text
       title: LawArticleOut
+    LawCompleteness:
+      properties:
+        slug:
+          type: string
+          title: Slug
+        title:
+          type: string
+          title: Title
+        loaded:
+          type: boolean
+          title: Loaded
+        fragments:
+          type: integer
+          title: Fragments
+        repealed_fragments:
+          type: integer
+          title: Repealed Fragments
+        amended_fragments:
+          type: integer
+          title: Amended Fragments
+        latest_amendment_in_text:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Latest Amendment In Text
+        missing:
+          items:
+            type: string
+          type: array
+          title: Missing
+        checked_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Checked At
+        meta:
+          $ref: '#/components/schemas/LawMetaOut'
+      type: object
+      required:
+      - slug
+      - title
+      - loaded
+      - fragments
+      - repealed_fragments
+      - amended_fragments
+      - latest_amendment_in_text
+      - missing
+      - checked_at
+      - meta
+      title: LawCompleteness
     LawMetaOut:
       properties:
         official_ref:

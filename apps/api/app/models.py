@@ -512,6 +512,26 @@ class LibraryLaw(Base):
     meta_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class AdminAudit(Base):
+    """Who changed what in the admin area (#388): one row per saved change, never deleted.
+
+    `before`/`after` hold only the changed admin settings (law metadata, plans, landing texts),
+    never user documents or personal data."""
+
+    __tablename__ = "admin_audit"
+    id: Mapped[uuid.UUID] = _uuid()
+    at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False, index=True
+    )
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("app_user.id", ondelete="SET NULL"), index=True
+    )
+    action: Mapped[str] = mapped_column(String(60))
+    target: Mapped[str] = mapped_column(String(200))
+    before: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    after: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+
+
 class WebhookEvent(Base):
     __tablename__ = "webhook_event"
     provider: Mapped[str] = mapped_column(String(20), primary_key=True)

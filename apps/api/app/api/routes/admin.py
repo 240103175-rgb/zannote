@@ -6,7 +6,8 @@ Every /v1/admin route needs an account listed in ZN_ADMINS (403 `admin_only` oth
 
 from __future__ import annotations
 
-from datetime import date
+import uuid
+from datetime import date, datetime
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request, status
@@ -18,7 +19,7 @@ from app.api.routes.library import LawMetaOut, law_meta_out
 from app.integrations.fetcher import is_adilet
 from app.models import Plan
 from app.schemas import PlanList, PlanOut
-from app.services import admin, funnel, library, quota
+from app.services import admin, admin_ops, funnel, library, quota
 from app.workers.queue import enqueue_ingest
 
 router = APIRouter(tags=["admin"])
@@ -142,16 +143,20 @@ async def admin_set_landing(body: LandingIn, user: AdminDep, session: SessionDep
         values = admin.clean_landing(body.values)
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    before = await admin.get_setting(session, admin.LANDING_KEY)
     await admin.put_setting(session, admin.LANDING_KEY, values, user.id)
+    await admin_ops.record(session, user, "landing.update", "landing", before, values)
     return SiteContentOut(landing=values)
 
 
 @router.put("/v1/admin/plans", response_model=PlanList, operation_id="adminSetPlans")
 async def admin_set_plans(body: PlansIn, user: AdminDep, session: SessionDep) -> PlanList:
     saved = await admin.get_setting(session, quota.PLANS_KEY)
+    before = dict(saved)
     for p in body.items:
         saved[p.plan.value] = p.model_dump(exclude={"plan"})
     await admin.put_setting(session, quota.PLANS_KEY, saved, user.id)
+    await admin_ops.record(session, user, "plans.update", "plans", before, saved)
     table = await quota.plan_table(session)
     return PlanList(items=[PlanOut(plan=p, **table[p]) for p in Plan])
 
@@ -187,18 +192,21 @@ async def admin_list_library(_: AdminDep, session: SessionDep) -> AdminLawList:
     operation_id="adminAddLibraryLaw",
 )
 async def admin_add_law(
-    body: AdminLawIn, request: Request, _: AdminDep, session: SessionDep
+    body: AdminLawIn, request: Request, user: AdminDep, session: SessionDep
 ) -> AdminLawList:
     url = str(body.url) if body.url else None
     if url and not is_adilet(url):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "not_an_adilet_url")
     try:
-        _law, src = await library.add_custom_law(
+        law, src = await library.add_custom_law(
             session, title=body.title.strip(), summary=body.summary.strip(), url=url, text=body.text
         )
     except IntegrityError as exc:
         await session.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "law_already_in_library") from exc
+    await admin_ops.record(
+        session, user, "library.add", law.slug, None, {"title": law.title, "url": url}
+    )
     await enqueue_ingest(request.app, src.id)
     session.expire_all()  # ingestion runs in its own session (inline in tests): re-read status
     return await _admin_laws(session)
@@ -208,12 +216,18 @@ async def admin_add_law(
     "/v1/admin/library/{slug}", response_model=AdminLawList, operation_id="adminEditLibraryLaw"
 )
 async def admin_edit_law(
-    slug: str, body: AdminLawPatch, _: AdminDep, session: SessionDep
+    slug: str, body: AdminLawPatch, user: AdminDep, session: SessionDep
 ) -> AdminLawList:
-    if await library.find_law(session, slug) is None:
+    law = await library.find_law(session, slug)
+    if law is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "law_not_found")
+    before = {"title": law.title, "summary": law.summary, "hidden": law.hidden}
+    changed = body.model_dump(exclude_none=True)
     await library.edit_law(
         session, slug, title=body.title, summary=body.summary, hidden=body.hidden
+    )
+    await admin_ops.record(
+        session, user, "library.edit", slug, {k: before[k] for k in changed}, changed
     )
     return await _admin_laws(session)
 
@@ -222,7 +236,7 @@ async def admin_edit_law(
     "/v1/admin/library/{slug}/meta", response_model=LawMetaOut, operation_id="adminSetLawMeta"
 )
 async def admin_set_law_meta(
-    slug: str, body: AdminLawMetaIn, _: AdminDep, session: SessionDep
+    slug: str, body: AdminLawMetaIn, user: AdminDep, session: SessionDep
 ) -> LawMetaOut:
     if await library.find_law(session, slug) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "law_not_found")
@@ -230,5 +244,94 @@ async def admin_set_law_meta(
     values["meta_source_url"] = str(body.meta_source_url) if body.meta_source_url else None
     if values["meta_source_url"] and not is_adilet(values["meta_source_url"]):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "not_an_adilet_url")
+    before = admin_ops.meta_snapshot(await library.meta_row(session, slug))
     row = await library.set_meta(session, slug, values)
+    after = admin_ops.meta_snapshot(row)
+    await admin_ops.record(
+        session,
+        user,
+        "law_meta.update",
+        slug,
+        {k: v for k, v in before.items() if after[k] != v},
+        {k: v for k, v in after.items() if before[k] != v},
+    )
     return law_meta_out(row)
+
+
+class AuditEntry(BaseModel):
+    id: uuid.UUID
+    at: datetime
+    actor: str | None
+    action: str
+    target: str
+    before: dict[str, Any] | None
+    after: dict[str, Any] | None
+
+
+class AuditList(BaseModel):
+    items: list[AuditEntry]
+
+
+@router.get("/v1/admin/audit", response_model=AuditList, operation_id="adminAudit")
+async def admin_audit(_: AdminDep, session: SessionDep, limit: int = 100) -> AuditList:
+    """The last changes made in the admin area, newest first."""
+    rows = await admin_ops.audit_log(session, max(1, min(limit, 500)))
+    return AuditList(items=[AuditEntry(**r) for r in rows])
+
+
+class LawCompleteness(BaseModel):
+    slug: str
+    title: str
+    loaded: bool
+    fragments: int
+    repealed_fragments: int
+    amended_fragments: int
+    latest_amendment_in_text: date | None
+    # official fields still empty: official_ref, adopted_on, effective_on, last_amended_on,
+    # meta_source_url, legal_status ("unknown" counts as empty)
+    missing: list[str]
+    checked_at: datetime | None
+    meta: LawMetaOut
+
+
+class CompletenessOut(BaseModel):
+    items: list[LawCompleteness]
+
+
+@router.get(
+    "/v1/admin/library/completeness",
+    response_model=CompletenessOut,
+    operation_id="adminLibraryCompleteness",
+)
+async def admin_library_completeness(_: AdminDep, session: SessionDep) -> CompletenessOut:
+    rows = await admin_ops.completeness(session)
+    return CompletenessOut(
+        items=[LawCompleteness(**r, meta=law_meta_out(r.pop("row"))) for r in rows]
+    )
+
+
+class HealthOut(BaseModel):
+    """Measured now or counted in the database; `not_measured` names what nothing records."""
+
+    measured_at: datetime
+    database: dict[str, float | bool | int]
+    redis: dict[str, float | bool]
+    reviews_24h: dict[str, int]
+    review_seconds_median_24h: float | None
+    review_seconds_max_24h: float | None
+    documents_24h: dict[str, int]
+    answers_24h: dict[str, int]
+    answer_ms_p50_24h: int | None
+    answer_ms_p95_24h: int | None
+    tokens_24h: dict[str, int]
+    stored_originals: dict[str, int]
+    webhooks_24h: dict[str, int]
+    # this API process only, since it started (Prometheus counters)
+    process_external_calls: dict[str, float]
+    process_circuit_open: dict[str, float]
+    not_measured: list[str]
+
+
+@router.get("/v1/admin/health", response_model=HealthOut, operation_id="adminHealth")
+async def admin_health(request: Request, _: AdminDep, session: SessionDep) -> HealthOut:
+    return HealthOut(**await admin_ops.health(session, request.app.state.redis))
