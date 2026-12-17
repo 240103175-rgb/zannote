@@ -52,7 +52,7 @@
 .dot { width: 7px; height: 7px; border-radius: 50%; background: #3fae8f; box-shadow: 0 0 0 4px rgba(63, 174, 143, 0.18); }
 .headline {
   font-family: var(--serif); font-weight: 440; font-variation-settings: "opsz" 72;
-  font-size: clamp(2.5rem, 5.4vw, 5rem); line-height: 0.98; letter-spacing: -0.035em;
+  font-size: clamp(2rem, 5.4vw + 0.5rem, 5rem); line-height: 0.98; letter-spacing: -0.035em;
   margin: 0; max-width: 22ch; color: var(--night-ink); text-wrap: balance;
 }
 .headline em {
