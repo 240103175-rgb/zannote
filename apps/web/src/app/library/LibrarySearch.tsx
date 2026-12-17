@@ -7,6 +7,7 @@ import { api } from "@/lib/api/client";
 import { snippetParts } from "@/lib/law";
 import styles from "./library.module.css";
 import { useT } from "@/lib/i18n/client";
+import { lawLabel } from "@/lib/lawNames";
 
 type Hit = { slug: string; law_title: string; ord: number; path: string; snippet: string };
 
@@ -16,7 +17,7 @@ export function LibrarySearch({ slug }: { slug?: string }) {
 }
 
 function Search({ slug }: { slug?: string }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const params = useSearchParams();
   const router = useRouter();
   const path = usePathname();
@@ -62,7 +63,7 @@ function Search({ slug }: { slug?: string }) {
             {hits.map((h) => (
               <li key={`${h.slug}-${h.ord}`} className={styles.hit}>
                 <Link href={`/library/${h.slug}?article=${h.ord}&from=${encodeURIComponent(back)}`} data-testid="library-hit">
-                  <span className={styles.hitPath}>{slug ? "" : `${h.law_title} · `}{h.path}</span>
+                  <span className={styles.hitPath} data-content>{slug ? "" : `${lawLabel({ slug: h.slug, title: h.law_title }, lang).title} · `}{h.path}</span>
                   <span className={styles.hitText}>
                     {snippetParts(h.snippet).map((p, i) => (p.hit ? <mark key={i}>{p.text}</mark> : <span key={i}>{p.text}</span>))}
                   </span>

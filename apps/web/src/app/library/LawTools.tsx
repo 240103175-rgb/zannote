@@ -24,16 +24,17 @@ export function ScrollToArticle({ ord }: { ord?: string }) {
 }
 
 /** Copy a link to the article or a ready citation (its text plus the law and article). */
-export function ArticleTools({ ord, path, title, url }: { ord: number; path: string; title: string; url: string }) {
+/** `label`: the path as shown (the parser's «Преамбула» translated, #384) for screen readers. */
+export function ArticleTools({ ord, path, label = path, title, url }: { ord: number; path: string; label?: string; title: string; url: string }) {
   const { t } = useT();
   const text = () => document.querySelector(`#c-${ord} [data-text]`)?.textContent ?? "";
   return (
     <span className={styles.articleTools}>
-      <button type="button" data-testid="article-copy-link" aria-label={t("law.copyLinkLabel", { path })}
+      <button type="button" data-testid="article-copy-link" aria-label={t("law.copyLinkLabel", { path: label })}
         onClick={() => void copyText(url, t("law.linkCopied"))}>{t("law.link")}</button>
-      <button type="button" data-testid="article-copy-cite" aria-label={t("law.copyCiteLabel", { path })}
+      <button type="button" data-testid="article-copy-cite" aria-label={t("law.copyCiteLabel", { path: label })}
         onClick={() => void copyText(citation(title, path, text(), url), t("law.citeCopied"))}>{t("law.cite")}</button>
-      <SaveArticle ord={ord} path={path} />
+      <SaveArticle ord={ord} path={path} label={label} />
     </span>
   );
 }
@@ -183,7 +184,7 @@ export function SavedProvider({ slug, children }: { slug: string; children: Reac
   return <SavedCtx.Provider value={{ slug, signedIn, byPath, toggle }}>{children}</SavedCtx.Provider>;
 }
 
-function SaveArticle({ ord, path }: { ord: number; path: string }) {
+function SaveArticle({ ord, path, label }: { ord: number; path: string; label: string }) {
   const { t } = useT();
   const ctx = useContext(SavedCtx);
   const [busy, setBusy] = useState(false);
@@ -195,7 +196,7 @@ function SaveArticle({ ord, path }: { ord: number; path: string }) {
   const saved = ctx.byPath.has(path);
   return (
     <button type="button" data-testid="article-save" data-saved={saved} aria-pressed={saved} disabled={busy}
-      aria-label={`${saved ? t("law.unsave") : t("law.save")}: ${path}`}
+      aria-label={`${saved ? t("law.unsave") : t("law.save")}: ${label}`}
       onClick={() => { setBusy(true); void ctx.toggle(ord, path).finally(() => setBusy(false)); }}>
       {saved ? t("law.savedStar") : t("law.saveStar")}
     </button>

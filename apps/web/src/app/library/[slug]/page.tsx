@@ -9,8 +9,10 @@ import { formatDate } from "@/lib/api/client";
 import { AddLawToNotebook, ArticleTools, FindInLaw, SavedLink, SavedProvider, ScrollToArticle } from "../LawTools";
 import styles from "../library.module.css";
 import { getT } from "@/lib/i18n/server";
-import { LANG_TAG, formatNumber, type T } from "@/lib/i18n/core";
+import { LANG_TAG, formatNumber, type Lang, type T } from "@/lib/i18n/core";
 import { canonical, jsonLd, lawJsonLd } from "@/lib/seo";
+import { LawName } from "@/components/LawName";
+import { adiletVersion, lawLabel, localPath } from "@/lib/lawNames";
 
 const API = process.env.API_INTERNAL_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
@@ -30,11 +32,16 @@ async function load(slug: string): Promise<LawText | null> {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const law = await load((await params).slug);
-  const { t } = await getT();
+  const { t, lang } = await getT();
+  if (!law) return {};
+  const n = lawLabel(law, lang); // the tab and the search snippet in the interface language (#384)
   // one canonical URL per law: ?article=…&from=… views are the same page (#369)
-  return law
-    ? { title: t("law.metaTitle", { title: law.title }), description: law.summary, alternates: canonical(`/library/${encodeURIComponent(law.slug)}`) }
-    : {};
+  return { title: t("law.metaTitle", { title: n.title }), description: n.summary, alternates: canonical(`/library/${encodeURIComponent(law.slug)}`) };
+}
+
+/** A law path is Russian, except the «Преамбула» the parser adds, which is shown translated (#384). */
+function pathLang(path: string, lang: Lang): Lang {
+  return localPath(path, "\u0000") === path ? "ru" : lang;
 }
 
 /** Back to where the reader came from (search results), or to the library. Same-site only. */
@@ -55,6 +62,9 @@ export default async function LawPage({ params, searchParams }: Props) {
   if (!law) notFound();
   const { t, lang } = await getT();
   const toc = buildToc(law.articles);
+  const n = lawLabel(law, lang);
+  const other = adiletVersion(law.url, law.slug, lang);
+  const preamble = t("law.preamble");
   const back = backHref(from);
   return (
     <>
@@ -62,12 +72,13 @@ export default async function LawPage({ params, searchParams }: Props) {
       <main id="main" className={`wrap ${styles.page}`}>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(lawJsonLd(SITE, law)) }} />
         <nav className={styles.crumbs} aria-label={t("lib.crumbs")}>
-          <Link href="/library">{t("lib.library")}</Link><span>›</span><span data-content>{law.title}</span>
+          <Link href="/library">{t("lib.library")}</Link><span>›</span><LawName n={n} part="title" />
         </nav>
         <Link href={back} className={styles.back} data-testid="law-back">← {backLabel(back, t)}</Link>
         <header className={styles.lawHead}>
-          <h1 data-testid="law-title" className="selectable" data-content>{law.title}</h1>
-          {law.summary && <p className={styles.lede} data-content>{law.summary}</p>}
+          <h1 data-testid="law-title" className="selectable" lang={n.lang === "ru" ? "ru" : undefined}
+            data-content={n.lang === "ru" ? "" : undefined}>{n.title}</h1>
+          {n.summary && <LawName as="p" className={styles.lede} n={n} part="summary" />}
           <p className={styles.meta}>
             {t("law.meta", { n: formatNumber(lang, law.articles.length), date: formatDate(law.loaded_at, LANG_TAG[lang]) })}
             {law.url && <> · <a href={law.url} target="_blank" rel="noreferrer">{t("law.original")}</a></>}
@@ -75,6 +86,13 @@ export default async function LawPage({ params, searchParams }: Props) {
           <p className={styles.meta}>
             {t("law.stale")}{lang !== "ru" && <> {t("lib.textLang")}</>}
           </p>
+          {other && (
+            <p className={styles.meta} data-testid="law-other-version">
+              <a href={other.href} target="_blank" rel="noreferrer" hrefLang={lang}>
+                {t(other.official ? "law.kkVersion" : "law.enVersion")}
+              </a>
+            </p>
+          )}
           <LegalStatus meta={law.meta ?? {}} t={t} tag={LANG_TAG[lang]} />
           <div className={styles.actions}><AddLawToNotebook slug={law.slug} title={law.title} /><SavedLink /></div>
         </header>
@@ -82,8 +100,8 @@ export default async function LawPage({ params, searchParams }: Props) {
           <nav className={styles.toc} aria-label={t("law.toc")} data-content>
             {toc.map((ch, i) => (
               <details key={`${ch.label}-${i}`} open={toc.length <= 12}>
-                <summary>{ch.label || t("law.articles")}</summary>
-                <ol>{ch.articles.map((a) => <li key={a.ord}><a href={`#c-${a.ord}`}>{a.label}</a></li>)}</ol>
+                <summary lang={ch.label ? "ru" : undefined}>{ch.label || t("law.articles")}</summary>
+                <ol>{ch.articles.map((a) => <li key={a.ord}><a href={`#c-${a.ord}`} lang={pathLang(a.label, lang)}>{localPath(a.label, preamble)}</a></li>)}</ol>
               </details>
             ))}
           </nav>
@@ -93,12 +111,12 @@ export default async function LawPage({ params, searchParams }: Props) {
             {law.articles.map((a) => (
               <article key={a.ord} id={`c-${a.ord}`} className={styles.article} data-article data-testid="law-article">
                 <div className={styles.articlePath}>
-                  <span data-content>{a.path}</span>
+                  <span data-content lang={pathLang(a.path, lang)}>{localPath(a.path, preamble)}</span>
                   {a.repealed && <span className={styles.repealed} data-testid="article-repealed">{t("law.repealed")}</span>}
                   {a.amended_on && <span className={styles.amended}>{t("law.amendedOn", { date: formatDate(a.amended_on, LANG_TAG[lang]) })}</span>}
-                  <ArticleTools ord={a.ord} path={a.path} title={law.title} url={`${SITE}/library/${law.slug}?article=${a.ord}`} />
+                  <ArticleTools ord={a.ord} path={a.path} label={localPath(a.path, preamble)} title={law.title} url={`${SITE}/library/${law.slug}?article=${a.ord}`} />
                 </div>
-                <p className={styles.articleText} data-text data-content>{a.text.trim()}</p>
+                <p className={styles.articleText} data-text data-content lang="ru">{a.text.trim()}</p>
               </article>
             ))}
           </div>

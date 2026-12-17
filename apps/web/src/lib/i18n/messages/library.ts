@@ -23,7 +23,7 @@ export const library = {
   "lib.empty": ["Законы ещё загружаются в библиотеку. Обновите страницу через несколько минут.", "Заңдар кітапханаға әлі жүктелуде. Бетті бірнеше минуттан кейін жаңартыңыз.", "Laws are still being loaded. Reload the page in a few minutes."],
   "lib.laws": ["Законы", "Заңдар", "Laws"],
   "lib.fragments": ["{n} фрагментов текста", "{n} мәтін фрагменті", "{n} text fragments"],
-  "lib.preparing": ["Ещё готовятся: {list}.", "Әлі дайындалуда: {list}.", "Still being prepared: {list}."],
+  "lib.preparingLabel": ["Ещё готовятся:", "Әлі дайындалуда:", "Still being prepared:"],
   "law.metaTitle": ["{title} — по статьям | ZanNote", "{title} — баптар бойынша | ZanNote", "{title} — by article | ZanNote"],
   "law.allLaws": ["Все законы", "Барлық заңдар", "All laws"],
   "law.toSaved": ["К сохранённым статьям", "Сақталған баптарға", "To saved articles"],
@@ -46,6 +46,10 @@ export const library = {
   "law.repealed": ["утратила силу", "күшін жойды", "repealed"],
   "law.amendedOn": ["изм. {date}", "өзг. {date}", "amended {date}"],
   "law.meta": ["{n} фрагментов · загружен в ZanNote {date}", "{n} фрагмент · ZanNote-қа жүктелді {date}", "{n} fragments · loaded into ZanNote {date}"],
+  // #384: the parser's label before the first article, and the act on adilet in the interface language
+  "law.preamble": ["Преамбула", "Кіріспе", "Preamble"],
+  "law.kkVersion": ["Официальный текст на казахском — adilet.zan.kz", "Ресми мәтін қазақ тілінде — adilet.zan.kz", "Official text in Kazakh — adilet.zan.kz"],
+  "law.enVersion": ["Неофициальный перевод на английский — adilet.zan.kz", "Ағылшын тіліндегі ресми емес аударма — adilet.zan.kz", "Unofficial English translation on adilet.zan.kz — may lag behind the official text"],
   "law.original": ["оригинал на adilet.zan.kz", "adilet.zan.kz сайтындағы түпнұсқа", "original on adilet.zan.kz"],
   "law.stale": [
     "Текст хранится в ZanNote и может отставать от последней редакции. Для суда и сделок сверяйте с оригиналом.",

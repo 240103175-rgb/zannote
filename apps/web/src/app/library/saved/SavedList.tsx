@@ -11,10 +11,12 @@ import { hasSessionHint, useMe } from "@/lib/useMe";
 import ui from "@/components/ui.module.css";
 import styles from "./saved.module.css";
 import { useT } from "@/lib/i18n/client";
+import { LawName } from "@/components/LawName";
+import { lawLabel } from "@/lib/lawNames";
 
 export function SavedList() {
   useMe(); // a guest is sent to log in and comes back here
-  const { t } = useT();
+  const { t, lang } = useT();
   const [items, setItems] = useState<SavedArticle[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   // removed rows stay in place with «Вернуть» until the page is left
@@ -72,7 +74,7 @@ export function SavedList() {
     <div className={styles.list}>
       {groupByLaw(items).map((g) => (
         <section key={g.slug} aria-labelledby={`law-${g.slug}`} className={styles.law}>
-          <h2 id={`law-${g.slug}`}><Link href={`/library/${g.slug}`}>{g.title}</Link> <span>{g.items.length}</span></h2>
+          <h2 id={`law-${g.slug}`}><Link href={`/library/${g.slug}`}><LawName n={lawLabel(g, lang)} part="title" /></Link> <span>{g.items.length}</span></h2>
           <ul>
             {g.items.map((s) => removed.has(s.id) ? (
               <li key={s.id} className={styles.removed} data-testid="saved-removed">
