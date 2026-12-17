@@ -15,6 +15,12 @@ OTel collector → Tempo / Loki / Prometheus → Grafana (`obs.zannote.kz`): RED
 trace_id-correlated JSON logs (PII-redacted), SLO burn-rate alerts → Alertmanager → AI on-call
 responder → Telegram.
 
+**Verified live on 17.12** (`docs/infra/evidence/`, workflow `platform-evidence`):
+- **Traces and metrics:** a real request trace in Tempo (`GET /v1/library`, 7 spans incl. SQL, 28 ms). Prod p50/p95/p99 is 6/22/80 ms. RED/USE dashboards and pod readiness are captured as screenshots.
+- **DEV:** reachable over HTTPS, in a separate namespace, with its own secrets and DB name, and a fake LLM and billing.
+- **Found and fixed:** request logs carried no `trace_id` (#448), and the AI on-call responder had never started (placeholder image and missing secret, #446).
+- **Not working yet:** Telegram delivery. The alert bot token is still a placeholder, so 319 of 319 sends failed. It needs the owner's bot token.
+
 ## Load tests (`docs/load-testing/REPORT.md`)
 Real runs on the cluster (15.12, `load-test` workflow, fake LLM, runner outside KZ adds ≈ 240 ms):
 
@@ -32,8 +38,11 @@ connections stayed bounded (17 → 90) through the pooler, so the DB was not the
 **Done:** SSL Labs **A+** on zannote.kz and api.zannote.kz (`docs/infra/tls-proof.png`, run
 49497690589) · 86 successful prod deploys with Argo Rollouts canary · a failed deploy on 17.12
 (numeric image tag) left prod on the previous version; fixed in #412 · runbooks for the top
-failures (`docs/infra/RUNBOOKS.md`) · secret scan of the full history: 0 leaks.
+failures (`docs/infra/RUNBOOKS.md`) · secret scan of the full history: 0 leaks ·
+**postmortem-01** written from that real deploy incident (`docs/infra/postmortem-01.md`) ·
+**DEV drills (17.12):** a deleted dev api pod was replaced in 11.6 s (≈ 4 s of 503 on the single dev replica), a deleted worker pod in 3.4 s; prod untouched ·
+Terraform CI refuses to auto-apply a plan with deletions (#439).
 
 **Not done yet (no numbers are shown because none were measured):** backup/restore drill
-(RTO/RPO) needs an authorized temporary restore cluster · game day (alert → phone time) not run ·
-`postmortem-01.md` is still a template · 10K+ load tiers.
+(RTO/RPO) needs an authorized temporary restore cluster, and the weekly `pg_dump` described earlier was never implemented (`backup-restore-drill.md`) ·
+alert → phone time: Telegram token missing · 10K+ load tiers.
