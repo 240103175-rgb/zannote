@@ -11,9 +11,9 @@ from sqlalchemy.exc import IntegrityError
 from app.api.deps import SessionDep, UserDep, require_role
 from app.core.config import get_settings
 from app.core.ratelimit import enforce
-from app.models import LibraryLaw, Role
+from app.models import LawVersion, LibraryLaw, Role
 from app.schemas import SourceOut
-from app.services import library
+from app.services import law_versions, library
 from app.services.law_meta import article_meta
 
 router = APIRouter(tags=["library"])
@@ -67,10 +67,15 @@ class LawMetaOut(BaseModel):
     legal_status: Literal["in_force", "repealed", "unknown"] = "unknown"
     meta_source_url: str | None = None
     meta_checked_at: datetime | None = None
+    published_on: date | None = None
+    repealed_on: date | None = None
+    meta_provenance: str | None = None
     # the latest amendment date named in the text's footnotes ("Сноска. … от 04.07.2018 …")
     amended_in_text_on: date | None = None
     repealed_articles: int = 0
     synced_at: datetime | None = None
+    # verified past versions stored for this law (#407); 0 = only the current text is known
+    versions: int = 0
 
 
 def law_meta_out(row: LibraryLaw | None, **extra: object) -> LawMetaOut:
@@ -85,6 +90,9 @@ def law_meta_out(row: LibraryLaw | None, **extra: object) -> LawMetaOut:
                 "last_amended_on",
                 "meta_source_url",
                 "meta_checked_at",
+                "published_on",
+                "repealed_on",
+                "meta_provenance",
             )
         }
         base["legal_status"] = row.legal_status or "unknown"
@@ -163,6 +171,7 @@ async def get_library_law(slug: str, session: SessionDep) -> LawTextOut:
         amended_in_text_on=max(amended) if amended else None,
         repealed_articles=sum(a.repealed for a in articles),
         synced_at=lt.source.created_at,
+        versions=len(await law_versions.list_versions(session, slug)),
     )
     return LawTextOut(
         slug=lt.law.slug,
@@ -173,6 +182,44 @@ async def get_library_law(slug: str, session: SessionDep) -> LawTextOut:
         meta=meta,
         articles=articles,
     )
+
+
+class LawVersionOut(BaseModel):
+    id: uuid.UUID
+    article_path: str | None
+    label: str
+    effective_from: date
+    effective_to: date | None
+    amended_by: str | None
+    source_url: str
+    provenance: str
+    content: str
+
+
+class LawVersionList(BaseModel):
+    """`current_text_only` is true when no verified past version is stored: then the analysis
+    uses the current text and cannot establish which text applied on an earlier date."""
+
+    items: list[LawVersionOut]
+    current_text_only: bool
+
+
+def versions_out(rows: list[LawVersion]) -> LawVersionList:
+    return LawVersionList(
+        items=[LawVersionOut.model_validate(r, from_attributes=True) for r in rows],
+        current_text_only=not rows,
+    )
+
+
+@router.get(
+    "/v1/library/{slug}/versions", response_model=LawVersionList, operation_id="listLawVersions"
+)
+async def list_law_versions(slug: str, session: SessionDep) -> LawVersionList:
+    """Verified past versions of a law, from our own DB (#407); never fetched from adilet."""
+    law = await library.find_law(session, slug)
+    if law is None or law.hidden:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "law_not_found")
+    return versions_out(await law_versions.list_versions(session, slug))
 
 
 @router.post(

@@ -83,7 +83,10 @@ function message(code: string, lang: Lang = pageLang()): string | undefined {
 
 /** Pydantic 422: [{loc: ["body","password"], type: "string_too_short", ...}] -> human text. */
 function validationText(detail: unknown[], lang: Lang): string {
-  const first = detail[0] as { loc?: unknown[]; type?: string } | undefined;
+  const first = detail[0] as { loc?: unknown[]; type?: string; msg?: string } | undefined;
+  // a model check names its own code ("Value error, published_before_adopted")
+  const code = String(first?.msg ?? "").replace(/^Value error, /, "");
+  if (`e.${code}` in MESSAGES) return translate(lang, `e.${code}` as Key);
   const field = String(first?.loc?.[first.loc.length - 1] ?? "");
   const key = field === "new_password" ? "password" : field;
   return translate(lang, (`v.${key}` in MESSAGES ? `v.${key}` : "v.other") as Key);

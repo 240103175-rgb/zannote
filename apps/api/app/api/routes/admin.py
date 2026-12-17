@@ -15,11 +15,11 @@ from pydantic import BaseModel, Field, HttpUrl, model_validator
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import AdminDep, SessionDep, SettingsDep
-from app.api.routes.library import LawMetaOut, law_meta_out
+from app.api.routes.library import LawMetaOut, LawVersionList, law_meta_out, versions_out
 from app.integrations.fetcher import is_adilet
 from app.models import Plan
 from app.schemas import PlanList, PlanOut
-from app.services import admin, admin_ops, funnel, library, quota
+from app.services import admin, admin_ops, funnel, law_versions, library, quota
 from app.workers.queue import enqueue_ingest
 
 router = APIRouter(tags=["admin"])
@@ -110,6 +110,48 @@ class AdminLawMetaIn(BaseModel):
     last_amended_on: date | None = None
     legal_status: Literal["in_force", "repealed", "unknown"] = "unknown"
     meta_source_url: HttpUrl | None = None
+    published_on: date | None = None
+    repealed_on: date | None = None
+    # where these values were taken from, e.g. "adilet.zan.kz, карточка документа, 17.12.2026"
+    meta_provenance: str | None = Field(default=None, max_length=500)
+
+    @model_validator(mode="after")
+    def consistent(self) -> AdminLawMetaIn:
+        """Dates that contradict each other are refused rather than stored (#407)."""
+        if self.repealed_on is not None and self.legal_status != "repealed":
+            raise ValueError("repealed_on_needs_status_repealed")
+        if self.meta_provenance is not None and not self.meta_provenance.strip():
+            self.meta_provenance = None
+        for earlier, later, code in (
+            ("adopted_on", "published_on", "published_before_adopted"),
+            ("adopted_on", "effective_on", "effective_before_adopted"),
+            ("adopted_on", "last_amended_on", "amended_before_adopted"),
+            ("effective_on", "repealed_on", "repealed_before_effective"),
+            ("adopted_on", "repealed_on", "repealed_before_adopted"),
+        ):
+            a, b = getattr(self, earlier), getattr(self, later)
+            if a is not None and b is not None and b < a:
+                raise ValueError(code)
+        return self
+
+
+class AdminLawVersionIn(BaseModel):
+    """A past text checked on the official source; the model never writes one (#407)."""
+
+    article_path: str | None = Field(default=None, max_length=300)
+    label: str = Field(min_length=3, max_length=300)
+    effective_from: date
+    effective_to: date | None = None
+    amended_by: str | None = Field(default=None, max_length=300)
+    source_url: HttpUrl
+    provenance: str = Field(min_length=3, max_length=500)
+    content: str = Field(min_length=20, max_length=2_000_000)
+
+    @model_validator(mode="after")
+    def valid_range(self) -> AdminLawVersionIn:
+        if self.effective_to is not None and self.effective_to < self.effective_from:
+            raise ValueError("version_range_reversed")
+        return self
 
 
 class AdminLawPatch(BaseModel):
@@ -256,6 +298,33 @@ async def admin_set_law_meta(
         {k: v for k, v in after.items() if before[k] != v},
     )
     return law_meta_out(row)
+
+
+@router.post(
+    "/v1/admin/library/{slug}/versions",
+    response_model=LawVersionList,
+    status_code=201,
+    operation_id="adminAddLawVersion",
+)
+async def admin_add_law_version(
+    slug: str, body: AdminLawVersionIn, user: AdminDep, session: SessionDep
+) -> LawVersionList:
+    """Record one verified version; overlapping ranges and non-adilet URLs are refused."""
+    if await library.find_law(session, slug) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "law_not_found")
+    values = body.model_dump()
+    values["source_url"] = str(body.source_url)
+    if not is_adilet(values["source_url"]):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "not_an_adilet_url")
+    try:
+        row = await law_versions.add_version(session, slug, values, user.id)
+    except law_versions.VersionOverlapError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, "version_overlaps") from exc
+    summary = {k: values[k] for k in ("article_path", "label", "effective_from", "effective_to")}
+    await admin_ops.record(
+        session, user, "law_version.add", slug, None, {**summary, "id": str(row.id)}
+    )
+    return versions_out(await law_versions.list_versions(session, slug))
 
 
 class AuditEntry(BaseModel):

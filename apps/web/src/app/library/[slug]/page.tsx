@@ -21,6 +21,7 @@ type LawMeta = {
   official_ref?: string | null; adopted_on?: string | null; effective_on?: string | null; last_amended_on?: string | null;
   legal_status?: "in_force" | "repealed" | "unknown"; meta_source_url?: string | null; meta_checked_at?: string | null;
   amended_in_text_on?: string | null; repealed_articles?: number; synced_at?: string | null;
+  published_on?: string | null; repealed_on?: string | null; meta_provenance?: string | null; versions?: number;
 };
 type LawText = { slug: string; title: string; summary: string; url: string; loaded_at: string | null; meta?: LawMeta; articles: LawArticle[] };
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ article?: string; from?: string }> };
@@ -141,13 +142,17 @@ function LegalStatus({ meta, t, tag }: { meta: LawMeta; t: T; tag: string }) {
       <div><dt>{t("law.status")}</dt><dd data-status={status}>{t(`law.status.${status}` as Parameters<T>[0])}</dd></div>
       <div><dt>{t("law.ref")}</dt><dd>{meta.official_ref || t("law.unknown")}</dd></div>
       <div><dt>{t("law.adopted")}</dt><dd>{d(meta.adopted_on)}</dd></div>
+      <div><dt>{t("law.published")}</dt><dd>{d(meta.published_on)}</dd></div>
       <div><dt>{t("law.effective")}</dt><dd>{d(meta.effective_on)}</dd></div>
+      {status === "repealed" && <div><dt>{t("law.repealedOn")}</dt><dd>{d(meta.repealed_on)}</dd></div>}
       <div><dt>{t("law.lastAmended")}</dt><dd>{d(meta.last_amended_on)}</dd></div>
       {meta.amended_in_text_on && <div><dt>{t("law.amendedInText")}</dt><dd>{d(meta.amended_in_text_on)}</dd></div>}
       {(meta.repealed_articles ?? 0) > 0 && <div><dt>{t("law.repealedCount")}</dt><dd>{meta.repealed_articles}</dd></div>}
       <div><dt>{t("law.synced")}</dt><dd>{d(meta.synced_at)}</dd></div>
       <div><dt>{t("law.checked")}</dt><dd>{meta.meta_checked_at ? formatDate(meta.meta_checked_at, tag) : t("law.notChecked")}</dd></div>
+      {meta.meta_provenance && <div><dt>{t("law.provenance")}</dt><dd>{meta.meta_provenance}</dd></div>}
       <p className={styles.legalNote}>{t("law.metaNote")}</p>
+      {!meta.versions && <p className={styles.legalNote} data-testid="law-current-only">{t("law.currentOnly")}</p>}
     </dl>
   );
 }
