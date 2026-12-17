@@ -1,0 +1,36 @@
+# Anonymized user-acquisition metrics from the prod database (#464). Read-only: the script runs
+# one READ ONLY transaction inside the running api pod and prints aggregate counts only.
+name: user-metrics
+on:
+  workflow_dispatch:
+    inputs:
+      exclude_ids:
+        description: "Extra team / course account ids to exclude, comma-separated (ids only, no emails)"
+        required: false
+        default: ""
+permissions: { contents: read, id-token: write }
+jobs:
+  metrics:
+    runs-on: ubuntu-latest
+    environment: production  # the workload identity federation trusts this environment only
+    env:
+      YC_CI_SA_ID: "${{ vars.YC_CI_SA_ID || 'b2boh1cob3qvhigngogo' }}"
+      YC_CLUSTER_ID: "${{ vars.YC_CLUSTER_ID || 'b87v30it557gnkhm6bpk' }}"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - id: yc
+        uses: ./.github/actions/yc-oidc
+        with: { service-account-id: "${{ env.YC_CI_SA_ID }}" }
+      - name: Metrics (read-only, aggregates only)
+        env:
+          YC_TOKEN: "${{ steps.yc.outputs.iam-token }}"
+          EXCLUDE_IDS: "${{ inputs.exclude_ids }}"
+        run: |
+          scripts/ci/k8s-credentials.sh
+          if [ -n "$EXCLUDE_IDS" ] && ! [[ "$EXCLUDE_IDS" =~ ^[0-9a-f,\ -]+$ ]]; then echo "ids only"; exit 1; fi
+          POD=$(kubectl -n zannote-prod get pod -l app=api --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}')
+          kubectl -n zannote-prod exec -i "$POD" -c api -- env EXCLUDE_IDS="$EXCLUDE_IDS" python - < scripts/ci/metrics/user_metrics.py | tee out.txt
+          grep '^USER_METRICS_JSON ' out.txt | cut -d' ' -f2- | python3 -m json.tool | tee metrics.json
+          { echo '```json'; cat metrics.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: user-metrics, path: metrics.json }
