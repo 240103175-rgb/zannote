@@ -21,6 +21,7 @@ import httpx
 from fastapi import FastAPI, Header, HTTPException, Request
 
 log = logging.getLogger("oncall")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 app = FastAPI(title="ZanNote AI On-Call Responder")
 
 GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
@@ -215,12 +216,18 @@ def format_alert(alert: dict[str, Any], d: dict[str, Any], ev: Evidence) -> str:
 
 def send_telegram(text: str) -> None:
     token, chat = _env("ONCALL_TG_TOKEN"), _env("ONCALL_TG_CHAT")
-    if token and chat:
-        httpx.post(
+    if not (token and chat):
+        log.warning("telegram not configured: page not sent")
+        return
+    try:
+        r = httpx.post(
             f"https://api.telegram.org/bot{token}/sendMessage",
             json={"chat_id": chat, "text": text[:4000]},
             timeout=10,
         )
+        log.info("telegram sendMessage status=%s", r.status_code)  # status only: no text, no token
+    except httpx.HTTPError as e:
+        log.warning("telegram sendMessage failed: %s", type(e).__name__)
 
 
 @app.post("/alertmanager")
