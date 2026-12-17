@@ -48,9 +48,9 @@ export const common = {
   "footer.terms": ["Условия использования", "Пайдалану шарттары", "Terms of use"],
   "footer.privacy": ["Конфиденциальность", "Құпиялылық", "Privacy"],
   "footer.disclaimer": [
-    "Сделано в Казахстане. ZanNote — справочный инструмент, а не юридическая консультация; проверяйте актуальную редакцию закона на adilet.zan.kz.",
-    "Қазақстанда жасалған. ZanNote — анықтамалық құрал, заң кеңесі емес; заңның өзекті редакциясын adilet.zan.kz сайтынан тексеріңіз.",
-    "Made in Kazakhstan. ZanNote is a reference tool, not legal advice; check the current wording of the law on adilet.zan.kz.",
+    "Сделано в Казахстане. ZanNote — независимый сервис и не связан с adilet.zan.kz. Это рабочий инструмент, а не юридическая консультация; тексты законов взяты из официального источника adilet.zan.kz, актуальную редакцию проверяйте там.",
+    "Қазақстанда жасалған. ZanNote — тәуелсіз сервис, adilet.zan.kz-пен байланысы жоқ. Бұл жұмыс құралы, заң кеңесі емес; заң мәтіндері ресми adilet.zan.kz көзінен алынған, өзекті редакциясын сонда тексеріңіз.",
+    "Made in Kazakhstan. ZanNote is an independent service, not affiliated with adilet.zan.kz. It is a working tool, not legal advice; law texts come from the official source adilet.zan.kz — check the current wording there.",
   ],
   "footer.signoff": ["Проверено ZanNote", "ZanNote тексерген", "Checked by ZanNote"],
 
@@ -103,14 +103,14 @@ export const common = {
 
   "common.close": ["Закрыть", "Жабу", "Close"],
   "meta.title": [
-    "ZanNote — проверка договоров по закону РК со ссылкой на статью",
-    "ZanNote — шарттарды ҚР заңы бойынша бапқа сілтемемен тексеру",
-    "ZanNote — contracts checked against Kazakhstan law, with the article cited",
+    "ZanNote — личное юридическое рабочее пространство: договоры и законы РК",
+    "ZanNote — жеке заң жұмыс кеңістігі: шарттар және ҚР заңдары",
+    "ZanNote — a personal legal workspace for Kazakhstan: contracts and laws",
   ],
   "meta.description": [
-    "Загрузите договор и кодекс с adilet.zan.kz: ZanNote проверит каждый пункт, отметит противоречия закону и покажет норму. Вопросы по документам — тоже со ссылками.",
-    "Шарт пен кодексті adilet.zan.kz сайтынан жүктеңіз: ZanNote әр тармақты тексеріп, заңға қайшылықтарды белгілейді және норманы көрсетеді. Құжаттар бойынша сұрақтарға да сілтемемен жауап береді.",
-    "Upload a contract and a code from adilet.zan.kz: ZanNote checks every clause, marks what contradicts the law and shows the article. Questions about your documents are answered with citations too.",
+    "Проверка договоров, библиотека законов РК, блокноты для исследований и ответы со ссылкой на статью. ZanNote помогает найти риски, но не заменяет юриста.",
+    "Шарттарды тексеру, ҚР заңдарының кітапханасы, зерттеу блокноттары және бапқа сілтемемен жауаптар. ZanNote тәуекелдерді табуға көмектеседі, бірақ заңгерді алмастырмайды.",
+    "Contract review, a library of Kazakhstan laws, research notebooks and answers that cite the article. ZanNote helps you find risks; it does not replace a lawyer.",
   ],
   "meta.notebooks": ["Блокноты — ZanNote", "Блокноттар — ZanNote", "Notebooks — ZanNote"],
   "meta.notebook": ["Блокнот — ZanNote", "Блокнот — ZanNote", "Notebook — ZanNote"],
