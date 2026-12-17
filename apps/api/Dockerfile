@@ -31,6 +31,8 @@ FROM python:3.12-slim-bookworm AS runtime
 RUN groupadd --system --gid 10001 app && useradd --system --uid 10001 --gid app --no-create-home app
 WORKDIR /app
 COPY --from=build --chown=app:app /app /app
+# DejaVu: the native PDF exports need a TTF with Cyrillic and Kazakh letters (#356)
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
 RUN cp /app/yandex-cloud-ca.crt /usr/local/share/ca-certificates/yandex-cloud-ca.crt && update-ca-certificates
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 USER 10001

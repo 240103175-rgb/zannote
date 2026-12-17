@@ -127,6 +127,23 @@ export interface paths {
         patch: operations["adminEditLibraryLaw"];
         trace?: never;
     };
+    "/v1/admin/library/{slug}/meta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Admin Set Law Meta */
+        put: operations["adminSetLawMeta"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/providers": {
         parameters: {
             query?: never;
@@ -674,6 +691,33 @@ export interface paths {
          * @description The original uploaded PDF/DOCX, for notebook members only (never cached publicly).
          */
         get: operations["getSourceFile"];
+        /**
+         * Reupload Source File
+         * @description Attach the original file to a document added before originals were stored (#356).
+         *
+         *     The file must contain the same text the document already has (spacing aside), so
+         *     the analysis, comments and history stay valid and no other file can be slipped in.
+         */
+        put: operations["reuploadSourceFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notebooks/{notebook_id}/sources/{source_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview Source File
+         * @description The stored DOCX as structured blocks the web app draws itself (no HTML from the file).
+         */
+        get: operations["previewSourceFile"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1536,6 +1580,28 @@ export interface components {
             /** Items */
             items: components["schemas"]["AdminLawOut"][];
         };
+        /**
+         * AdminLawMetaIn
+         * @description Every field as checked on the official source; leave a field empty when it is not known.
+         */
+        AdminLawMetaIn: {
+            /** Official Ref */
+            official_ref?: string | null;
+            /** Adopted On */
+            adopted_on?: string | null;
+            /** Effective On */
+            effective_on?: string | null;
+            /** Last Amended On */
+            last_amended_on?: string | null;
+            /**
+             * Legal Status
+             * @default unknown
+             * @enum {string}
+             */
+            legal_status: "in_force" | "repealed" | "unknown";
+            /** Meta Source Url */
+            meta_source_url?: string | null;
+        };
         /** AdminLawOut */
         AdminLawOut: {
             /** Slug */
@@ -1681,6 +1747,14 @@ export interface components {
             /** Dev Login */
             dev_login: boolean;
         };
+        /** Body_reuploadSourceFile */
+        Body_reuploadSourceFile: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+        };
         /** Body_uploadSourceFile */
         Body_uploadSourceFile: {
             /**
@@ -1787,6 +1861,13 @@ export interface components {
             source_uri?: string | null;
             /** Source Added At */
             source_added_at?: string | null;
+            /**
+             * Repealed
+             * @default false
+             */
+            repealed: boolean;
+            /** Amended On */
+            amended_on?: string | null;
         };
         /** CommentIn */
         CommentIn: {
@@ -1937,6 +2018,18 @@ export interface components {
              * @default Dev User
              */
             display_name: string;
+        };
+        /**
+         * DocxPreviewOut
+         * @description The uploaded DOCX as plain structured blocks (#356); `limits` lists what is not kept.
+         */
+        DocxPreviewOut: {
+            /** Blocks */
+            blocks: components["schemas"]["PreviewBlock"][];
+            /** Truncated */
+            truncated: boolean;
+            /** Limits */
+            limits: string[];
         };
         /**
          * DraftOut
@@ -2111,6 +2204,48 @@ export interface components {
             path: string;
             /** Text */
             text: string;
+            /**
+             * Repealed
+             * @default false
+             */
+            repealed: boolean;
+            /** Amended On */
+            amended_on?: string | null;
+        };
+        /**
+         * LawMetaOut
+         * @description Legal metadata (#356). Dates come from an admin who checked the official source, or from
+         *     the official text's own footnotes; `synced_at` is when the text was loaded into ZanNote and is
+         *     never the law's effective date. NULL / "unknown" means not known — nothing is guessed.
+         */
+        LawMetaOut: {
+            /** Official Ref */
+            official_ref?: string | null;
+            /** Adopted On */
+            adopted_on?: string | null;
+            /** Effective On */
+            effective_on?: string | null;
+            /** Last Amended On */
+            last_amended_on?: string | null;
+            /**
+             * Legal Status
+             * @default unknown
+             * @enum {string}
+             */
+            legal_status: "in_force" | "repealed" | "unknown";
+            /** Meta Source Url */
+            meta_source_url?: string | null;
+            /** Meta Checked At */
+            meta_checked_at?: string | null;
+            /** Amended In Text On */
+            amended_in_text_on?: string | null;
+            /**
+             * Repealed Articles
+             * @default 0
+             */
+            repealed_articles: number;
+            /** Synced At */
+            synced_at?: string | null;
         };
         /** LawTextOut */
         LawTextOut: {
@@ -2124,6 +2259,7 @@ export interface components {
             url: string;
             /** Loaded At */
             loaded_at: string | null;
+            meta: components["schemas"]["LawMetaOut"];
             /** Articles */
             articles: components["schemas"]["LawArticleOut"][];
         };
@@ -2298,6 +2434,48 @@ export interface components {
         PlansIn: {
             /** Items */
             items: components["schemas"]["PlanIn"][];
+        };
+        /** PreviewBlock */
+        PreviewBlock: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "heading" | "paragraph" | "list" | "table";
+            /**
+             * Level
+             * @default 0
+             */
+            level: number;
+            /**
+             * Ordered
+             * @default false
+             */
+            ordered: boolean;
+            /** Runs */
+            runs?: components["schemas"]["PreviewRun"][];
+            /** Rows */
+            rows?: string[][];
+        };
+        /** PreviewRun */
+        PreviewRun: {
+            /** Text */
+            text: string;
+            /**
+             * B
+             * @default false
+             */
+            b: boolean;
+            /**
+             * I
+             * @default false
+             */
+            i: boolean;
+            /**
+             * U
+             * @default false
+             */
+            u: boolean;
         };
         /** ProfileIn */
         ProfileIn: {
@@ -3366,6 +3544,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminLawList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    adminSetLawMeta: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminLawMetaIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LawMetaOut"];
                 };
             };
             /** @description Validation Error */
@@ -4526,6 +4741,78 @@ export interface operations {
             };
         };
     };
+    reuploadSourceFile: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                notebook_id: string;
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_reuploadSourceFile"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    previewSourceFile: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                notebook_id: string;
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocxPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     listLibrary: {
         parameters: {
             query?: never;
@@ -5535,7 +5822,7 @@ export interface operations {
     exportReview: {
         parameters: {
             query?: {
-                format?: "docx" | "report" | "csv" | "xlsx";
+                format?: "docx" | "report" | "csv" | "xlsx" | "pdf" | "report_pdf" | "original_pdf";
                 version?: number | null;
                 include?: ("summary" | "findings" | "suggestions" | "citations" | "comments" | "history")[] | null;
             };
@@ -5559,6 +5846,7 @@ export interface operations {
                     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": unknown;
                     "text/csv": unknown;
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": unknown;
+                    "application/pdf": unknown;
                 };
             };
             /** @description Validation Error */
@@ -5577,7 +5865,7 @@ export interface operations {
             query: {
                 left: string;
                 right: string;
-                format?: "json" | "docx";
+                format?: "json" | "docx" | "pdf";
             };
             header?: {
                 authorization?: string | null;
@@ -5597,6 +5885,7 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CompareOut"];
                     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": unknown;
+                    "application/pdf": unknown;
                 };
             };
             /** @description Validation Error */

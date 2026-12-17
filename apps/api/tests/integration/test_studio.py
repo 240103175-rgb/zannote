@@ -202,7 +202,7 @@ async def test_exports(client: Any) -> None:
     text = csv.content.decode("utf-8-sig")
     assert text.startswith("ord,path,kind,verdict") and "9.5 × 6 = 57" in text
     assert (await client.get(f"{base}?format=docx&version=7", headers=h)).status_code == 404
-    assert (await client.get(f"{base}?format=pdf", headers=h)).status_code == 422
+    assert (await client.get(f"{base}?format=odt", headers=h)).status_code == 422
 
 
 async def test_studio_routes_hide_foreign_reviews(client: Any) -> None:

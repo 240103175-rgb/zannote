@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
@@ -182,8 +182,11 @@ class CitationOut(BaseModel):
     snippet: str
     # where the cited law was taken from (adilet.zan.kz page) when it is known (#346)
     source_uri: str | None = None
-    # when this law text was put into ZanNote; the effective date of the act is not stored
+    # when this law text was put into ZanNote — never the act's effective date
     source_added_at: datetime | None = None
+    # from the official text (#356): a "repealed" stub; the latest date in its footnotes
+    repealed: bool = False
+    amended_on: date | None = None
 
 
 class SentenceOut(BaseModel):
@@ -576,3 +579,26 @@ class CompareOut(BaseModel):
     right_title: str
     clauses: list[CompareClause]
     summary: dict[str, int]
+
+
+class PreviewRun(BaseModel):
+    text: str
+    b: bool = False
+    i: bool = False
+    u: bool = False
+
+
+class PreviewBlock(BaseModel):
+    kind: Literal["heading", "paragraph", "list", "table"]
+    level: int = 0
+    ordered: bool = False
+    runs: list[PreviewRun] = Field(default_factory=list)
+    rows: list[list[str]] = Field(default_factory=list)
+
+
+class DocxPreviewOut(BaseModel):
+    """The uploaded DOCX as plain structured blocks (#356); `limits` lists what is not kept."""
+
+    blocks: list[PreviewBlock]
+    truncated: bool
+    limits: list[str]

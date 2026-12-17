@@ -243,6 +243,46 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/admin/library/{slug}/meta:
+    put:
+      tags:
+      - admin
+      summary: Admin Set Law Meta
+      operationId: adminSetLawMeta
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Slug
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminLawMetaIn'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LawMetaOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/auth/providers:
     get:
       tags:
@@ -1388,6 +1428,102 @@ paths:
           description: The uploaded file
           content:
             application/pdf: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    put:
+      tags:
+      - sources
+      summary: Reupload Source File
+      description: 'Attach the original file to a document added before originals were stored (#356).
+
+
+        The file must contain the same text the document already has (spacing aside), so
+
+        the analysis, comments and history stay valid and no other file can be slipped in.'
+      operationId: reuploadSourceFile
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: source_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Source Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Body_reuploadSourceFile'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/sources/{source_id}/preview:
+    get:
+      tags:
+      - sources
+      summary: Preview Source File
+      description: The stored DOCX as structured blocks the web app draws itself (no HTML from the file).
+      operationId: previewSourceFile
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: source_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Source Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocxPreviewOut'
         '422':
           description: Validation Error
           content:
@@ -2667,6 +2803,9 @@ paths:
           - report
           - csv
           - xlsx
+          - pdf
+          - report_pdf
+          - original_pdf
           type: string
           default: docx
           title: Format
@@ -2711,6 +2850,7 @@ paths:
             application/vnd.openxmlformats-officedocument.wordprocessingml.document: {}
             text/csv: {}
             application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: {}
+            application/pdf: {}
         '422':
           description: Validation Error
           content:
@@ -2753,6 +2893,7 @@ paths:
           enum:
           - json
           - docx
+          - pdf
           type: string
           default: json
           title: Format
@@ -2772,6 +2913,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CompareOut'
             application/vnd.openxmlformats-officedocument.wordprocessingml.document: {}
+            application/pdf: {}
         '422':
           description: Validation Error
           content:
@@ -3498,6 +3640,51 @@ components:
       required:
       - items
       title: AdminLawList
+    AdminLawMetaIn:
+      properties:
+        official_ref:
+          anyOf:
+          - type: string
+            maxLength: 300
+          - type: 'null'
+          title: Official Ref
+        adopted_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Adopted On
+        effective_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Effective On
+        last_amended_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Last Amended On
+        legal_status:
+          type: string
+          enum:
+          - in_force
+          - repealed
+          - unknown
+          title: Legal Status
+          default: unknown
+        meta_source_url:
+          anyOf:
+          - type: string
+            maxLength: 2083
+            minLength: 1
+            format: uri
+          - type: 'null'
+          title: Meta Source Url
+      type: object
+      title: AdminLawMetaIn
+      description: Every field as checked on the official source; leave a field empty when it is not known.
     AdminLawOut:
       properties:
         slug:
@@ -3736,6 +3923,17 @@ components:
       - google
       - dev_login
       title: AuthProvidersOut
+    Body_reuploadSourceFile:
+      properties:
+        file:
+          type: string
+          format: binary
+          contentMediaType: application/octet-stream
+          title: File
+      type: object
+      required:
+      - file
+      title: Body_reuploadSourceFile
     Body_uploadSourceFile:
       properties:
         file:
@@ -3925,6 +4123,16 @@ components:
             format: date-time
           - type: 'null'
           title: Source Added At
+        repealed:
+          type: boolean
+          title: Repealed
+          default: false
+        amended_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Amended On
       type: object
       required:
       - chunk_id
@@ -4238,6 +4446,28 @@ components:
       required:
       - email
       title: DevLoginIn
+    DocxPreviewOut:
+      properties:
+        blocks:
+          items:
+            $ref: '#/components/schemas/PreviewBlock'
+          type: array
+          title: Blocks
+        truncated:
+          type: boolean
+          title: Truncated
+        limits:
+          items:
+            type: string
+          type: array
+          title: Limits
+      type: object
+      required:
+      - blocks
+      - truncated
+      - limits
+      title: DocxPreviewOut
+      description: The uploaded DOCX as plain structured blocks (#356); `limits` lists what is not kept.
     DraftOut:
       properties:
         original:
@@ -4561,12 +4791,90 @@ components:
         text:
           type: string
           title: Text
+        repealed:
+          type: boolean
+          title: Repealed
+          default: false
+        amended_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Amended On
       type: object
       required:
       - ord
       - path
       - text
       title: LawArticleOut
+    LawMetaOut:
+      properties:
+        official_ref:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Official Ref
+        adopted_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Adopted On
+        effective_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Effective On
+        last_amended_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Last Amended On
+        legal_status:
+          type: string
+          enum:
+          - in_force
+          - repealed
+          - unknown
+          title: Legal Status
+          default: unknown
+        meta_source_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Meta Source Url
+        meta_checked_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Meta Checked At
+        amended_in_text_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Amended In Text On
+        repealed_articles:
+          type: integer
+          title: Repealed Articles
+          default: 0
+        synced_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Synced At
+      type: object
+      title: LawMetaOut
+      description: 'Legal metadata (#356). Dates come from an admin who checked the official source, or
+        from
+
+        the official text''s own footnotes; `synced_at` is when the text was loaded into ZanNote and is
+
+        never the law''s effective date. NULL / "unknown" means not known — nothing is guessed.'
     LawTextOut:
       properties:
         slug:
@@ -4587,6 +4895,8 @@ components:
             format: date-time
           - type: 'null'
           title: Loaded At
+        meta:
+          $ref: '#/components/schemas/LawMetaOut'
         articles:
           items:
             $ref: '#/components/schemas/LawArticleOut'
@@ -4599,6 +4909,7 @@ components:
       - summary
       - url
       - loaded_at
+      - meta
       - articles
       title: LawTextOut
     LibraryAddIn:
@@ -4925,6 +5236,61 @@ components:
       required:
       - items
       title: PlansIn
+    PreviewBlock:
+      properties:
+        kind:
+          type: string
+          enum:
+          - heading
+          - paragraph
+          - list
+          - table
+          title: Kind
+        level:
+          type: integer
+          title: Level
+          default: 0
+        ordered:
+          type: boolean
+          title: Ordered
+          default: false
+        runs:
+          items:
+            $ref: '#/components/schemas/PreviewRun'
+          type: array
+          title: Runs
+        rows:
+          items:
+            items:
+              type: string
+            type: array
+          type: array
+          title: Rows
+      type: object
+      required:
+      - kind
+      title: PreviewBlock
+    PreviewRun:
+      properties:
+        text:
+          type: string
+          title: Text
+        b:
+          type: boolean
+          title: B
+          default: false
+        i:
+          type: boolean
+          title: I
+          default: false
+        u:
+          type: boolean
+          title: U
+          default: false
+      type: object
+      required:
+      - text
+      title: PreviewRun
     ProfileIn:
       properties:
         display_name:

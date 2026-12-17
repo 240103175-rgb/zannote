@@ -30,6 +30,8 @@ jobs:
           uv run ruff format --check app tests evals
           uv run mypy app
           uv run vulture app --min-confidence 80
+      - name: DejaVu font for the native PDF exports (the API image installs the same package)
+        run: fc-list | grep -q DejaVuSans || (sudo apt-get update && sudo apt-get install -y fonts-dejavu-core)
       - name: Unit + integration tests (real Postgres+pgvector, Redis)
         run: uv run pytest -q --cov=app --cov-fail-under=80 --junitxml=../../test-results/api.xml
       - name: Contract drift (code == openapi.yaml)

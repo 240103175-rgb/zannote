@@ -13,6 +13,7 @@ import hashlib
 import re
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 import httpx
 import structlog
@@ -288,6 +289,27 @@ async def edit_law(
     if hidden is not None:
         row.hidden = hidden
     await session.commit()
+
+
+LEGAL_STATUSES = ("in_force", "repealed", "unknown")
+
+
+async def meta_row(session: AsyncSession, slug: str) -> LibraryLaw | None:
+    return await session.get(LibraryLaw, slug)
+
+
+async def set_meta(session: AsyncSession, slug: str, values: dict[str, object]) -> LibraryLaw:
+    """Admin: legal metadata checked against the official source (#356). Overwrites every field:
+    a field left empty means "not known", never a guess."""
+    row = await session.get(LibraryLaw, slug)
+    if row is None:
+        row = LibraryLaw(slug=slug)
+        session.add(row)
+    for key, value in values.items():
+        setattr(row, key, value)
+    row.meta_checked_at = datetime.now(UTC)
+    await session.commit()
+    return row
 
 
 class LibraryNotReadyError(LookupError):

@@ -7,6 +7,7 @@ to this notebook; anything else is a 404 so ids from other notebooks leak nothin
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from typing import Annotated, Literal
 from urllib.parse import quote
@@ -19,6 +20,7 @@ from app.core.ratelimit import enforce
 from app.models import ContractReview, ReviewVersion, Role, Source
 from app.schemas import CompareOut
 from app.services import compare as svc
+from app.services import pdf_export as pdf
 from app.services import review_export as export
 from app.services import workspace as ws
 
@@ -70,7 +72,7 @@ Side = Annotated[str, Query(pattern=SIDE)]
 @router.get(
     "/compare",
     response_model=CompareOut,
-    responses={200: {"content": {export.DOCX_MIME: {}}}},
+    responses={200: {"content": {export.DOCX_MIME: {}, pdf.PDF_MIME: {}}}},
     operation_id="compareContracts",
 )
 async def compare_contracts(
@@ -81,7 +83,7 @@ async def compare_contracts(
     user: UserDep,
     session: SessionDep,
     settings: SettingsDep,
-    format: Annotated[Literal["json", "docx"], Query()] = "json",
+    format: Annotated[Literal["json", "docx", "pdf"], Query()] = "json",
 ) -> CompareOut | Response:
     """Clause-aligned differences, with changed amounts, dates, durations and obligations."""
     await require_role(session, notebook_id, user, Role.viewer)
@@ -91,9 +93,13 @@ async def compare_contracts(
     result = svc.compare(lt, ltext, rt, rtext)
     if format == "json":
         return result
-    name = export.filename(rt, "compare", "docx")
+    if format == "pdf":
+        data, mime = await asyncio.to_thread(pdf.compare_pdf, result), pdf.PDF_MIME
+    else:
+        data, mime = export.compare_docx(result), export.DOCX_MIME
+    name = export.filename(rt, "compare", format)
     return Response(
-        export.compare_docx(result),
-        media_type=export.DOCX_MIME,
+        data,
+        media_type=mime,
         headers={"Content-Disposition": f"{DISPOSITION}{quote(name)}"},
     )

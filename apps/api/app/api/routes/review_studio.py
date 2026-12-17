@@ -7,6 +7,7 @@ another notebook is a 404, never a leak. Writes are rate-limited per user.
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Literal
@@ -17,7 +18,15 @@ from sqlalchemy import select
 
 from app.api.deps import SessionDep, SettingsDep, UserDep, require_role
 from app.core.ratelimit import enforce
-from app.models import AppUser, ContractReview, ReviewComment, ReviewVersion, Role
+from app.models import (
+    AppUser,
+    ContractReview,
+    ReviewComment,
+    ReviewVersion,
+    Role,
+    Source,
+    SourceFile,
+)
 from app.schemas import (
     BulkDecisionIn,
     CommentIn,
@@ -39,6 +48,7 @@ from app.schemas import (
     VersionRename,
 )
 from app.services import contract_stats
+from app.services import pdf_export as pdf
 from app.services import review as svc
 from app.services import review_export as export
 from app.services import workspace as ws
@@ -493,14 +503,79 @@ async def restore_review(
     return await svc.render_review(session, review)
 
 
-ExportFormat = Literal["docx", "report", "csv", "xlsx"]
+ExportFormat = Literal["docx", "report", "csv", "xlsx", "pdf", "report_pdf", "original_pdf"]
 ReportPart = Literal["summary", "findings", "suggestions", "citations", "comments", "history"]
 EXPORT_RESPONSES: dict[int | str, dict[str, object]] = {
     200: {
-        "content": {export.DOCX_MIME: {}, "text/csv": {}, export.XLSX_MIME: {}},
+        "content": {
+            export.DOCX_MIME: {},
+            "text/csv": {},
+            export.XLSX_MIME: {},
+            pdf.PDF_MIME: {},
+        },
         "description": "The file to download",
     }
 }
+
+
+async def _draft_text(session: SessionDep, review: ContractReview, version: int | None) -> str:
+    if version is not None:
+        return (await _version(session, review, version)).text
+    return await ws.current_draft(session, review)
+
+
+async def _export_file(
+    session: SessionDep,
+    review: ContractReview,
+    detail: ReviewDetailOut,
+    format: str,
+    version: int | None,
+    include: list[ReportPart] | None,
+) -> tuple[bytes, str, str]:
+    title = detail.source_title
+    if format == "csv":
+        return (
+            export.findings_csv(detail),
+            export.CSV_MIME,
+            export.filename(title, "findings", "csv"),
+        )
+    if format == "xlsx":
+        return (
+            export.findings_xlsx(detail),
+            export.XLSX_MIME,
+            export.filename(title, "findings", "xlsx"),
+        )
+    if format in ("report", "report_pdf"):
+        extras = await _report_extras(session, review, include)
+        if format == "report_pdf":
+            data = await asyncio.to_thread(pdf.report_pdf, detail, extras)
+            return data, pdf.PDF_MIME, export.filename(title, "report", "pdf")
+        return (
+            export.report_docx(detail, extras),
+            export.DOCX_MIME,
+            export.filename(title, "report", "docx"),
+        )
+    if format == "original_pdf":
+        return await _original_pdf(session, review, title)
+    text = await _draft_text(session, review, version)
+    if format == "pdf":
+        data = await asyncio.to_thread(pdf.text_pdf, title, text)
+        return data, pdf.PDF_MIME, export.filename(title, "draft", "pdf")
+    return export.draft_docx(title, text), export.DOCX_MIME, export.filename(title, "draft", "docx")
+
+
+async def _original_pdf(
+    session: SessionDep, review: ContractReview, title: str
+) -> tuple[bytes, str, str]:
+    """The uploaded PDF as it is; for a DOCX or pasted text, the extracted text as a PDF."""
+    stored = await session.get(SourceFile, review.source_id)
+    if stored is not None and stored.mime == pdf.PDF_MIME:
+        return stored.data, pdf.PDF_MIME, export.filename(title, "original", "pdf")
+    source = await session.get(Source, review.source_id)
+    if source is None or not source.raw_text:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "file_not_found")
+    data = await asyncio.to_thread(pdf.text_pdf, title, source.raw_text)
+    return data, pdf.PDF_MIME, export.filename(title, "original text", "pdf")
 
 
 @router.get(
@@ -524,23 +599,7 @@ async def export_review(
     await _limit(request, user, max(1, settings.rate_limit_per_minute // 3))
     review = await _review(session, notebook_id, review_id)
     detail = await svc.render_review(session, review)
-    if format == "csv":
-        data, mime = export.findings_csv(detail), export.CSV_MIME
-        fname = export.filename(detail.source_title, "findings", "csv")
-    elif format == "xlsx":
-        data, mime = export.findings_xlsx(detail), export.XLSX_MIME
-        fname = export.filename(detail.source_title, "findings", "xlsx")
-    elif format == "report":
-        extras = await _report_extras(session, review, include)
-        data, mime = export.report_docx(detail, extras), export.DOCX_MIME
-        fname = export.filename(detail.source_title, "report", "docx")
-    else:
-        if version is not None:
-            text = (await _version(session, review, version)).text
-        else:
-            text = await ws.current_draft(session, review)
-        data, mime = export.draft_docx(detail.source_title, text), export.DOCX_MIME
-        fname = export.filename(detail.source_title, "draft", "docx")
+    data, mime, fname = await _export_file(session, review, detail, format, version, include)
     ws.record(session, review.id, user.id, "export", None, format=format)
     await session.commit()
     ext = fname.rsplit(".", 1)[-1]

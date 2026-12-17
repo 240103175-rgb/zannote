@@ -22,6 +22,7 @@ from app.models import Answer, AnswerStatus, Channel, Chunk, Citation, Question,
 from app.schemas import AnswerOut, CitationOut, SentenceOut
 from app.services import quota
 from app.services.answering import SYSTEM_PROMPT, build_prompt, validate_citations
+from app.services.law_meta import article_meta
 from app.services.retrieval import Retrieved, hybrid_search, is_sufficient
 
 log = structlog.get_logger()
@@ -265,6 +266,7 @@ async def render_answer(session: AsyncSession, ans: Answer, q: Question) -> Answ
                     source_title=info[cid].title,
                     path=info[cid].path,
                     snippet=info[cid].text[:240],
+                    **_status(info[cid].text, info[cid].path),
                 )
                 for cid in (uuid.UUID(c) for c in s["chunk_ids"])
                 if cid in info
@@ -287,3 +289,8 @@ async def render_answer(session: AsyncSession, ans: Answer, q: Question) -> Answ
 
 def new_public_slug() -> str:
     return secrets.token_urlsafe(9)
+
+
+def _status(text: str, path: str) -> dict[str, object]:
+    m = article_meta(text, path)
+    return {"repealed": m.repealed, "amended_on": m.amended_on}

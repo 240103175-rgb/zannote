@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from pydantic import BaseModel
@@ -10,9 +11,10 @@ from sqlalchemy.exc import IntegrityError
 from app.api.deps import SessionDep, UserDep, require_role
 from app.core.config import get_settings
 from app.core.ratelimit import enforce
-from app.models import Role
+from app.models import LibraryLaw, Role
 from app.schemas import SourceOut
 from app.services import library
+from app.services.law_meta import article_meta
 
 router = APIRouter(tags=["library"])
 
@@ -53,10 +55,48 @@ async def list_library(session: SessionDep) -> LibraryList:
     )
 
 
+class LawMetaOut(BaseModel):
+    """Legal metadata (#356). Dates come from an admin who checked the official source, or from
+    the official text's own footnotes; `synced_at` is when the text was loaded into ZanNote and is
+    never the law's effective date. NULL / "unknown" means not known — nothing is guessed."""
+
+    official_ref: str | None = None
+    adopted_on: date | None = None
+    effective_on: date | None = None
+    last_amended_on: date | None = None
+    legal_status: Literal["in_force", "repealed", "unknown"] = "unknown"
+    meta_source_url: str | None = None
+    meta_checked_at: datetime | None = None
+    # the latest amendment date named in the text's footnotes ("Сноска. … от 04.07.2018 …")
+    amended_in_text_on: date | None = None
+    repealed_articles: int = 0
+    synced_at: datetime | None = None
+
+
+def law_meta_out(row: LibraryLaw | None, **extra: object) -> LawMetaOut:
+    base: dict[str, object] = {}
+    if row is not None:
+        base = {
+            k: getattr(row, k)
+            for k in (
+                "official_ref",
+                "adopted_on",
+                "effective_on",
+                "last_amended_on",
+                "meta_source_url",
+                "meta_checked_at",
+            )
+        }
+        base["legal_status"] = row.legal_status or "unknown"
+    return LawMetaOut.model_validate({**base, **extra})
+
+
 class LawArticleOut(BaseModel):
     ord: int
     path: str
     text: str
+    repealed: bool = False
+    amended_on: date | None = None
 
 
 class LawTextOut(BaseModel):
@@ -65,6 +105,7 @@ class LawTextOut(BaseModel):
     summary: str
     url: str
     loaded_at: datetime | None
+    meta: LawMetaOut
     articles: list[LawArticleOut]
 
 
@@ -108,13 +149,29 @@ async def get_library_law(slug: str, session: SessionDep) -> LawTextOut:
     lt = await library.law_text(session, slug)
     if lt is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "law_not_found")
+    articles = []
+    for c in lt.articles:
+        m = article_meta(c.text, c.path)
+        articles.append(
+            LawArticleOut(
+                ord=c.ord, path=c.path, text=c.text, repealed=m.repealed, amended_on=m.amended_on
+            )
+        )
+    amended = [a.amended_on for a in articles if a.amended_on]
+    meta = law_meta_out(
+        await library.meta_row(session, slug),
+        amended_in_text_on=max(amended) if amended else None,
+        repealed_articles=sum(a.repealed for a in articles),
+        synced_at=lt.source.created_at,
+    )
     return LawTextOut(
         slug=lt.law.slug,
         title=lt.law.title,
         summary=lt.law.summary,
         url=lt.law.url,
         loaded_at=lt.source.created_at,
-        articles=[LawArticleOut(ord=c.ord, path=c.path, text=c.text) for c in lt.articles],
+        meta=meta,
+        articles=articles,
     )
 
 
