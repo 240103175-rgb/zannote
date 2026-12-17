@@ -11,7 +11,8 @@ test("a visit from a UTM link and its signup reach the admin funnel", async ({ b
   const counted = page.waitForResponse((r) => r.url().endsWith("/v1/visits") && r.request().method() === "POST");
   await page.goto(`/?utm_source=${source}&utm_content=hr`);
   expect((await counted).status()).toBe(204);
-  await registerNew(page, "e2e-funnel");
+  // the funnel leaves out our own test accounts (#467), so this visitor uses an outside domain
+  await registerNew(page, "visitor", "", "example.kz");
   await visitor.close();
 
   const admin = await browser.newContext();

@@ -1,11 +1,13 @@
 """Acquisition funnel (#284): visit -> signup -> activated -> returned after 7 days, per source.
 
 Counts only. Activated = the first real result: a cited answer or a finished contract review.
-Admins (the team), deleted accounts and the library's system user are left out.
+Left out: admins (the team), CI test accounts, university/course domains (#467), deleted
+accounts and the library's system user.
 """
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
@@ -31,6 +33,21 @@ from app.services.library import LIBRARY_USER_ID
 RETENTION = timedelta(days=7)
 DIRECT = "direct"  # came without a UTM tag
 UNTRACKED = "untracked"  # signed up before the funnel existed, or storage is blocked
+# CI smoke/e2e accounts and our own domain; university/course mail (classmates, not customers)
+_TEST_LOCAL = re.compile(r"^(smoke|e2e|test|load)[-_.+0-9]")
+_COURSE_DOMAIN = re.compile(r"(\.edu\.kz$|\.edu$|(^|\.)sdu\.)")
+
+
+def is_internal(settings: Settings, user: AppUser) -> bool:
+    """Not an external user: the team, an automated test account or a course participant."""
+    local, _, domain = user.email.lower().partition("@")
+    return (
+        is_admin(settings, user)
+        or domain == "zannote.kz"
+        or domain.endswith(".zannote.kz")
+        or bool(_TEST_LOCAL.match(local))
+        or bool(_COURSE_DOMAIN.search(domain))
+    )
 
 
 async def record_visit(session: AsyncSession, visitor_id: uuid.UUID, **utm: str | None) -> None:
@@ -72,7 +89,7 @@ async def funnel(session: AsyncSession, settings: Settings) -> list[dict[str, An
             select(AppUser).where(AppUser.deleted_at.is_(None), AppUser.id != LIBRARY_USER_ID)
         )
     )
-    team = [u for u in people if is_admin(settings, u)]
+    team = [u for u in people if is_internal(settings, u)]
     team_visits = [u.visitor_id for u in team if u.visitor_id]
     rows: dict[str, dict[str, int]] = defaultdict(
         lambda: {"visits": 0, "signups": 0, "activated": 0, "d7_eligible": 0, "d7_returned": 0}

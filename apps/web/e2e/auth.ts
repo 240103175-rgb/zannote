@@ -3,8 +3,8 @@ import { expect, type Page } from "@playwright/test";
 export const PASSWORD = "E2e-password-1";
 
 /** Sign up a fresh user through the real registration form; lands on /app. */
-export async function registerNew(page: Page, prefix: string, next = ""): Promise<string> {
-  const email = `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1e4)}@zannote.kz`;
+export async function registerNew(page: Page, prefix: string, next = "", domain = "zannote.kz"): Promise<string> {
+  const email = `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1e4)}@${domain}`;
   await page.goto(`/register${next}`);
   await page.waitForLoadState("networkidle");
   await page.getByTestId("auth-name").fill("E2E Тест");
