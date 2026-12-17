@@ -278,13 +278,88 @@ def drill(app: str) -> None:
     block(f"Prod untouched: {PROD} pods", sh("kubectl", "-n", PROD, "get", "pods"))
 
 
+def secret_keys(name: str) -> str:
+    out = sh("kubectl", "-n", OBS, "get", "secret", name, "-o", "jsonpath={.data}")
+    try:
+        return f"{name}: keys={sorted(json.loads(out))}"
+    except json.JSONDecodeError:
+        return f"{name}: {out.strip()[:120]}"
+
+
+def diag_section() -> None:
+    w("\n## 4. Alert path diagnostics (read-only)")
+    block("oncall-responder: image, status, events", "\n".join([
+        sh("kubectl", "-n", OBS, "get", "deploy", "oncall-responder", "-o",
+           "jsonpath=image={.spec.template.spec.containers[0].image} ready={.status.readyReplicas}"),
+        redact(sh("kubectl", "-n", OBS, "describe", "pod", "-l", "app=oncall-responder"))[-1500:],
+    ]))
+    block("Secrets used by the alert path (key names only)", "\n".join(
+        secret_keys(n) for n in ("oncall-responder", "oncall-webhook", "oncall-telegram", "grafana-admin")))
+    tok = sh("kubectl", "-n", OBS, "get", "secret", "oncall-telegram", "-o", "jsonpath={.data.token}")
+    try:
+        import base64
+        placeholder = base64.b64decode(tok).decode().strip() in ("", "unset")
+    except Exception:  # noqa: BLE001
+        placeholder = None
+    w(f"\nTelegram token for Alertmanager is the bootstrap placeholder: **{placeholder}**")
+    block("Alertmanager notifications by integration (total / failed, since start)", "\n".join(
+        f"{r['metric'].get('integration')}: {r['value'][1]}" for r in prom(
+            'sum by (integration) (alertmanager_notifications_total)')) + "\n--- failed\n" + "\n".join(
+        f"{r['metric'].get('integration')}: {r['value'][1]}" for r in prom(
+            'sum by (integration) (alertmanager_notifications_failed_total)')))
+    block("Firing alerts now", json.dumps([a["labels"].get("alertname") for a in (
+        raw(f"{AM}/api/v2/alerts") if isinstance(raw(f"{AM}/api/v2/alerts"), list) else [])]))
+
+
+def trace_section() -> None:
+    w("\n## 5. Log → trace correlation (real traffic, last 30 min)")
+    start = int((time.time() - 1800) * 1e9)
+    q = urllib.parse.urlencode({"query": '{namespace="zannote-prod"} |= "trace_id"', "limit": "200",
+                                "start": str(start)})
+    lk = raw(f"{LOKI}/loki/api/v1/query_range?{q}")
+    lines = [v[1] for st in lk.get("data", {}).get("result", []) for v in st.get("values", [])]
+    keep = ("event", "level", "trace_id", "route", "method", "status", "duration_ms", "timestamp")
+    parsed = []
+    for line in lines:
+        try:
+            d = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if d.get("trace_id"):
+            parsed.append({k: d[k] for k in keep if k in d})
+    w(f"\nLoki lines with a trace_id in zannote-prod (30 min): {len(parsed)}")
+    found = None
+    for d in parsed[:60]:
+        tr = raw(f"{TEMPO}/api/traces/{d['trace_id']}")
+        spans = [s for b in tr.get("batches", []) for ss in b.get("scopeSpans", []) for s in ss.get("spans", [])]
+        if spans:
+            found = (d, spans)
+            break
+    if found:
+        d, spans = found
+        block(f"Log line (fields filtered) → trace {d['trace_id']}", json.dumps(d, ensure_ascii=False))
+        block(f"Tempo trace {d['trace_id']}: {len(spans)} spans", "\n".join(
+            f"{s.get('name')}  {(int(s.get('endTimeUnixNano', 0)) - int(s.get('startTimeUnixNano', 0))) // 1_000_000} ms"
+            for s in spans[:30]))
+        with open(f"{OUT}/trace_id", "w") as f:
+            f.write(d["trace_id"])
+    else:
+        w("No log line's trace was found in Tempo (tail sampling keeps errors, > 2 s, and 20 % of the rest).")
+    srch = raw(f"{TEMPO}/api/search?" + urllib.parse.urlencode({"limit": "5", "start": str(int(time.time()) - 3600),
+                                                                 "end": str(int(time.time()))}))
+    block("Tempo search: 5 most recent traces (1 h)", json.dumps(
+        [{"traceID": t.get("traceID"), "root": t.get("rootServiceName"), "name": t.get("rootTraceName"),
+          "ms": t.get("durationMs")} for t in srch.get("traces", [])], ensure_ascii=False, indent=0)
+        if "traces" in srch else json.dumps(srch)[:300])
+
+
 def main() -> None:
     os.makedirs(OUT, exist_ok=True)
     w(f"# Platform evidence — run {os.environ.get('GITHUB_RUN_ID', 'local')} at {now()}")
     w("Collected by `scripts/ci/evidence/collect.py` (read-only except the opt-in drills).")
     for name in sys.argv[1:]:
         {"dev": dev_section, "otel": otel_section, "alert": alert_section,
-         "drill": lambda: (drill("api"), drill("worker"))}[name]()
+         "drill": lambda: (drill("api"), drill("worker")), "diag": diag_section, "trace": trace_section}[name]()
     with open(f"{OUT}/evidence.md", "w") as f:
         f.write("\n".join(lines) + "\n")
 

@@ -32,7 +32,7 @@ jobs:
           ALERT: "${{ inputs.alert_drill }}"
           DRILL: "${{ inputs.dev_drill }}"
         run: |
-          sections="dev otel"
+          sections="dev otel trace diag"
           [ "$ALERT" = "true" ] && sections="$sections alert"
           [ "$DRILL" = "true" ] && sections="$sections drill"
           python3 scripts/ci/evidence/collect.py $sections
