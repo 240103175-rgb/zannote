@@ -25,6 +25,9 @@ const FIELD_RU: Record<string, string> = {
   adopted_on: "дата принятия",
   effective_on: "дата вступления в силу",
   last_amended_on: "дата последних изменений",
+  published_on: "дата публикации",
+  repealed_on: "дата утраты силы",
+  meta_provenance: "откуда взяты сведения",
   meta_source_url: "ссылка на источник",
   legal_status: "статус",
 };
@@ -101,10 +104,12 @@ export function MetaPanel() {
 }
 
 type MetaForm = {
-  official_ref: string; adopted_on: string; effective_on: string; last_amended_on: string;
-  meta_source_url: string; legal_status: "in_force" | "repealed" | "unknown";
+  official_ref: string; adopted_on: string; published_on: string; effective_on: string; last_amended_on: string;
+  repealed_on: string; meta_source_url: string; meta_provenance: string; legal_status: "in_force" | "repealed" | "unknown";
 };
-const TEXT_FIELDS = ["official_ref", "adopted_on", "effective_on", "last_amended_on", "meta_source_url"] as const;
+const TEXT_FIELDS = [
+  "official_ref", "adopted_on", "published_on", "effective_on", "last_amended_on", "repealed_on", "meta_source_url", "meta_provenance",
+] as const;
 
 function initialMeta(m: Row["meta"]): MetaForm {
   const out = Object.fromEntries(TEXT_FIELDS.map((k) => [k, m[k] ?? ""])) as Omit<MetaForm, "legal_status">;
@@ -120,10 +125,8 @@ function MetaRow({ row, onSaved }: { row: Row; onSaved: () => Promise<void> }) {
     const nil = (s: string) => (s.trim() ? s.trim() : null);
     const { error } = await api.PUT("/v1/admin/library/{slug}/meta", {
       params: { path: { slug: row.slug } },
-      body: {
-        official_ref: nil(v.official_ref), adopted_on: nil(v.adopted_on), effective_on: nil(v.effective_on),
-        last_amended_on: nil(v.last_amended_on), meta_source_url: nil(v.meta_source_url), legal_status: v.legal_status,
-      },
+      // an empty field is sent as null: "not known", never a guess
+      body: { ...Object.fromEntries(TEXT_FIELDS.map((k) => [k, nil(v[k])])), legal_status: v.legal_status },
     });
     setBusy(false);
     if (error) return toast(errorText(error));
@@ -154,6 +157,7 @@ function MetaRow({ row, onSaved }: { row: Row; onSaved: () => Promise<void> }) {
           <input maxLength={300} value={v.official_ref} onChange={set("official_ref")} placeholder="Кодекс РК от … № …" />
         </label>
         <label className={ui.field}><span>Дата принятия</span><input type="date" value={v.adopted_on} onChange={set("adopted_on")} /></label>
+        <label className={ui.field}><span>Дата публикации</span><input type="date" value={v.published_on} onChange={set("published_on")} data-testid="meta-published" /></label>
         <label className={ui.field}><span>Вступил в силу</span><input type="date" value={v.effective_on} onChange={set("effective_on")} /></label>
         <label className={ui.field}><span>Последние изменения</span><input type="date" value={v.last_amended_on} onChange={set("last_amended_on")} /></label>
         <label className={ui.field}><span>Статус</span>
@@ -163,9 +167,17 @@ function MetaRow({ row, onSaved }: { row: Row; onSaved: () => Promise<void> }) {
             <option value="repealed">Утратил силу</option>
           </select>
         </label>
+        <label className={ui.field}><span>Утратил силу с</span>
+          <input type="date" value={v.repealed_on} onChange={set("repealed_on")} disabled={v.legal_status !== "repealed"}
+            title="Только для статуса «Утратил силу»" data-testid="meta-repealed" />
+        </label>
         <label className={ui.field}><span>Ссылка на adilet.zan.kz</span>
           <input type="url" value={v.meta_source_url} onChange={set("meta_source_url")} placeholder="https://adilet.zan.kz/rus/docs/…" />
         </label>
+        <label className={ui.field}><span>Откуда взяты сведения</span>
+          <input maxLength={500} value={v.meta_provenance} onChange={set("meta_provenance")} placeholder="adilet.zan.kz, карточка документа, дата сверки" data-testid="meta-provenance" />
+        </label>
+        <p className={ui.hint}>Неизвестное оставьте пустым — оно будет показано как «нет данных».</p>
         <div><button className="btn" disabled={busy} data-testid="meta-save">{busy ? "Сохраняю…" : "Сохранить сведения"}</button></div>
       </form>
       </details>

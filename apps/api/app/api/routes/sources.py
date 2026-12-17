@@ -26,7 +26,7 @@ from app.schemas import (
     SourceTextIn,
     SourceUrlIn,
 )
-from app.services import citation_context, docx_preview, library
+from app.services import citation_context, docx_preview, law_versions, library
 from app.services.ingestion import parse_docx, parse_pdf, sha256_text
 from app.services.law_meta import article_meta
 from app.workers.queue import enqueue_ingest
@@ -279,7 +279,11 @@ async def get_chunk_context(
     found = await library.law_for_source(session, source)
     if found is not None:
         lw, lib = found
-        meta = law_meta_out(await library.meta_row(session, lw.slug), synced_at=lib.created_at)
+        meta = law_meta_out(
+            await library.meta_row(session, lw.slug),
+            synced_at=lib.created_at,
+            versions=len(await law_versions.list_versions(session, lw.slug)),
+        )
         law = ContextLaw(slug=lw.slug, title=lw.title, url=lw.url, meta=meta)
     return ChunkContextOut(
         chunk_id=chunk.id,

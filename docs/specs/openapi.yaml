@@ -283,6 +283,47 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/admin/library/{slug}/versions:
+    post:
+      tags:
+      - admin
+      summary: Admin Add Law Version
+      description: Record one verified version; overlapping ranges and non-adilet URLs are refused.
+      operationId: adminAddLawVersion
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Slug
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminLawVersionIn'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LawVersionList'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/admin/audit:
     get:
       tags:
@@ -1738,6 +1779,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LawTextOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /v1/library/{slug}/versions:
+    get:
+      tags:
+      - library
+      summary: List Law Versions
+      description: Verified past versions of a law, from our own DB (#407); never fetched from adilet.
+      operationId: listLawVersions
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Slug
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LawVersionList'
         '422':
           description: Validation Error
           content:
@@ -3885,6 +3953,24 @@ components:
             format: uri
           - type: 'null'
           title: Meta Source Url
+        published_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Published On
+        repealed_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Repealed On
+        meta_provenance:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Meta Provenance
       type: object
       title: AdminLawMetaIn
       description: Every field as checked on the official source; leave a field empty when it is not known.
@@ -3946,6 +4032,60 @@ components:
           title: Hidden
       type: object
       title: AdminLawPatch
+    AdminLawVersionIn:
+      properties:
+        article_path:
+          anyOf:
+          - type: string
+            maxLength: 300
+          - type: 'null'
+          title: Article Path
+        label:
+          type: string
+          maxLength: 300
+          minLength: 3
+          title: Label
+        effective_from:
+          type: string
+          format: date
+          title: Effective From
+        effective_to:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Effective To
+        amended_by:
+          anyOf:
+          - type: string
+            maxLength: 300
+          - type: 'null'
+          title: Amended By
+        source_url:
+          type: string
+          maxLength: 2083
+          minLength: 1
+          format: uri
+          title: Source Url
+        provenance:
+          type: string
+          maxLength: 500
+          minLength: 3
+          title: Provenance
+        content:
+          type: string
+          maxLength: 2000000
+          minLength: 20
+          title: Content
+      type: object
+      required:
+      - label
+      - effective_from
+      - source_url
+      - provenance
+      - content
+      title: AdminLawVersionIn
+      description: A past text checked on the official source; the model never writes one (#407).
     AdminSessionOut:
       properties:
         user:
@@ -5386,6 +5526,23 @@ components:
             format: date-time
           - type: 'null'
           title: Meta Checked At
+        published_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Published On
+        repealed_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Repealed On
+        meta_provenance:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Meta Provenance
         amended_in_text_on:
           anyOf:
           - type: string
@@ -5402,6 +5559,10 @@ components:
             format: date-time
           - type: 'null'
           title: Synced At
+        versions:
+          type: integer
+          title: Versions
+          default: 0
       type: object
       title: LawMetaOut
       description: 'Legal metadata (#356). Dates come from an admin who checked the official source, or
@@ -5447,6 +5608,74 @@ components:
       - meta
       - articles
       title: LawTextOut
+    LawVersionList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/LawVersionOut'
+          type: array
+          title: Items
+        current_text_only:
+          type: boolean
+          title: Current Text Only
+      type: object
+      required:
+      - items
+      - current_text_only
+      title: LawVersionList
+      description: '`current_text_only` is true when no verified past version is stored: then the analysis
+
+        uses the current text and cannot establish which text applied on an earlier date.'
+    LawVersionOut:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        article_path:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Article Path
+        label:
+          type: string
+          title: Label
+        effective_from:
+          type: string
+          format: date
+          title: Effective From
+        effective_to:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Effective To
+        amended_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Amended By
+        source_url:
+          type: string
+          title: Source Url
+        provenance:
+          type: string
+          title: Provenance
+        content:
+          type: string
+          title: Content
+      type: object
+      required:
+      - id
+      - article_path
+      - label
+      - effective_from
+      - effective_to
+      - amended_by
+      - source_url
+      - provenance
+      - content
+      title: LawVersionOut
     LibraryAddIn:
       properties:
         slug:

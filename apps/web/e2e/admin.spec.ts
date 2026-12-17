@@ -100,3 +100,48 @@ test("admin fills in law metadata, the change is logged, health is measured", as
   await row.getByTestId("meta-save").click();
   await expect(row.getByTestId("meta-missing")).toContainText("реквизиты акта");
 });
+
+/** #407: publication / repeal dates and provenance are validated, logged and shown on the law page. */
+test("law dates are validated, saved with their source and shown; no versions = current text only", async ({ page }, info) => {
+  await signInAdmin(page);
+  const api = process.env.API_URL ?? "http://localhost:8000";
+  const title = `Закон о датах e2e ${Date.now()}`;
+  const text = `Статья 1. Предмет\n1. Закон проверяет даты для e2e ${Date.now()}.\nСтатья 2. Действие\n1. Закон действует для проверки.`;
+  const r = await page.request.post(`${api}/v1/admin/library`, { data: { title, summary: "e2e", text } });
+  expect(r.status()).toBe(201);
+  const slug = ((await r.json()) as { items: { slug: string; title: string }[] }).items.find((l) => l.title === title)!.slug;
+  await expect.poll(async () => (await page.request.get(`${api}/v1/library/${slug}/text`)).status(), { timeout: 30_000 }).toBe(200);
+  await page.goto("/admin");
+  await page.getByTestId("admin-tab-meta").click();
+  const row = page.locator(`[data-testid="meta-row"][data-slug="${slug}"]`);
+  await row.getByTestId("meta-edit").click();
+  // the repeal date is only for a repealed act
+  await expect(row.getByTestId("meta-repealed")).toBeDisabled();
+  await row.getByLabel("Дата принятия").fill("2011-12-26");
+  await row.getByTestId("meta-published").fill("2011-12-01");
+  await row.getByTestId("meta-save").click();
+  await expect(page.getByText("Дата публикации раньше даты принятия.")).toBeVisible();
+  const note = `adilet.zan.kz, карточка документа (e2e ${Date.now()})`;
+  await row.getByTestId("meta-published").fill("2011-12-27");
+  await row.getByTestId("meta-provenance").fill(note);
+  await row.getByTestId("meta-save").click();
+  await expect(page.getByText("Сведения сохранены и записаны в журнал")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("admin-meta-dates.png"), fullPage: true });
+
+  await page.goto(`/library/${slug}`);
+  const status = page.getByTestId("law-status");
+  await expect(status).toContainText("Опубликован");
+  await expect(status).toContainText("27 декабря 2011");
+  await expect(status).toContainText(note);
+  await expect(page.getByTestId("law-current-only")).toContainText("Прошлые редакции этого закона в ZanNote не загружены");
+
+  // clean up: unknown again ("нет данных"), and that is logged too
+  await page.goto("/admin");
+  await page.getByTestId("admin-tab-meta").click();
+  await row.getByTestId("meta-edit").click();
+  await row.getByLabel("Дата принятия").fill("");
+  await row.getByTestId("meta-published").fill("");
+  await row.getByTestId("meta-provenance").fill("");
+  await row.getByTestId("meta-save").click();
+  await expect(row.getByTestId("meta-missing")).toContainText("дата публикации");
+});

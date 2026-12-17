@@ -66,9 +66,11 @@ async def test_completeness_names_the_empty_official_fields(client: Any) -> None
     assert set(row["missing"]) == {
         "official_ref",
         "adopted_on",
+        "published_on",
         "effective_on",
         "last_amended_on",
         "meta_source_url",
+        "meta_provenance",
         "legal_status",
     }
     await client.put(
@@ -79,7 +81,13 @@ async def test_completeness_names_the_empty_official_fields(client: Any) -> None
     rows = (await client.get("/v1/admin/library/completeness", headers=admin)).json()["items"]
     row = next(r for r in rows if r["slug"] == slug)
     assert "official_ref" not in row["missing"] and "legal_status" not in row["missing"]
+    assert "repealed_on" not in row["missing"]  # a law in force has no repeal date
     assert row["checked_at"]
+    await client.put(
+        f"/v1/admin/library/{slug}/meta", json={"legal_status": "repealed"}, headers=admin
+    )
+    rows = (await client.get("/v1/admin/library/completeness", headers=admin)).json()["items"]
+    assert "repealed_on" in next(r for r in rows if r["slug"] == slug)["missing"]
 
 
 async def test_health_reports_measured_values_only(client: Any) -> None:

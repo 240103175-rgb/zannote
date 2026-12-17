@@ -8,6 +8,7 @@ from typing import Any
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
+    CheckConstraint,
     Computed,
     Date,
     DateTime,
@@ -512,6 +513,40 @@ class LibraryLaw(Base):
     legal_status: Mapped[str | None] = mapped_column(String(20))
     meta_source_url: Mapped[str | None] = mapped_column(Text)
     meta_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # #407: more official dates and where the admin took them from; NULL = not known
+    published_on: Mapped[date | None] = mapped_column(Date)
+    repealed_on: Mapped[date | None] = mapped_column(Date)
+    meta_provenance: Mapped[str | None] = mapped_column(Text)
+
+
+class LawVersion(Base):
+    """A verified past (or future) text of a law or one article (#407).
+
+    Only an admin enters one, from the official source with its URL; nothing is reconstructed by
+    the model. No rows = ZanNote has only the current text and cannot tell which text applied on
+    an earlier date. Read at request time from this table, never from adilet."""
+
+    __tablename__ = "law_version"
+    __table_args__ = (
+        CheckConstraint(
+            "effective_to IS NULL OR effective_to >= effective_from", name="law_version_range"
+        ),
+    )
+    id: Mapped[uuid.UUID] = _uuid()
+    slug: Mapped[str] = mapped_column(String(60), index=True)
+    article_path: Mapped[str | None] = mapped_column(Text)
+    label: Mapped[str] = mapped_column(Text)
+    effective_from: Mapped[date] = mapped_column(Date)
+    effective_to: Mapped[date | None] = mapped_column(Date)
+    amended_by: Mapped[str | None] = mapped_column(Text)
+    source_url: Mapped[str] = mapped_column(Text)
+    provenance: Mapped[str] = mapped_column(Text)
+    content: Mapped[str] = mapped_column(Text)
+    text_sha256: Mapped[str] = mapped_column(String(64))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("app_user.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = _now()
 
 
 class AdminAudit(Base):

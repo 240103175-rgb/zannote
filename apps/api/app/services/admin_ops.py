@@ -34,7 +34,17 @@ from app.models import (
 from app.services import library
 from app.services.law_meta import article_meta
 
-META_FIELDS = ("official_ref", "adopted_on", "effective_on", "last_amended_on", "meta_source_url")
+META_FIELDS = (
+    "official_ref",
+    "adopted_on",
+    "published_on",
+    "effective_on",
+    "last_amended_on",
+    "meta_source_url",
+    "meta_provenance",
+)
+# audited too, but not "missing" for a law in force: it has no repeal date
+AUDITED_FIELDS = (*META_FIELDS, "repealed_on")
 NOT_MEASURED = (
     "cloudflare_worker_errors",  # the relay's own logs live in Cloudflare, not here
     "export_failures",  # exports are built in the request; failures are only in the API logs
@@ -92,9 +102,20 @@ async def audit_log(session: AsyncSession, limit: int = 100) -> list[dict[str, A
 
 
 def meta_snapshot(row: LibraryLaw | None) -> dict[str, Any]:
-    out = {k: (getattr(row, k) if row is not None else None) for k in META_FIELDS}
+    out = {k: (getattr(row, k) if row is not None else None) for k in AUDITED_FIELDS}
     out["legal_status"] = (row.legal_status if row is not None else None) or "unknown"
     return out
+
+
+def _missing(row: LibraryLaw | None) -> list[str]:
+    """Official fields still empty; a repeal date counts only for a law marked repealed."""
+    missing = [k for k in META_FIELDS if row is None or getattr(row, k) is None]
+    status = (row.legal_status if row is not None else None) or "unknown"
+    if status == "unknown":
+        missing.append("legal_status")
+    if status == "repealed" and row is not None and row.repealed_on is None:
+        missing.append("repealed_on")
+    return missing
 
 
 async def completeness(session: AsyncSession) -> list[dict[str, Any]]:
@@ -104,9 +125,7 @@ async def completeness(session: AsyncSession) -> list[dict[str, Any]]:
     for law in await library.catalog(session):
         src = by_sha.get(library.law_sha(law))
         row = await session.get(LibraryLaw, law.slug)
-        missing = [k for k in META_FIELDS if row is None or getattr(row, k) is None]
-        if row is None or (row.legal_status or "unknown") == "unknown":
-            missing.append("legal_status")
+        missing = _missing(row)
         repealed = amended = 0
         latest = None
         sid = src.id if src is not None and src.status == SourceStatus.ready else None

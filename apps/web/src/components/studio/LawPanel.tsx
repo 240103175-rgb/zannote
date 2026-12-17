@@ -118,6 +118,7 @@ function Provenance({ ctx }: { ctx: Context }) {
           {law.meta.synced_at && <dd>{t("lp.synced", { date: formatDate(law.meta.synced_at, tag) })}</dd>}
           <dd>{t("lp.addedNb", { date: formatDate(ctx.added_at, tag) })}</dd>
           <dd>{law.meta.meta_checked_at ? t("lp.checked", { date: formatDate(law.meta.meta_checked_at, tag) }) : t("lp.notChecked")}</dd>
+          {!law.meta.versions && <dd className={styles.small} data-testid="law-current-only">{t("law.currentOnly")}</dd>}
         </>
       ) : (
         <>

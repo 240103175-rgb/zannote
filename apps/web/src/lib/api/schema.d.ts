@@ -144,6 +144,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/library/{slug}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Admin Add Law Version
+         * @description Record one verified version; overlapping ranges and non-adilet URLs are refused.
+         */
+        post: operations["adminAddLawVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/audit": {
         parameters: {
             query?: never;
@@ -852,6 +872,26 @@ export interface paths {
          * @description The full text of a built-in law, article by article, from our own DB (#270).
          */
         get: operations["getLibraryLaw"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/library/{slug}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Law Versions
+         * @description Verified past versions of a law, from our own DB (#407); never fetched from adilet.
+         */
+        get: operations["listLawVersions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1702,6 +1742,12 @@ export interface components {
             legal_status: "in_force" | "repealed" | "unknown";
             /** Meta Source Url */
             meta_source_url?: string | null;
+            /** Published On */
+            published_on?: string | null;
+            /** Repealed On */
+            repealed_on?: string | null;
+            /** Meta Provenance */
+            meta_provenance?: string | null;
         };
         /** AdminLawOut */
         AdminLawOut: {
@@ -1730,6 +1776,34 @@ export interface components {
             summary?: string | null;
             /** Hidden */
             hidden?: boolean | null;
+        };
+        /**
+         * AdminLawVersionIn
+         * @description A past text checked on the official source; the model never writes one (#407).
+         */
+        AdminLawVersionIn: {
+            /** Article Path */
+            article_path?: string | null;
+            /** Label */
+            label: string;
+            /**
+             * Effective From
+             * Format: date
+             */
+            effective_from: string;
+            /** Effective To */
+            effective_to?: string | null;
+            /** Amended By */
+            amended_by?: string | null;
+            /**
+             * Source Url
+             * Format: uri
+             */
+            source_url: string;
+            /** Provenance */
+            provenance: string;
+            /** Content */
+            content: string;
         };
         /**
          * AdminSessionOut
@@ -2528,6 +2602,12 @@ export interface components {
             meta_source_url?: string | null;
             /** Meta Checked At */
             meta_checked_at?: string | null;
+            /** Published On */
+            published_on?: string | null;
+            /** Repealed On */
+            repealed_on?: string | null;
+            /** Meta Provenance */
+            meta_provenance?: string | null;
             /** Amended In Text On */
             amended_in_text_on?: string | null;
             /**
@@ -2537,6 +2617,11 @@ export interface components {
             repealed_articles: number;
             /** Synced At */
             synced_at?: string | null;
+            /**
+             * Versions
+             * @default 0
+             */
+            versions: number;
         };
         /** LawTextOut */
         LawTextOut: {
@@ -2553,6 +2638,44 @@ export interface components {
             meta: components["schemas"]["LawMetaOut"];
             /** Articles */
             articles: components["schemas"]["LawArticleOut"][];
+        };
+        /**
+         * LawVersionList
+         * @description `current_text_only` is true when no verified past version is stored: then the analysis
+         *     uses the current text and cannot establish which text applied on an earlier date.
+         */
+        LawVersionList: {
+            /** Items */
+            items: components["schemas"]["LawVersionOut"][];
+            /** Current Text Only */
+            current_text_only: boolean;
+        };
+        /** LawVersionOut */
+        LawVersionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Article Path */
+            article_path: string | null;
+            /** Label */
+            label: string;
+            /**
+             * Effective From
+             * Format: date
+             */
+            effective_from: string;
+            /** Effective To */
+            effective_to: string | null;
+            /** Amended By */
+            amended_by: string | null;
+            /** Source Url */
+            source_url: string;
+            /** Provenance */
+            provenance: string;
+            /** Content */
+            content: string;
         };
         /** LibraryAddIn */
         LibraryAddIn: {
@@ -3929,6 +4052,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LawMetaOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    adminAddLawVersion: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminLawVersionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LawVersionList"];
                 };
             };
             /** @description Validation Error */
@@ -5360,6 +5520,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LawTextOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    listLawVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LawVersionList"];
                 };
             };
             /** @description Validation Error */
