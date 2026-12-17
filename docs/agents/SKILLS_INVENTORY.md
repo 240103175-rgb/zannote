@@ -17,7 +17,7 @@ produced. Fill the column as you use each skill; never pre-fill it.
 | 3 | `plan-design-review` | garrytan/gstack @87de8cc | UX friction of the cite→verify loop | Product/Design | `docs/product/design-review.md` → D1 mobile citation fix + `e2e/mobile-review.spec.ts` |
 | 4 | `plan-eng-review` | garrytan/gstack @87de8cc | Data flows, failure modes | Orchestrator `eng_review` node | `docs/product/eng-review.md` → E1/E2 quota-refund and stale-review fixes (2 failing-first tests) |
 | 5 | `qa` | garrytan/gstack @87de8cc | Real-browser QA of dev preview | Manual QA after `deploy_dev` | |
-| 6 | `review` | garrytan/gstack @87de8cc | Pre-merge PR review | PR checklist | |
+| 6 | `review` | garrytan/gstack @87de8cc | Pre-merge PR review | PR checklist | `docs/qa/skills-evidence/gstack-review-453.md` (17.12): checklist and critical pass on PR #453, inline by hand (helper binaries not installed, so the log and gate steps did not run). 1 finding: LLM-sourced `confidence` could forge log lines; fixed with a test |
 | 7 | `webapp-testing` | [anthropics/skills](https://github.com/anthropics/skills) @c82f95b | Write/extend Playwright E2E | Orchestrator `dev` node (UI tasks) | `apps/web/e2e/` |
 | 8 | `frontend-design` | anthropics/skills @c82f95b | Visual direction for landing/workspace | Web | design tokens in `globals.css` |
 | 9 | `test-driven-development` | [obra/superpowers](https://github.com/obra/superpowers) @22f0b46 | Red→green discipline | Orchestrator `reproduce` node (bugs) | PR #430: failing test first for #429, watched fail, then fixed (`docs/qa/skills-evidence/README.md`, #431) |
