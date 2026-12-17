@@ -79,18 +79,45 @@ async function submitSource(
   })).error;
 }
 
-function SourceItem({ source: s, confirming, onConfirm, onDelete, onReview }: {
+/** #365: a document that failed for good can be sent back to the queue (editors only). */
+function useRetry(s: Source, onRetry?: (sourceId: string) => Promise<void>) {
+  const [retrying, setRetrying] = useState(false);
+  const canRetry = onRetry !== undefined && s.status === "failed";
+  const retry = async () => {
+    if (!onRetry || retrying) return;
+    setRetrying(true);
+    try { await onRetry(s.id); } finally { setRetrying(false); }
+  };
+  return { canRetry, retrying, retry };
+}
+
+function sourceMenu(s: Source, t: (k: Key) => string, acts: {
+  retry?: () => void; review?: (sourceId: string) => void; confirmDelete?: () => void;
+}): MoreItem[] {
+  const items: MoreItem[] = [];
+  if (acts.retry) items.push({ label: t("common.retry"), onSelect: acts.retry, testId: "src-retry-menu" });
+  if (acts.review && s.status === "ready" && !isLawSource(s)) {
+    const review = acts.review;
+    items.push({ label: t("more.review"), onSelect: () => review(s.id), testId: "src-review" });
+  }
+  if (acts.confirmDelete) items.push({ label: t("common.delete"), onSelect: acts.confirmDelete, danger: true, testId: "src-delete" });
+  return items;
+}
+
+function SourceItem({ source: s, confirming, onConfirm, onDelete, onReview, onRetry }: {
   source: Source; confirming: boolean; onConfirm: (id: string | null) => void;
   onDelete?: (sourceId: string) => Promise<void>;
   onReview?: (sourceId: string) => void;
+  onRetry?: (sourceId: string) => Promise<void>;
 }) {
   const { t } = useT();
   const menu = useRef<MoreMenuHandle>(null);
-  const items: MoreItem[] = [
-    ...(onReview && s.status === "ready" && !isLawSource(s)
-      ? [{ label: t("more.review"), onSelect: () => onReview(s.id), testId: "src-review" }] : []),
-    ...(onDelete ? [{ label: t("common.delete"), onSelect: () => onConfirm(s.id), danger: true, testId: "src-delete" }] : []),
-  ];
+  const { canRetry, retrying, retry } = useRetry(s, onRetry);
+  const items = sourceMenu(s, t, {
+    retry: canRetry ? () => void retry() : undefined,
+    review: onReview,
+    confirmDelete: onDelete ? () => onConfirm(s.id) : undefined,
+  });
   return (
     <li data-status={s.status} data-testid="source"
       onContextMenu={items.length ? (e) => { e.preventDefault(); menu.current?.open(); } : undefined}>
@@ -100,6 +127,12 @@ function SourceItem({ source: s, confirming, onConfirm, onDelete, onReview }: {
       </div>
       <StatusLine s={s} />
       {s.error && s.status === "failed" && <span className="error">{sourceError(s.error, t)}</span>}
+      {canRetry && (
+        <button type="button" className={styles.retry} onClick={() => void retry()} disabled={retrying}
+          aria-busy={retrying} data-testid="src-retry">
+          {retrying ? <Spinner /> : null}{t("common.retry")}
+        </button>
+      )}
       {onDelete && confirming && (
         <span className={styles.confirm}>
           {t("src.confirm")}{" "}
@@ -234,10 +267,11 @@ function AddSource({ notebookId, sources, onChange }: {
   );
 }
 
-function SourcesPanelImpl({ notebookId, sources, loaded, canEdit, onChange, onDelete, onReview }: {
+function SourcesPanelImpl({ notebookId, sources, loaded, canEdit, onChange, onDelete, onReview, onRetry }: {
   notebookId: string; sources: Source[]; loaded: boolean; canEdit: boolean; onChange: () => Promise<unknown>;
   onDelete?: (sourceId: string) => Promise<void>;
   onReview?: (sourceId: string) => void;
+  onRetry?: (sourceId: string) => Promise<void>;
 }) {
   const { t } = useT();
   const [confirm, setConfirm] = useState<string | null>(null);
@@ -255,7 +289,8 @@ function SourcesPanelImpl({ notebookId, sources, loaded, canEdit, onChange, onDe
       <ul className={styles.list}>
         {sources.map((s) => (
           <SourceItem key={s.id} source={s} confirming={confirm === s.id} onConfirm={setConfirm}
-            onDelete={canEdit ? onDelete : undefined} onReview={canEdit ? onReview : undefined} />
+            onDelete={canEdit ? onDelete : undefined} onReview={canEdit ? onReview : undefined}
+            onRetry={canEdit ? onRetry : undefined} />
         ))}
       </ul>
       {canEdit && <AddSource notebookId={notebookId} sources={sources} onChange={onChange} />}
