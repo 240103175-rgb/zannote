@@ -40,7 +40,7 @@ Checks re-run for this audit, today:
 
 | Area (weight) | Sections | ✅ | 🟡 | ◐ | ❌ | 👥 | Biggest gaps |
 |---|---|---|---|---|---|---|---|
-| Product validation (30 %) | §2 | 2 | 1 | 8 | 0 | 2 | No interviews, no external users, no LOIs, no paid conversions; the gstack reviews ran after V1 |
+| Product validation (30 %) | §2 | 2 | 1 | 8 | 0 | 2 | Interview notes not in repo; 6 of 20 external users (≥ 14 more needed); no LOIs, no paid conversions; the gstack reviews ran after V1 |
 | AI-native development (40 %) | §3, §4 | 15 | 4 | 3 | 0 | 1 | Phone→dev pipeline never run end-to-end; 11 of 19 external skills have no usage evidence |
 | Infrastructure (30 %) | §5, §6 | 13 | 0 | 6 | 0 | 1 | Load 10K–100K not run (capacity); alert never reached a phone (Telegram token placeholder); no backup restore; Terraform plan preview off by owner decision |
 
@@ -54,9 +54,9 @@ Checks re-run for this audit, today:
 | P2 | Competitive teardown | 🟡 | `docs/product/competitive-teardown.md` (47 lines, filled). The claims about competitors were not re-checked today | Re-check competitor prices and features before the defense | yes (light) |
 | P3 | Kill / pivot criteria | ◐ | `docs/product/cusdev-synthesis.md` H1–H4 thresholds (e.g. "0 LOIs after 30 contacts"). The result columns are empty | Fill them after interviews | yes |
 | P4 | Walking skeleton → live product | ✅ | Live on https://zannote.kz: 86 successful `deploy-prod` runs; `prod-smoke` 15/15 success; prod check 13/13 PASS (`docs/qa/FINAL_AUDIT_2026-12-17.md` §9) | — | no |
-| P5 | Customer interviews (≥ 15) | 👥 | `docs/product/cusdev-script.md` exists. `cusdev-log.md` has **15 empty rows: 0 interviews recorded** | Hold and record real interviews | **yes** |
-| P6 | Funnel and analytics | ◐ | Funnel instrumentation and UTM tags in code. `outreach.md` metrics (sent, replied, signups) are empty | Real outreach and the numbers it produces | **yes** |
-| P7 | External users / traction | 👥 | None recorded. The repo has no evidence of users outside the team | Invite real users; record counts from the admin stats page | **yes** |
+| P5 | Customer interviews (≥ 15) | 👥 | The owner states that **15 interviews were held** (17.12). **No notes are in the repo yet**: `cusdev-log.md` has 15 empty rows, so they are **not evidenced** | Owner hands over the actual notes; they are recorded anonymized in `cusdev-log.md` | **yes** |
+| P6 | Funnel and analytics | ◐ | Funnel and UTM in code and in the admin panel. **Measured from prod, read-only (run 50116953726, `docs/product/user-metrics-2026-12-17.md`):** 6 external signups → 4 activated (**67 %**) → 2 finished a first contract review; 30 visits, all `direct`, no UTM campaign yet; D7 not measurable (oldest signup 15.12) | Tagged outreach; D7 after 22.12 | **yes** |
+| P7 | External users / traction (≥ 20 users or ≥ 5 B2B pilots) | 👥 | **Measured 17.12** (run 50116953726): 55 accounts ever, 44 deleted (CI smoke), 11 active = team 2 + test 1 + university/course 2 + **6 external candidates**. The 6 still need the owner's check (all on public mail). 0 paid, Polar sandbox. 0 pilot teams | **≥ 14 more real external users** (or 5 pilot teams) | **yes** |
 | P8 | Growth loop | ◐ | Public answer pages `/a/<slug>` with a CTA tagged `utm_source=public_answer` (`unit-economics.md`, growth-loop section) | No measured loop conversion | yes |
 | P9 | Pricing experiments | ◐ | Plans and Polar checkout are built. The owner tested the **sandbox** checkout (no real charge). No price test has data | Run a fake-door or price test with real visitors | **yes** |
 | P10 | Feedback → ship cycles | ◐ | Owner feedback → fix in under 1 h, three times on 17.12 (#405→PR #408 in 19 min, #404→PR #406, #414→PR #418; `presentation/product-info.md`). Review → fix cycles (design/eng). 0 issues labelled `iteration` from external user feedback | Record ≥ 2 user-feedback → PR cycles | **yes** |
