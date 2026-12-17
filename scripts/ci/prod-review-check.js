@@ -111,7 +111,8 @@ const num = async (loc) => Number((await loc.locator("span").first().textContent
     await page.goto(`${WEB}/app/contracts`, { waitUntil: "networkidle" });
     await page.getByTestId("contract-row").first().getByRole("link").first().click();
     await page.waitForURL(/\/review\//);
-    ok("contracts list opens the studio", (await page.getByTestId("studio").count()) === 1);
+    const studio = await page.getByTestId("studio").waitFor({ timeout: 20_000 }).then(() => true, () => false);
+    ok("contracts list opens the studio", studio);
   } catch (e) {
     out.push(`ERROR ${String(e.message).split("\n")[0].slice(0, 200)}`);
   } finally {
