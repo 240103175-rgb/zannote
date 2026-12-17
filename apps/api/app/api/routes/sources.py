@@ -10,6 +10,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import SessionDep, UserDep, require_role
+from app.core.config import get_settings
+from app.core.ratelimit import enforce
 from app.integrations.fetcher import is_adilet
 from app.models import Chunk, Role, Source, SourceFile, SourceKind, SourceStatus
 from app.schemas import (
@@ -31,6 +33,13 @@ FILE_MIME = {
     SourceKind.pdf: "application/pdf",
     SourceKind.docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 }
+
+
+async def _limit_uploads(request: Request, user: UserDep) -> None:
+    """Per-user limits on adding documents (#371), checked before any work is done."""
+    settings, redis = get_settings(), request.app.state.redis
+    await enforce(redis, f"src:{user.id}", settings.source_limit_per_minute, window_s=60)
+    await enforce(redis, f"src-h:{user.id}", settings.source_limit_per_hour, window_s=3600)
 
 
 async def _create(
@@ -81,6 +90,7 @@ async def add_url_source(
     user: UserDep,
     session: SessionDep,
 ) -> SourceOut:
+    await _limit_uploads(request, user)
     await require_role(session, notebook_id, user, Role.editor)
     url = str(body.url)
     if body.kind == SourceKind.adilet and not is_adilet(url):
@@ -105,6 +115,7 @@ async def add_text_source(
     user: UserDep,
     session: SessionDep,
 ) -> SourceOut:
+    await _limit_uploads(request, user)
     await require_role(session, notebook_id, user, Role.editor)
     source = Source(
         notebook_id=notebook_id,
@@ -127,6 +138,7 @@ async def upload_source_file(
     file: Annotated[UploadFile, File()],
     title: Annotated[str | None, Form(max_length=500)] = None,
 ) -> SourceOut:
+    await _limit_uploads(request, user)
     await require_role(session, notebook_id, user, Role.editor)
     data = await _read(file)
     kind, text = await _parse(file.filename, data)
@@ -164,6 +176,7 @@ async def retry_source(
     user: UserDep,
     session: SessionDep,
 ) -> SourceOut:
+    await _limit_uploads(request, user)
     await require_role(session, notebook_id, user, Role.editor)
     source = await session.get(Source, source_id)
     if source is None or source.notebook_id != notebook_id:
@@ -245,6 +258,7 @@ async def _stored(
 async def reupload_source_file(
     notebook_id: uuid.UUID,
     source_id: uuid.UUID,
+    request: Request,
     user: UserDep,
     session: SessionDep,
     file: Annotated[UploadFile, File()],
@@ -254,6 +268,7 @@ async def reupload_source_file(
     The file must contain the same text the document already has (spacing aside), so
     the analysis, comments and history stay valid and no other file can be slipped in.
     """
+    await _limit_uploads(request, user)
     await require_role(session, notebook_id, user, Role.editor)
     source, stored = await _stored(session, notebook_id, source_id)
     if stored is not None:
