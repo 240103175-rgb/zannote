@@ -9,7 +9,7 @@ import { ALL, progress, sevOf, type StudioFilter } from "@/lib/studio";
 import { statusKey, type Ctx } from "./Studio";
 import styles from "./Studio.module.css";
 
-const SEV_CHIPS = ["all", "risks", "critical", "high", "medium", "low"] as const;
+const SEV_CHIPS = ["all", "risks", "critical", "high", "medium", "low", "verify"] as const;
 const DECISIONS = ["all", "open", "accepted", "edited", "dismissed", "deferred", "verify"] as const;
 type BulkAction = "accepted" | "dismissed" | "deferred";
 
@@ -90,6 +90,7 @@ export function NavList({ ctx, all, shown, filter, setFilter, selectedId, onSele
           <option value="all">{t("st.fltAll")}</option>
           <option value="clause">{t("st.fltClauses")}</option>
           <option value="missing">{t("st.fltMissing")}</option>
+          <option value="bookmarked">{t("st.fltBookmarked")}</option>
         </select>
       </div>
       <div className={styles.progressLine}>
@@ -107,7 +108,12 @@ export function NavList({ ctx, all, shown, filter, setFilter, selectedId, onSele
                 <span className={styles.sevTag} data-sev={sevOf(f)}>{t(`st.sev.${sevOf(f)}` as Key)}</span>
               </span>
               <span className={styles.navText} data-content>{preview(f, t)}</span>
-              {f.decision !== "open" && <span className={styles.navStatus}>{t(statusKey(f.decision))}</span>}
+              {(f.decision !== "open" || f.bookmarked) && (
+                <span className={styles.navStatus}>
+                  {f.bookmarked && <span aria-label={t("st.bookmarked")}>🔖 </span>}
+                  {f.decision !== "open" && t(statusKey(f.decision))}
+                </span>
+              )}
             </button>
           </li>
         ))}

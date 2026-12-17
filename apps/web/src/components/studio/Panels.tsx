@@ -127,10 +127,78 @@ function CompareDialog({ n, a, b, onClose }: { n: number; a: string; b: string; 
 }
 
 /** Comments on the review or on one finding; only the author edits, resolves or deletes. */
+/** The finding a comment points at: its own finding, or the clause around its quoted text. */
+function target(c: Comment, findings: Finding[]): Finding | undefined {
+  if (c.finding_id) return findings.find((f) => f.id === c.finding_id);
+  if (c.char_start === null || c.char_start === undefined) return undefined;
+  const at = c.char_start;
+  return findings.find((f) => f.kind !== "missing" && f.char_start <= at && at < f.char_end);
+}
+
+function CommentItem({ c, findings, showWhere, onSelect, patch, remove }: {
+  c: Comment; findings: Finding[]; showWhere: boolean; onSelect?: (id: string) => void;
+  patch: (c: Comment, change: { resolved?: boolean; body?: string }) => Promise<boolean>; remove: (c: Comment) => Promise<void>;
+}) {
+  const { t, tag } = useT();
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(c.body);
+  const where = showWhere ? target(c, findings) : undefined;
+  const who = c.mine ? t("st.you") : c.author;
+  return (
+    <li data-resolved={c.resolved || undefined} data-testid="comment">
+      <div className={styles.tlHead}>
+        <strong data-content={c.mine ? undefined : true}>{who}</strong>
+        <span className="muted">{when(c.created_at, tag)}</span>
+      </div>
+      {where && (
+        <button type="button" className={styles.link} onClick={() => onSelect?.(where.id)} data-testid="comment-goto">
+          {t("st.onClause", { path: findingLabel(where, t) })}
+        </button>
+      )}
+      {c.quote && <p className={styles.small} data-content>«{c.quote.slice(0, 160)}»</p>}
+      {editing
+        ? <EditBox text={text} setText={setText} onCancel={() => setEditing(false)}
+            onSave={() => void patch(c, { body: text }).then((ok) => ok && setEditing(false))} />
+        : <p data-content>{c.body}</p>}
+      {c.mine && !editing && <CommentButtons c={c} patch={patch} remove={remove} onEdit={() => setEditing(true)} />}
+    </li>
+  );
+}
+
+function CommentButtons({ c, patch, remove, onEdit }: {
+  c: Comment; patch: (c: Comment, change: { resolved?: boolean }) => Promise<boolean>; remove: (c: Comment) => Promise<void>; onEdit: () => void;
+}) {
+  const { t } = useT();
+  return (
+    <div className={styles.tlBtns}>
+      <button type="button" className={styles.link} onClick={() => void patch(c, { resolved: !c.resolved })}>
+        {c.resolved ? t("st.unresolve") : t("st.resolve")}
+      </button>
+      <button type="button" className={styles.link} onClick={onEdit}>{t("st.editComment")}</button>
+      <button type="button" className={styles.link} onClick={() => void remove(c)}>{t("st.deleteComment")}</button>
+    </div>
+  );
+}
+
+function EditBox({ text, setText, onCancel, onSave }: {
+  text: string; setText: (v: string) => void; onCancel: () => void; onSave: () => void;
+}) {
+  const { t } = useT();
+  return (
+    <div className={styles.inlineForm}>
+      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={4000} aria-label={t("st.editComment")} />
+      <div className={styles.tlBtns}>
+        <button type="button" className={styles.link} onClick={onCancel}>{t("st.cancel")}</button>
+        <button type="button" className={styles.link} disabled={!text.trim()} onClick={onSave}>{t("st.save")}</button>
+      </div>
+    </div>
+  );
+}
+
 export function CommentsPanel({ ctx, rev, findings, findingId, compact, onSelect }: {
   ctx: Ctx; rev: number; findings: Finding[]; findingId?: string; compact?: boolean; onSelect?: (id: string) => void;
 }) {
-  const { t, tag } = useT();
+  const { t } = useT();
   const [items, setItems] = useState<Comment[] | null>(null);
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
@@ -154,12 +222,13 @@ export function CommentsPanel({ ctx, rev, findings, findingId, compact, onSelect
     setBody("");
     void load();
   }
-  async function patch(c: Comment, resolved: boolean) {
+  async function patch(c: Comment, change: { resolved?: boolean; body?: string }): Promise<boolean> {
     const { error } = await api.PATCH("/v1/notebooks/{notebook_id}/reviews/{review_id}/comments/{comment_id}", {
-      params: { path: { ...ctx.path, comment_id: c.id } }, body: { resolved },
+      params: { path: { ...ctx.path, comment_id: c.id } }, body: change,
     });
-    if (error) return setErr(errorText(error));
+    if (error) { setErr(errorText(error)); return false; }
     void load();
+    return true;
   }
   async function remove(c: Comment) {
     const { error } = await api.DELETE("/v1/notebooks/{notebook_id}/reviews/{review_id}/comments/{comment_id}", {
@@ -168,32 +237,13 @@ export function CommentsPanel({ ctx, rev, findings, findingId, compact, onSelect
     if (error) return setErr(errorText(error));
     void load();
   }
-  const byId = new Map(findings.map((f) => [f.id, f]));
   return (
     <div className={compact ? undefined : styles.pad} data-testid={compact ? "finding-comments" : "studio-comments"}>
       {items && list.length === 0 && !compact && <p className="muted">{t("st.noComments")}</p>}
       <ul className={styles.comments}>
         {list.map((c) => (
-          <li key={c.id} data-resolved={c.resolved || undefined} data-testid="comment">
-            <div className={styles.tlHead}>
-              <strong data-content={c.mine ? undefined : true}>{c.mine ? t("st.you") : c.author}</strong>
-              <span className="muted">{when(c.created_at, tag)}</span>
-            </div>
-            {!findingId && c.finding_id && byId.get(c.finding_id) && (
-              <button type="button" className={styles.link} onClick={() => onSelect?.(c.finding_id!)}>
-                {t("st.onClause", { path: findingLabel(byId.get(c.finding_id)!, t) })}
-              </button>
-            )}
-            <p data-content>{c.body}</p>
-            {c.mine && (
-              <div className={styles.tlBtns}>
-                <button type="button" className={styles.link} onClick={() => void patch(c, !c.resolved)}>
-                  {c.resolved ? t("st.unresolve") : t("st.resolve")}
-                </button>
-                <button type="button" className={styles.link} onClick={() => void remove(c)}>{t("st.deleteComment")}</button>
-              </div>
-            )}
-          </li>
+          <CommentItem key={c.id} c={c} findings={findings} showWhere={!findingId} onSelect={onSelect}
+            patch={patch} remove={remove} />
         ))}
       </ul>
       <form className={styles.commentForm} onSubmit={send}>

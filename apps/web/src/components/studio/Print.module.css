@@ -1,0 +1,22 @@
+/* Printable report / corrected contract (#354): a plain document for the browser's "Save as PDF". */
+.page { max-width: 800px; margin: 0 auto; padding: 24px 20px 48px; }
+.wait { padding: 40px; }
+.bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 20px; font-size: var(--t-sm); }
+.sheet { background: #fff; color: #111; padding: 48px 56px; border: 1px solid var(--line); border-radius: 6px; font-family: var(--serif); line-height: 1.6; }
+.sheet h1 { font-size: 1.5rem; margin: 0 0 12px; }
+.sheet h2 { font-size: 1.15rem; margin: 24px 0 8px; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
+.sheet h3 { font-size: 1rem; margin: 18px 0 6px; }
+.text { white-space: pre-wrap; font-family: inherit; font-size: 1rem; margin: 0; }
+.note { font-style: italic; color: #555; font-size: 0.9rem; }
+.meta { color: #555; font-size: 0.9rem; }
+.item { break-inside: avoid; border-left: 3px solid #bbb; padding-left: 12px; margin-bottom: 14px; }
+.item[data-sev="critical"] { border-left-color: #b42318; }
+.item[data-sev="high"] { border-left-color: #c4320a; }
+.item[data-sev="medium"] { border-left-color: #c98a00; }
+.item blockquote { margin: 6px 0; padding: 6px 10px; background: #f6f6f4; }
+.cite { color: #0b6e4f; font-size: 0.85rem; }
+.wording { background: #e8f5ee; padding: 6px 10px; }
+@media print {
+  .page { padding: 0; max-width: none; }
+  .sheet { border: 0; padding: 0; }
+}

@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { api, errorText, type Answer, type Chunk, type Citation, type Finding } from "@/lib/api/client";
+import { api, errorText, formatDate, type Answer, type Chunk, type Citation, type Finding } from "@/lib/api/client";
 import { useT } from "@/lib/i18n/client";
 import type { Key, T } from "@/lib/i18n/core";
 import { diffWords } from "@/lib/redline";
-import { sevOf } from "@/lib/studio";
+import { related, sevOf } from "@/lib/studio";
+import { toast } from "@/lib/toast";
 import { shortTitle, splitQuote } from "@/lib/text";
 import { ErrorLine } from "@/components/ErrorLine";
 import { findingLabel } from "./NavList";
@@ -25,7 +26,7 @@ export function Inspector({ ctx, f }: { ctx: Ctx; f: Finding | null }) {
   if (!f) return <p className={`muted ${styles.pad}`} data-testid="studio-pick">{t("st.pick")}</p>;
   return (
     <div className={styles.inspector} data-testid="studio-inspector" data-finding-id={f.id} data-verdict={f.verdict}>
-      <Head f={f} />
+      <Head ctx={ctx} f={f} />
       <ClauseText f={f} />
       <Why f={f} source={source} onCite={setSource} />
       {source && <SourceInspector ctx={ctx} c={source} onClose={() => setSource(null)} />}
@@ -33,8 +34,10 @@ export function Inspector({ ctx, f }: { ctx: Ctx; f: Finding | null }) {
       <TextBlock title={t("st.consequences")} text={f.consequences} />
       <TextBlock title={t("st.needsInfo")} text={f.needs_info} />
       <Wording f={f} />
+      <Alternatives ctx={ctx} f={f} />
       <Status f={f} />
       {ctx.canEdit && <Actions ctx={ctx} f={f} />}
+      <Related ctx={ctx} f={f} />
       <AskAI ctx={ctx} f={f} onCite={setSource} />
       <Block title={t("st.tabComments")}>
         <CommentsPanel ctx={ctx} rev={0} findings={[f]} findingId={f.id} compact />
@@ -43,13 +46,22 @@ export function Inspector({ ctx, f }: { ctx: Ctx; f: Finding | null }) {
   );
 }
 
-function Head({ f }: { f: Finding }) {
+function Head({ ctx, f }: { ctx: Ctx; f: Finding }) {
   const { t } = useT();
   const sev = sevOf(f);
   const missing = f.kind === "missing";
+  const mark = t(f.bookmarked ? "st.unbookmark" : "st.bookmark");
   return (
     <header className={styles.inHead}>
-      <h2 data-content={missing ? undefined : true}>{findingLabel(f, t)}</h2>
+      <div className={styles.inTitle}>
+        <h2 data-content={missing ? undefined : true}>{findingLabel(f, t)}</h2>
+        {ctx.canEdit && (
+          <button type="button" className={styles.iconBtn} aria-pressed={!!f.bookmarked} aria-label={mark} title={mark}
+            onClick={() => void ctx.decide(f, { bookmarked: !f.bookmarked }, false)} data-testid="studio-bookmark">
+            {f.bookmarked ? "🔖" : "☆"}
+          </button>
+        )}
+      </div>
       <div className={styles.tags}>
         <span className={styles.sevTag} data-sev={sev} data-testid="in-severity">{t(`st.sev.${sev}` as Key)}</span>
         <span className={styles.tag}>{missing ? t("st.cat.missing") : t(VERDICT[f.verdict])}</span>
@@ -162,6 +174,58 @@ function Wording({ f }: { f: Finding }) {
           : s.kind === "add" ? <ins key={i}>{s.text}</ins> : <del key={i}>{s.text}</del>) : text}
       </p>
       {/\[[^\]]+\]/.test(text) && <p className={styles.small}>{t("st.placeholdersNote")}</p>}
+      <button type="button" className={styles.link} onClick={() => void copy(text, t("st.copied"))} data-testid="studio-copy-suggestion">
+        {t("st.copy")}
+      </button>
+    </Block>
+  );
+}
+
+async function copy(text: string, done: string): Promise<void> {
+  try { await navigator.clipboard.writeText(text); toast(done); } catch { /* clipboard blocked: nothing to do */ }
+}
+
+/** Other acceptable wordings the model offered; one click makes it your wording. */
+function Alternatives({ ctx, f }: { ctx: Ctx; f: Finding }) {
+  const { t } = useT();
+  const alts = f.alternatives ?? [];
+  if (alts.length === 0) return null;
+  return (
+    <Block title={t("st.alternatives")}>
+      <ol className={styles.alts} data-testid="studio-alternatives">
+        {alts.map((a, i) => (
+          <li key={i}>
+            <p className={styles.wording} data-content>{a}</p>
+            <div className={styles.tlBtns}>
+              {ctx.canEdit && (
+                <button type="button" className={styles.link} onClick={() => void ctx.decide(f, { decision: "edited", edited_text: a })}>
+                  {t("st.useAlt")}
+                </button>
+              )}
+              <button type="button" className={styles.link} onClick={() => void copy(a, t("st.copied"))}>{t("st.copy")}</button>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </Block>
+  );
+}
+
+function Related({ ctx, f }: { ctx: Ctx; f: Finding }) {
+  const { t } = useT();
+  const items = related(f, ctx.findings);
+  if (items.length === 0) return null;
+  return (
+    <Block title={t("st.related")}>
+      <ul className={styles.relatedList} data-testid="studio-related">
+        {items.map((x) => (
+          <li key={x.id}>
+            <button type="button" className={styles.link} onClick={() => ctx.select(x.id)}>
+              {findingLabel(x, t)} · {t(`st.sev.${sevOf(x)}` as Key)}
+            </button>
+          </li>
+        ))}
+      </ul>
     </Block>
   );
 }
@@ -247,7 +311,7 @@ function Buttons({ f, busy, run, setMode }: {
 
 /** The cited norm in full, from the notebook's own knowledge base. */
 function SourceInspector({ ctx, c, onClose }: { ctx: Ctx; c: Citation; onClose: () => void }) {
-  const { t } = useT();
+  const { t, tag } = useT();
   const [chunk, setChunk] = useState<Chunk | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
@@ -268,61 +332,101 @@ function SourceInspector({ ctx, c, onClose }: { ctx: Ctx; c: Citation; onClose: 
       <p className={styles.small} data-content>{c.path}</p>
       {chunk ? <p className={styles.sourceText} data-content>{chunk.text}</p> : err ? <ErrorLine text={err} /> : <p className="muted">{t("st.sourceLoading")}</p>}
       {chunk && <p className={styles.verified}>✓ {t("st.sourceVerified")}</p>}
-      {c.source_uri?.startsWith("https://adilet.zan.kz/") && (
-        <a href={c.source_uri} target="_blank" rel="noreferrer noopener">{t("st.sourceOpen")} ↗</a>
-      )}
+      <p className={styles.small}>
+        {c.source_added_at && <>{t("st.sourceAdded", { date: formatDate(c.source_added_at, tag) })} </>}
+        {t("st.sourceNoDate")}
+      </p>
+      <div className={styles.tlBtns}>
+        <button type="button" className={styles.link} onClick={() => void copy(`${c.source_title}, ${c.path}`, t("st.copied"))}
+          data-testid="source-copy-cite">{t("st.copyCitation")}</button>
+        {chunk && <button type="button" className={styles.link} onClick={() => void copy(chunk.text, t("st.copied"))}>{t("st.copyText")}</button>}
+        {c.source_uri?.startsWith("https://adilet.zan.kz/") && (
+          <a href={c.source_uri} target="_blank" rel="noreferrer noopener">{t("st.sourceOpen")} ↗</a>
+        )}
+      </div>
     </section>
   );
 }
 
-/** A grounded question about this clause; the answer is saved in the notebook like any other. */
+const ASKS = ["why", "exceptions", "simple", "balanced", "negotiate", "missing"] as const;
+type Ask = (typeof ASKS)[number];
+
+/** Grounded questions about this clause; answers are saved in the notebook and can become a comment. */
 function AskAI({ ctx, f, onCite }: { ctx: Ctx; f: Finding; onCite: (c: Citation) => void }) {
   const { t } = useT();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<Ask | null>(null);
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [err, setErr] = useState<string | null>(null);
   if (!ctx.canEdit) return null;
-  async function ask() {
-    setBusy(true);
+  async function ask(kind: Ask) {
+    setBusy(kind);
     setErr(null);
     const { data, error } = await api.POST("/v1/notebooks/{notebook_id}/questions", {
-      params: { path: { notebook_id: ctx.notebookId } }, body: { text: askText(f, t) },
+      params: { path: { notebook_id: ctx.notebookId } }, body: { text: askText(f, t, kind) },
     });
-    setBusy(false);
+    setBusy(null);
     if (error) return setErr(errorText(error));
     setAnswer(data);
   }
   return (
     <section className={styles.block} data-print="hide">
-      {!answer && (
-        <button type="button" className="btn btn-quiet" onClick={() => void ask()} disabled={busy} aria-busy={busy} data-testid="studio-ask">
-          {busy ? t("st.asking") : t("st.ask")}
-        </button>
-      )}
+      <h3>{t("st.ask")}</h3>
+      <div className={styles.askChips}>
+        {ASKS.map((k) => (
+          <button key={k} type="button" className={styles.chip} onClick={() => void ask(k)} disabled={busy !== null}
+            aria-busy={busy === k} data-testid={k === "why" ? "studio-ask" : `studio-ask-${k}`}>
+            {busy === k ? t("st.asking") : t(`st.askKind.${k}` as Key)}
+          </button>
+        ))}
+      </div>
       <ErrorLine text={err} />
-      {answer && (
-        <div className={styles.answer} data-testid="studio-answer">
-          {answer.status !== "ok" ? <p className="muted">{t("st.askInsufficient")}</p> : (
-            <p data-content>
-              {answer.sentences.map((s, i) => (
-                <span key={i}>{s.text}{" "}
-                  {s.citations.map((c) => (
-                    <button key={c.chunk_id} type="button" className="cite" onClick={() => onCite(c)}>
-                      {shortTitle(c.source_title)}, {c.path.split(" > ").slice(-2).join(", ")}
-                    </button>
-                  ))}{" "}
-                </span>
-              ))}
-            </p>
-          )}
-          <p className={styles.small}>{t("st.askSaved")}</p>
-        </div>
-      )}
+      {answer && <AnswerBox ctx={ctx} f={f} answer={answer} onCite={onCite} />}
     </section>
   );
 }
 
-function askText(f: Finding, t: T): string {
+function AnswerBox({ ctx, f, answer, onCite }: { ctx: Ctx; f: Finding; answer: Answer; onCite: (c: Citation) => void }) {
+  const { t } = useT();
+  const [saved, setSaved] = useState(false);
+  const text = answer.sentences.map((s) => s.text).join(" ");
+  async function toComment() {
+    const { error } = await ctx.track(api.POST("/v1/notebooks/{notebook_id}/reviews/{review_id}/comments", {
+      params: { path: ctx.path }, body: { body: `${t("st.aiSays")}: ${text}`.slice(0, 4000), finding_id: f.id },
+    }));
+    if (error) return toast(errorText(error));
+    setSaved(true);
+    ctx.bump();
+    toast(t("st.savedAsComment"));
+  }
+  return (
+    <div className={styles.answer} data-testid="studio-answer">
+      {answer.status !== "ok" ? <p className="muted">{t("st.askInsufficient")}</p> : (
+        <p data-content>
+          {answer.sentences.map((s, i) => (
+            <span key={i}>{s.text}{" "}
+              {s.citations.map((c) => (
+                <button key={c.chunk_id} type="button" className="cite" onClick={() => onCite(c)}>
+                  {shortTitle(c.source_title)}, {c.path.split(" > ").slice(-2).join(", ")}
+                </button>
+              ))}{" "}
+            </span>
+          ))}
+        </p>
+      )}
+      <p className={styles.small}>{t("st.askSaved")}</p>
+      {answer.status === "ok" && (
+        <div className={styles.tlBtns}>
+          <button type="button" className={styles.link} onClick={() => void toComment()} disabled={saved} data-testid="studio-answer-comment">
+            {saved ? t("st.savedAsComment") : t("st.saveAsComment")}
+          </button>
+          <button type="button" className={styles.link} onClick={() => void copy(text, t("st.copied"))}>{t("st.copy")}</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function askText(f: Finding, t: T, kind: Ask): string {
   const clause = f.kind === "missing" ? findingLabel(f, t) : f.clause_text.replace(CLAUSE_NO, "");
-  return t("st.askQ", { clause: clause.slice(0, 1500) });
+  return t(`st.askQ.${kind}` as Key, { clause: clause.slice(0, 1500) });
 }

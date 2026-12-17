@@ -52,7 +52,8 @@ async def _side(session: SessionDep, notebook_id: uuid.UUID, spec: str) -> tuple
         return src.title, src.raw_text
     if kind == "draft":
         review = await _review(session, notebook_id, rest)
-        return f"{await _title(session, review)} · draft", await ws.current_draft(session, review)
+        title = f"{await _title(session, review)} · рабочая редакция"
+        return title, await ws.current_draft(session, review)
     rid, _, n = rest.partition(":")
     review = await _review(session, notebook_id, rid)
     v = await session.scalar(
@@ -60,7 +61,7 @@ async def _side(session: SessionDep, notebook_id: uuid.UUID, spec: str) -> tuple
     )
     if v is None:
         raise _not_found()
-    return f"{await _title(session, review)} · v{v.n}", v.text
+    return f"{await _title(session, review)} · версия {v.n}", v.text
 
 
 Side = Annotated[str, Query(pattern=SIDE)]

@@ -58,7 +58,11 @@ export function MoreMenu({ name, items, testId, ref, trigger }: {
     if (!open) return;
     entries()[0]?.focus();
     const onDoc = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
-    const onMove = (e: Event) => { if (!list.current?.contains(e.target as Node)) setOpen(false); };
+    // only a scroll that moves the button (page or an ancestor) closes it; a panel scrolling elsewhere does not
+    const onMove = (e: Event) => {
+      const t = e.target;
+      if (e.type === "resize" || (t instanceof Node && button.current && t.contains(button.current))) setOpen(false);
+    };
     document.addEventListener("mousedown", onDoc);
     window.addEventListener("scroll", onMove, true);
     window.addEventListener("resize", onMove);
