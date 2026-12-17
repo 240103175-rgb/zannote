@@ -1,5 +1,6 @@
 "use client";
 
+import { Crumbs } from "@/components/Crumbs";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog } from "@/components/Dialog";
@@ -45,6 +46,7 @@ export default function Account() {
     <>
       <SiteHeader right={<UserMenu me={me} extra={<Link href="/app" className="hide-sm">{t("acc.myNotebooks")}</Link>} />} />
       <main id="main" className={`wrap ${styles.page}`}>
+        <Crumbs testId="account-crumbs" fallback="/app" trail={[{ href: "/app", label: t("crumb.home") }, { label: t("acc.title") }]} />
         <h1>{t("acc.title")}</h1>
         {!me ? (
           <AccountSkeleton />

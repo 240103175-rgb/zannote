@@ -8,6 +8,7 @@ import { useT } from "@/lib/i18n/client";
 import type { Key } from "@/lib/i18n/core";
 import { toast } from "@/lib/toast";
 import { MoreMenu } from "@/components/MoreMenu";
+import { Crumbs } from "@/components/Crumbs";
 import { heat, overall, progress, RISKS, severityCounts, sevOf, type Severity } from "@/lib/studio";
 import { Dialog } from "@/components/Dialog";
 import type { Ctx } from "./Studio";
@@ -37,7 +38,9 @@ export async function download(path: string, failed: string): Promise<void> {
   }
 }
 
-export function exportPath(ctx: Ctx, format: "docx" | "report" | "csv" | "xlsx", version?: number, include?: string[]): string {
+export type ExportFormat = "docx" | "report" | "csv" | "xlsx" | "pdf" | "report_pdf" | "original_pdf";
+
+export function exportPath(ctx: Ctx, format: ExportFormat, version?: number, include?: string[]): string {
   const q = new URLSearchParams({ format });
   if (version) q.set("version", String(version));
   for (const part of include ?? []) q.append("include", part);
@@ -55,7 +58,6 @@ function ExportDialog({ ctx, onClose }: { ctx: Ctx; onClose: () => void }) {
   const { t } = useT();
   const [parts, setParts] = useState<string[]>([...PARTS]);
   const flip = (p: string) => setParts((xs) => (xs.includes(p) ? xs.filter((x) => x !== p) : [...xs, p]));
-  const print = `/app/n/${ctx.notebookId}/review/${ctx.review.id}/print?doc=report&${parts.map((p) => `include=${p}`).join("&")}`;
   return (
     <Dialog title={t("st.exportOptions")} onClose={onClose}>
       <fieldset className={styles.parts} data-testid="export-parts">
@@ -66,7 +68,10 @@ function ExportDialog({ ctx, onClose }: { ctx: Ctx; onClose: () => void }) {
       </fieldset>
       <p className={styles.small}>{t("st.cleanNote")}</p>
       <div className={styles.dialogBtns}>
-        <a className="btn btn-quiet" href={print} target="_blank" rel="noopener" data-testid="export-parts-pdf">{t("st.exportPdfGo")}</a>
+        <button type="button" className="btn btn-quiet" disabled={parts.length === 0} data-testid="export-parts-pdf"
+          onClick={() => { void download(exportPath(ctx, "report_pdf", undefined, parts), t("st.exportFailed")); onClose(); }}>
+          {t("st.exportPdfGo")}
+        </button>
         <button type="button" className="btn" disabled={parts.length === 0} data-testid="export-parts-docx"
           onClick={() => { void download(exportPath(ctx, "report", undefined, parts), t("st.exportFailed")); onClose(); }}>
           {t("st.exportGo")}
@@ -80,12 +85,13 @@ function ExportMenu({ ctx }: { ctx: Ctx }) {
   const { t } = useT();
   const [options, setOptions] = useState(false);
   const get = (format: Parameters<typeof exportPath>[1]) => () => void download(exportPath(ctx, format), t("st.exportFailed"));
-  const printUrl = (doc: string) => `/app/n/${ctx.notebookId}/review/${ctx.review.id}/print?doc=${doc}`;
   const items = [
     { label: t("st.exportDocx"), testId: "export-docx", onSelect: get("docx") },
-    { label: t("st.exportPdfDraft"), testId: "export-pdf-draft", onSelect: () => window.open(printUrl("draft"), "_blank", "noopener") },
+    { label: t("st.exportPdfDraft"), testId: "export-pdf-draft", onSelect: get("pdf") },
     { label: t("st.exportReport"), testId: "export-report", onSelect: get("report") },
-    { label: t("st.exportPdfReport"), testId: "export-pdf-report", onSelect: () => window.open(printUrl("report"), "_blank", "noopener") },
+    { label: t("st.exportPdfReport"), testId: "export-pdf-report", onSelect: get("report_pdf") },
+    { label: t("st.exportPdfRisk"), testId: "export-pdf-risk",
+      onSelect: () => void download(exportPath(ctx, "report_pdf", undefined, ["summary"]), t("st.exportFailed")) },
     { label: t("st.exportOptions"), testId: "export-options", onSelect: () => setOptions(true) },
     { label: t("st.exportXlsx"), testId: "export-xlsx", onSelect: get("xlsx") },
     { label: t("st.exportCsv"), testId: "export-csv", onSelect: get("csv") },
@@ -94,6 +100,7 @@ function ExportMenu({ ctx }: { ctx: Ctx }) {
     items.push({ label: t("st.exportOriginal"), testId: "export-original",
       onSelect: () => void download(`/v1/notebooks/${ctx.notebookId}/sources/${ctx.review.source_id}/file`, t("st.exportFailed")) });
   }
+  items.push({ label: t("st.exportOriginalPdf"), testId: "export-original-pdf", onSelect: get("original_pdf") });
   return (
     <>
       <MoreMenu name={t("st.export")} testId="studio-export" trigger={<>{t("st.export")} ▾</>} items={items} />
@@ -207,7 +214,11 @@ export function Toolbar({ ctx, view, setView, draft, rev }: {
   return (
     <div className={styles.toolbar} data-print="hide">
       <div className={styles.titleRow}>
-        <Link href={`/app/n/${ctx.notebookId}?tab=review&review=${r.id}`} className={styles.crumb}>{t("st.back")}</Link>
+        <Crumbs testId="studio-crumbs" fallback={`/app/n/${ctx.notebookId}?tab=review&review=${r.id}`} trail={[
+          { href: "/app", label: t("crumb.home") },
+          { href: `/app/n/${ctx.notebookId}?tab=review&review=${r.id}`, label: ctx.notebookTitle ?? t("crumb.notebook") },
+          { label: t("st.title") },
+        ]} />
         <Title ctx={ctx} />
         <Star ctx={ctx} />
         <div className={styles.badges}>

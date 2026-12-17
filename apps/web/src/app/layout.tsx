@@ -12,6 +12,7 @@ import { Toaster } from "@/components/Toaster";
 import { NavProgress } from "@/components/NavProgress";
 import { CommandPalette } from "@/components/CommandPalette";
 import { VisitPing } from "@/components/VisitPing";
+import { NavTracker } from "@/components/Crumbs";
 import { sharePreview } from "@/lib/seo";
 import { I18nProvider } from "@/lib/i18n/client";
 import { getLang, getT } from "@/lib/i18n/server";
@@ -48,6 +49,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <CommandPalette />
           <Toaster />
           <VisitPing />
+          <NavTracker />
         </I18nProvider>
       </body>
     </html>

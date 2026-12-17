@@ -50,7 +50,7 @@ export const studio2 = {
   "st.exportOriginal": ["Исходный файл", "Бастапқы файл", "Original file"],
   "st.exportOptions": ["Отчёт: выбрать разделы…", "Есеп: бөлімдерді таңдау…", "Report: choose sections…"],
   "st.exportGo": ["Скачать DOCX", "DOCX жүктеу", "Download DOCX"],
-  "st.exportPdfGo": ["Открыть для PDF", "PDF үшін ашу", "Open for PDF"],
+  "st.exportPdfGo": ["Скачать PDF", "PDF жүктеу", "Download PDF"],
   "st.cleanNote": ["Исправленный договор всегда выгружается без комментариев и анализа.", "Түзетілген шарт әрдайым пікірлерсіз және талдаусыз жүктеледі.", "The corrected contract is always exported without comments or analysis."],
   "st.part.summary": ["Сводка", "Қорытынды", "Summary"],
   "st.part.findings": ["Замечания", "Ескертулер", "Findings"],
@@ -111,7 +111,7 @@ export const studio2 = {
   "st.copyCitation": ["Копировать ссылку на норму", "Нормаға сілтемені көшіру", "Copy citation"],
   "st.copyText": ["Копировать текст статьи", "Бап мәтінін көшіру", "Copy article text"],
   "st.sourceAdded": ["Текст добавлен в ZanNote {date}.", "Мәтін ZanNote-қа {date} қосылды.", "Text added to ZanNote on {date}."],
-  "st.sourceNoDate": ["Дата вступления в силу этой редакции в базе не хранится — сверяйтесь с adilet.zan.kz.", "Бұл редакцияның күшіне енген күні базада сақталмайды — adilet.zan.kz-пен салыстырыңыз.", "The effective date of this version is not stored — check adilet.zan.kz."],
+  "st.sourceNoDate": ["Дата вступления в силу — на странице закона в библиотеке, если её проверил администратор; иначе сверяйтесь с adilet.zan.kz.", "Күшіне енген күні — кітапханадағы заң бетінде, егер әкімші тексерсе; әйтпесе adilet.zan.kz-пен салыстырыңыз.", "The effective date is on the law's library page if an admin checked it; otherwise check adilet.zan.kz."],
 
   // print
   "st.backToStudio": ["← К студии", "← Студияға", "← Back to studio"],
@@ -192,4 +192,19 @@ export const studio2 = {
   "st.anActivity": ["Проверки по дням", "Күндер бойынша тексерулер", "Reviews per day"],
   "st.anEmpty": ["За этот период данных нет.", "Бұл кезеңде дерек жоқ.", "No data for this period."],
   "st.anNote": ["Считается по вашим сохранённым проверкам (без корзины). Ничего не оценивается и не дорисовывается.", "Сіздің сақталған тексерулеріңіз бойынша есептеледі (себетсіз). Ештеңе болжанбайды.", "Counted from your stored reviews (trash excluded). Nothing is estimated."],
+  // production readiness (#356)
+  "st.exportPdfRisk": ["Сводка рисков (PDF)", "Тәуекелдер қорытындысы (PDF)", "Risk summary (PDF)"],
+  "st.exportOriginalPdf": ["Исходный текст (PDF)", "Бастапқы мәтін (PDF)", "Original text (PDF)"],
+  "st.cmpExportPdf": ["Отчёт PDF", "PDF есебі", "PDF report"],
+  "st.docxLimits": ["Предпросмотр DOCX: сохранены заголовки, абзацы, выделение, списки и таблицы. Вёрстка страниц, шрифты, картинки, колонтитулы и сноски не показываются — для них скачайте файл.", "DOCX алдын ала қарау: тақырыптар, абзацтар, бөлектеу, тізімдер мен кестелер сақталды. Бет беттеуі, қаріптер, суреттер, колонтитулдар мен сілтемелер көрсетілмейді — олар үшін файлды жүктеп алыңыз.", "DOCX preview: headings, paragraphs, emphasis, lists and tables are kept. Page layout, fonts, images, headers/footers and footnotes are not shown — download the file for those."],
+  "st.docxTruncated": ["Документ очень длинный: показано начало.", "Құжат өте ұзын: басы көрсетілді.", "The document is very long: only the beginning is shown."],
+  "st.reupload": ["Загрузить исходный файл", "Бастапқы файлды жүктеу", "Upload the original file"],
+  "st.reuploadNote": ["Можно приложить тот же PDF или DOCX. Мы проверим, что текст совпадает, — анализ, комментарии и история останутся.", "Сол PDF немесе DOCX файлын тіркеуге болады. Мәтін сәйкес келетінін тексереміз — талдау, пікірлер мен тарих сақталады.", "You can attach the same PDF or DOCX. We check that its text matches — the analysis, comments and history stay."],
+  "st.reuploaded": ["Исходный файл приложен", "Бастапқы файл тіркелді", "Original file attached"],
+  "st.sourceRepealed": ["Эта статья в официальном тексте помечена как исключённая или утратившая силу.", "Бұл бап ресми мәтінде алып тасталған немесе күшін жойған деп белгіленген.", "This article is marked as repealed in the official text."],
+  "st.sourceAmended": ["Последнее изменение по сноске в официальном тексте: {date}.", "Ресми мәтіндегі сілтеме бойынша соңғы өзгеріс: {date}.", "Latest amendment per the official text's footnote: {date}."],
+  "crumb.nav": ["Навигация", "Навигация", "Breadcrumbs"],
+  "crumb.back": ["Назад", "Артқа", "Back"],
+  "crumb.home": ["Кабинет", "Кабинет", "Dashboard"],
+  "crumb.notebook": ["Блокнот", "Блокнот", "Notebook"],
 } as const;
