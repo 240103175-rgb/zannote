@@ -115,7 +115,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .enter, .float { animation: none; }
-  .panel, .glass::after { transition: none; }
+  .panel, .row .panel, .glass::after { transition: none; }
   .panel { transform: translateY(var(--lift)) rotateY(var(--tilt)); }
   .panel:hover, .panel:focus-visible { transform: translateY(var(--lift)); }
 }

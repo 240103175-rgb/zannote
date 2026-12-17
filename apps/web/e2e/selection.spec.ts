@@ -54,3 +54,14 @@ test("the landing page does not highlight on a stray drag", async ({ page }) => 
   await page.locator("h1").dblclick();
   expect(await page.evaluate(() => window.getSelection()?.toString() ?? "")).toBe("");
 });
+
+/** #394: with reduced motion the hero panels do not slide on hover or on scroll. */
+test("reduced motion turns off the hero panel transitions", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const panels = page.locator('[class*="HeroPanels_panel"]');
+  await expect(panels.first()).toBeVisible();
+  const durations = await panels.evaluateAll((els) => els.map((e) => getComputedStyle(e).transitionDuration));
+  expect(durations.length).toBeGreaterThan(0);
+  for (const d of durations) expect(d.split(",").every((x) => parseFloat(x) === 0), d).toBe(true);
+});
