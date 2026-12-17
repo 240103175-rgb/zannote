@@ -200,3 +200,13 @@ export function related<F extends StudioFinding>(f: F, all: F[], max = 4): F[] {
   if (!f.category || f.category === "other") return [];
   return byRisk(all.filter((x) => x.id !== f.id && x.category === f.category)).slice(0, max);
 }
+
+/** #404 sequential review: the next undecided finding after `id`, wrapping around; null when none. */
+export function nextOpen<F extends { id: string; decision: string }>(list: F[], id: string | null): F | null {
+  const i = list.findIndex((f) => f.id === id);
+  for (let k = 1; k <= list.length; k++) {
+    const f = list[(i + k + list.length) % list.length]!;
+    if (f.id !== id && f.decision === "open") return f;
+  }
+  return null;
+}

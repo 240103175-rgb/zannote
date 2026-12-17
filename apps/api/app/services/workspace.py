@@ -200,6 +200,50 @@ async def decide(
     await session.commit()
 
 
+async def _last_undoable(
+    session: AsyncSession, review_id: uuid.UUID, finding_id: uuid.UUID
+) -> ReviewEvent | None:
+    """The newest decision on this finding that no later undo has already reverted."""
+    events = await session.scalars(
+        select(ReviewEvent)
+        .where(
+            ReviewEvent.review_id == review_id,
+            ReviewEvent.finding_id == finding_id,
+            ReviewEvent.action.in_(("decision", "undo")),
+        )
+        .order_by(ReviewEvent.created_at.desc(), ReviewEvent.id.desc())
+    )
+    undone: set[str] = set()
+    for e in events:
+        if e.action == "undo":
+            undone.add(str(e.detail.get("undoes")))
+        elif str(e.id) not in undone:
+            return e
+    return None
+
+
+async def undo_decision(
+    session: AsyncSession, review: ContractReview, f: ClauseFinding, user_id: uuid.UUID
+) -> None:
+    """Revert the finding's latest decision to the one before it (#404).
+
+    Persisted like any decision and logged as "undo" next to the decision it reverts: the
+    history keeps both, nothing is erased. Repeating it walks further back."""
+    target = await _last_undoable(session, review.id, f.id)
+    if target is None:
+        raise WorkspaceError("nothing_to_undo")
+    before = await current_draft(session, review)
+    old, prev = f.decision or "open", str(target.detail.get("old") or "open")
+    f.decision = None if prev == "open" else prev
+    f.decided_at = None if prev == "open" else datetime.now(UTC)
+    record(session, review.id, user_id, "undo", f.id, undoes=str(target.id), old=old, new=prev)
+    await session.flush()
+    if await current_draft(session, review) != before:
+        await ensure_initial_version(session, review)
+        await add_version(session, review, "undo", f.path, user_id)
+    await session.commit()
+
+
 async def restore(
     session: AsyncSession, review: ContractReview, n: int, user_id: uuid.UUID
 ) -> ReviewVersion:

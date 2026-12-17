@@ -379,8 +379,10 @@ async def update_comment(
     now = datetime.now(UTC)
     if body.body is not None:
         c.body, c.updated_at = body.body.strip(), now
-    if body.resolved is not None:
+    if body.resolved is not None and body.resolved != (c.resolved_at is not None):
         c.resolved_at = now if body.resolved else None
+        # #404: resolving or reopening a comment is part of the review's history
+        ws.record(session, review.id, user.id, "comment_resolved", c.finding_id, new=body.resolved)
     await session.commit()
     await session.refresh(c)
     return _comment_out(c, user.display_name, user.id)

@@ -272,7 +272,7 @@ export function ActivityPanel({ ctx, rev, findings }: { ctx: Ctx; rev: number; f
       {items && items.length === 0 && <p className="muted">{t("st.noActivity")}</p>}
       <ol className={styles.timeline}>
         {items?.map((e) => (
-          <li key={e.id} data-testid="event">
+          <li key={e.id} data-testid="event" data-action={e.action}>
             <span className="muted">{when(e.created_at, tag)}</span>
             <p data-content>{eventText(e, t, byId)}</p>
           </li>
@@ -288,6 +288,16 @@ const EVENTS: Record<string, EvFmt> = {
     const f = e.finding_id ? byId.get(e.finding_id) : undefined;
     const status = t(statusKey((d.new as Finding["decision"] | undefined) ?? "open"));
     return t("st.ev.decision", { who, path: f ? findingLabel(f, t) : "—", status });
+  },
+  undo: (who, d, e, t, byId) => {
+    const f = e.finding_id ? byId.get(e.finding_id) : undefined;
+    const status = t(statusKey((d.new as Finding["decision"] | undefined) ?? "open"));
+    return t("st.ev.undo", { who, path: f ? findingLabel(f, t) : "—", status });
+  },
+  comment_resolved: (who, d, _e, t) => t(d.new ? "st.ev.commentResolved" : "st.ev.commentReopened", { who }),
+  bookmark: (who, _d, e, t, byId) => {
+    const f = e.finding_id ? byId.get(e.finding_id) : undefined;
+    return t("st.ev.bookmark", { who, path: f ? findingLabel(f, t) : "—" });
   },
   bulk: (who, d, _e, t) => t("st.ev.bulk", { who, n: Number(d.count ?? 0) }),
   comment: (who, _d, _e, t) => t("st.ev.comment", { who }),

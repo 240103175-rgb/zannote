@@ -2033,6 +2033,59 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /v1/notebooks/{notebook_id}/reviews/{review_id}/findings/{finding_id}/undo:
+    post:
+      tags:
+      - reviews
+      summary: Undo Finding Decision
+      description: 'Revert the finding''s latest decision (#404); stored and logged, works after a reload.
+
+
+        409 `nothing_to_undo` when no decision on this finding is left to revert.'
+      operationId: undoFindingDecision
+      parameters:
+      - name: notebook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Notebook Id
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Review Id
+      - name: finding_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Finding Id
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewDetailOut'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /v1/notebooks/{notebook_id}/reviews/{review_id}:
     get:
       tags:
@@ -6442,6 +6495,10 @@ components:
         critical:
           type: integer
           title: Critical
+        unverified:
+          type: integer
+          title: Unverified
+          default: 0
         by_severity:
           additionalProperties:
             type: integer

@@ -974,6 +974,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/notebooks/{notebook_id}/reviews/{review_id}/findings/{finding_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Finding Decision
+         * @description Revert the finding's latest decision (#404); stored and logged, works after a reload.
+         *
+         *     409 `nothing_to_undo` when no decision on this finding is left to revert.
+         */
+        post: operations["undoFindingDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/notebooks/{notebook_id}/reviews/{review_id}": {
         parameters: {
             query?: never;
@@ -3141,6 +3163,11 @@ export interface components {
             issues_open: number;
             /** Critical */
             critical: number;
+            /**
+             * Unverified
+             * @default 0
+             */
+            unverified: number;
             /** By Severity */
             by_severity: {
                 [key: string]: number;
@@ -5575,6 +5602,41 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undoFindingDecision: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                notebook_id: string;
+                review_id: string;
+                finding_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

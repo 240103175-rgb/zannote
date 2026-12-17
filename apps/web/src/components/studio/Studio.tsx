@@ -17,6 +17,8 @@ import { Layout, useLayout } from "./Layout";
 import { Inspector } from "./Inspector";
 import { ActivityPanel, CommentsPanel, VersionsPanel } from "./Panels";
 import { Overview, Toolbar } from "./Toolbar";
+import { ShortcutsDialog } from "./ReviewBar";
+import { Completion } from "./Completion";
 import styles from "./Studio.module.css";
 
 export type Patch = { decision?: Finding["decision"]; edited_text?: string; reject_reason?: string; note?: string; bookmarked?: boolean };
@@ -26,6 +28,9 @@ export type Ctx = {
   canEdit: boolean;
   path: { notebook_id: string; review_id: string };
   decide: (f: Finding, patch: Patch, undoable?: boolean) => Promise<boolean>;
+  /** #404: revert the finding's last decision on the server (logged; works after a reload) */
+  undo: (f: Finding) => Promise<void>;
+  setView: (v: View) => void;
   bulk: (ids: string[], decision: "accepted" | "dismissed" | "deferred") => Promise<void>;
   reload: () => Promise<void>;
   setReview: (r: ReviewDetail) => void;
@@ -76,7 +81,12 @@ function RightPanel({ ctx, tab, setTab, selected, rev, original, findings, selec
 }) {
   const { t } = useT();
   const body: Record<Tab, () => React.ReactNode> = {
-    finding: () => <Inspector ctx={ctx} f={selected} key={selected?.id ?? "none"} />,
+    finding: () => (
+      <>
+        <Completion ctx={ctx} />
+        <Inspector ctx={ctx} f={selected} key={selected?.id ?? "none"} />
+      </>
+    ),
     versions: () => <VersionsPanel ctx={ctx} rev={rev} original={original} />,
     comments: () => <CommentsPanel ctx={ctx} rev={rev} findings={findings} onSelect={select} />,
     activity: () => <ActivityPanel ctx={ctx} rev={rev} findings={findings} />,
@@ -151,7 +161,8 @@ export function Studio({ notebookId, reviewId }: { notebookId: string; reviewId:
   const [tab, setTab] = useState<Tab>("finding");
   const [pane, setPane] = useState<Pane>("doc");
   const [err, setErr] = useState<string | null>(null);
-  const { decide, bulk } = useDecisions(path, setReview, bump, loadDraft, setErr, track);
+  const { decide, bulk, undo } = useDecisions(path, setReview, bump, loadDraft, setErr, track);
+  const [help, setHelp] = useState(false);
   const select = useCallback((id: string) => {
     setSelectedId(id);
     setTab("finding");
@@ -174,14 +185,14 @@ export function Studio({ notebookId, reviewId }: { notebookId: string; reviewId:
   const shown = useMemo(() => findings.filter((f) => matches(f, filter)), [findings, filter]);
   const selected = findings.find((f) => f.id === selectedId) ?? null;
 
-  useJK(shown, selectedId, select);
+  useReviewKeys(shown, selectedId, select, () => setHelp(true));
 
   if (missing) return <MissingScreen notebookId={notebookId} />;
   if (!review) return <LoadingScreen />;
 
   const reload = async () => { await Promise.all([load(), loadDraft()]); bump(); };
   const canEdit = nb?.role === "owner" || nb?.role === "editor";
-  const ctx: Ctx = { notebookId, review, canEdit, path, decide, bulk, reload, setReview, bump, saving, track, findings, select, notebookTitle: titleOf(nb) };
+  const ctx: Ctx = { notebookId, review, canEdit, path, decide, undo, setView, bulk, reload, setReview, bump, saving, track, findings, select, notebookTitle: titleOf(nb) };
   return (
     <>
       <SiteHeader right={<UserMenu extra={<Link href="/app/contracts" className="hide-sm">{t("st.contracts")}</Link>} />} />
@@ -197,6 +208,7 @@ export function Studio({ notebookId, reviewId }: { notebookId: string; reviewId:
           right={<RightPanel ctx={ctx} tab={tab} setTab={setTab} selected={selected} rev={rev}
             original={draft?.original ?? ""} findings={findings} select={select} />} />
         <p className={`muted ${styles.disclaimer}`}>{t("rv.disclaimer")}</p>
+        {help && <ShortcutsDialog onClose={() => setHelp(false)} />}
       </main>
     </>
   );
@@ -251,9 +263,22 @@ function useDecisions(
   setErr: (e: string | null) => void, track: Ctx["track"],
 ) {
   const { t } = useT();
+  const undo = useCallback(async (f: Finding): Promise<void> => {
+    setErr(null);
+    const { data, error, response } = await track(api.POST("/v1/notebooks/{notebook_id}/reviews/{review_id}/findings/{finding_id}/undo", {
+      params: { path: { ...path, finding_id: f.id } },
+    }));
+    if (response.status === 409) { toast(t("rb.nothingToUndo")); return; }
+    if (error || !data) { setErr(errorText(error)); return; }
+    setReview(data);
+    bump();
+    void loadDraft();
+    const now = data.findings.find((x) => x.id === f.id)?.decision ?? "open";
+    toast(t("rb.undone", { status: t(statusKey(now)) }));
+  }, [path, loadDraft, t, bump, setReview, setErr, track]);
+
   const decide = useCallback(async (f: Finding, patch: Patch, undoable = true): Promise<boolean> => {
     setErr(null);
-    const before: Patch = { decision: f.decision };
     const { data, error } = await track(api.PATCH("/v1/notebooks/{notebook_id}/reviews/{review_id}/findings/{finding_id}", {
       params: { path: { ...path, finding_id: f.id } }, body: patch,
     }));
@@ -262,13 +287,11 @@ function useDecisions(
     bump();
     void loadDraft();
     if (undoable && patch.decision && patch.decision !== f.decision) {
-      toast(t("st.decided", { status: t(statusKey(patch.decision)) }), {
-        label: t("st.undo"),
-        run: async () => { await decide({ ...f, decision: patch.decision! }, before, false); },
-      });
+      // #404: the toast's Undo goes to the server, like the bar's: stored and logged
+      toast(t("st.decided", { status: t(statusKey(patch.decision)) }), { label: t("st.undo"), run: () => undo(f) });
     }
     return true;
-  }, [path, loadDraft, t, bump, setReview, setErr, track]);
+  }, [path, loadDraft, t, bump, setReview, setErr, track, undo]);
 
   const bulk = useCallback(async (ids: string[], decision: "accepted" | "dismissed" | "deferred") => {
     setErr(null);
@@ -282,23 +305,52 @@ function useDecisions(
     toast(t("st.bulkDone", { n: ids.length }));
   }, [path, loadDraft, t, bump, setReview, setErr, track]);
 
-  return { decide, bulk };
+  return { decide, bulk, undo };
 }
 
-/** Keyboard: J / K walk through the visible findings (not while typing). */
-function useJK(shown: Finding[], selectedId: string | null, select: (id: string) => void) {
+const typing = (el: HTMLElement | null) => !!el?.closest("input, textarea, select, [contenteditable]");
+const click = (testid: string) => {
+  const b = document.querySelector<HTMLButtonElement>(`[data-testid="studio-inspector"] [data-testid="${testid}"]`);
+  if (!b || b.disabled) return false;
+  b.click();
+  return true;
+};
+/** Single keys, no modifiers except Shift for the two decisions (#404): never while typing. */
+const KEYS: Record<string, () => boolean> = {
+  "/": () => { const s = document.querySelector<HTMLInputElement>('[data-testid="studio-search"]'); s?.focus(); return !!s; },
+  o: () => click("bar-source") || click("studio-cite"),
+  "shift+a": () => click("studio-accept"),
+  "shift+r": () => click("studio-reject"),
+  u: () => click("studio-undo"),
+  escape: () => click("law-close"),
+};
+
+/** The action for a key press, or null: never with Ctrl / Cmd / Alt, while typing, or under a dialog. */
+function keyOf(e: KeyboardEvent): string | null {
+  if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target as HTMLElement | null)) return null;
+  if (document.querySelector('[role="dialog"]')) return null;
+  if (e.key === "?") return "?";
+  const k = e.key.toLowerCase();
+  return e.shiftKey && k.length === 1 && k !== "/" ? `shift+${k}` : k;
+}
+
+/** Keyboard review (#404): J / K walk the visible findings, the rest act on the open finding. */
+function useReviewKeys(shown: Finding[], selectedId: string | null, select: (id: string) => void, help: () => void) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement | null;
-      if (e.metaKey || e.ctrlKey || e.altKey || el?.closest("input, textarea, select, [contenteditable]")) return;
-      const k = e.key.toLowerCase();
-      if (k !== "j" && k !== "k") return;
-      const next = step(shown, selectedId, k === "j" ? 1 : -1);
-      if (next) { e.preventDefault(); select(next.id); }
+      const k = keyOf(e);
+      if (k === null) return;
+      if (k === "j" || k === "k") {
+        const next = step(shown, selectedId, k === "j" ? 1 : -1);
+        if (next) { e.preventDefault(); select(next.id); }
+        return;
+      }
+      if (k === "?") { e.preventDefault(); help(); return; }
+      if (KEYS[k]?.()) e.preventDefault();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [shown, selectedId, select]);
+  }, [shown, selectedId, select, help]);
 }
 
 function titleOf(nb: { title: string } | null): string | null {

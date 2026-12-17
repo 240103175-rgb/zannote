@@ -395,6 +395,8 @@ class ReviewStats(BaseModel):
     issues_decided: int
     issues_open: int
     critical: int
+    # #404: findings whose legal basis is not established (unjudged, or marked "verify")
+    unverified: int = 0
     by_severity: dict[str, int]
     by_decision: dict[str, int]
 
