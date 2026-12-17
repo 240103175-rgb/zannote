@@ -141,3 +141,23 @@ def test_manifest_runs_an_image_that_ci_pushes() -> None:
     assert "/oncall:latest" in manifest
     assert "docker push $REGISTRY/oncall:latest" in workflow
     assert "GEMINI_BASE_URL" in manifest  # Google refuses the cluster's egress without the relay
+
+
+def test_send_telegram_logs_status_without_text(monkeypatch, caplog):  # type: ignore[no-untyped-def]
+    monkeypatch.setenv("ONCALL_TG_TOKEN", "t0k")
+    monkeypatch.setenv("ONCALL_TG_CHAT", "-1")
+    caplog.set_level(20, logger="oncall")
+    with respx.mock:
+        route = respx.post("https://api.telegram.org/bott0k/sendMessage").mock(
+            return_value=httpx.Response(200)
+        )
+        responder.send_telegram("secret page text")
+    assert route.called
+    assert "status=200" in caplog.text
+    assert "secret page text" not in caplog.text and "t0k" not in caplog.text
+
+
+def test_send_telegram_unconfigured_warns(monkeypatch, caplog):  # type: ignore[no-untyped-def]
+    monkeypatch.delenv("ONCALL_TG_TOKEN", raising=False)
+    responder.send_telegram("x")
+    assert "not configured" in caplog.text
