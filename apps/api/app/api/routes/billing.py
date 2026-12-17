@@ -196,7 +196,9 @@ async def apply_subscription_event(
         "polar_subscription_id": data.get("id"),
         "current_period_end": datetime.fromisoformat(period_end) if period_end else None,
         "cancel_at_period_end": bool(data.get("cancel_at_period_end", False)),
-        "polar_modified_at": _parse_time(data.get("modified_at")),
+        # Polar sends modified_at: null for a never-modified subscription (typically in
+        # subscription.created); created_at is then its version, so a late retry stays older (#429)
+        "polar_modified_at": _parse_time(data.get("modified_at") or data.get("created_at")),
     }
     stmt = insert(Subscription).values(**values)
     stored = Subscription.polar_modified_at

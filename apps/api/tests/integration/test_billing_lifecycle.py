@@ -48,6 +48,8 @@ class Polar:
         period_end: str | None = None,
         cancel: bool = False,
         modified_at: str | None = None,
+        created_at: str | None = None,
+        never_modified: bool = False,
         event_id: str | None = None,
         ts: int | None = None,
         signature: str | None = None,
@@ -59,7 +61,9 @@ class Polar:
             "metadata": {"user_id": self.user_id},
             "current_period_end": period_end or _iso(30),
             "cancel_at_period_end": cancel,
-            "modified_at": modified_at or datetime.now(UTC).isoformat(),
+            "created_at": created_at or datetime.now(UTC).isoformat(),
+            # Polar sends modified_at: null for an object that was never modified (#429)
+            "modified_at": None if never_modified else modified_at or datetime.now(UTC).isoformat(),
         }
         body = json.dumps({"type": event, "data": data}).encode()
         eid = event_id or f"evt_{uuid.uuid4().hex}"
@@ -162,6 +166,31 @@ async def test_an_older_event_delivered_late_does_not_undo_a_newer_one(client: A
     )
     late = await polar.send(
         "subscription.updated", modified_at=(t0 + timedelta(minutes=1)).isoformat()
+    )
+    assert late.status_code == 200
+    assert (await state(client, h))[0] == "free"
+
+
+async def test_a_late_created_event_without_modified_at_does_not_revive_a_revoked_plan(
+    client: Any,
+) -> None:
+    """subscription.created has modified_at: null; when retried after a revoke it is older (#429)."""
+    h, uid = await login(client)
+    polar = Polar(client, uid)
+    t0 = datetime.now(UTC)
+    await polar.send("subscription.created", created_at=t0.isoformat(), never_modified=True)
+    await polar.send(
+        "subscription.revoked",
+        status="canceled",
+        period_end=_iso(-1),
+        created_at=t0.isoformat(),
+        modified_at=(t0 + timedelta(minutes=5)).isoformat(),
+    )
+    late = await polar.send(
+        "subscription.created",
+        created_at=t0.isoformat(),
+        never_modified=True,
+        event_id=f"evt_retry_{uuid.uuid4().hex}",
     )
     assert late.status_code == 200
     assert (await state(client, h))[0] == "free"
