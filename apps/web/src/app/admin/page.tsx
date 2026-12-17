@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { AuditPanel, HealthPanel, MetaPanel } from "@/components/admin/AdminOps";
 import { FunnelPanel } from "@/components/admin/FunnelPanel";
 import { LandingEditor, LibraryEditor, PlansEditor, StatsPanel } from "@/components/admin/AdminSections";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -18,8 +19,16 @@ const TABS = [
   { id: "landing", label: "Тексты главной" },
   { id: "plans", label: "Тарифы" },
   { id: "library", label: "Библиотека законов" },
+  { id: "meta", label: "Сведения об актах" },
+  { id: "audit", label: "Журнал изменений" },
+  { id: "health", label: "Здоровье системы" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
+const PANELS: Record<TabId, () => React.ReactNode> = {
+  stats: () => <StatsPanel />, funnel: () => <FunnelPanel />, landing: () => <LandingEditor />,
+  plans: () => <PlansEditor />, library: () => <LibraryEditor />, meta: () => <MetaPanel />,
+  audit: () => <AuditPanel />, health: () => <HealthPanel />,
+};
 
 type Gate = { state: "checking" } | { state: "ok" } | { state: "denied"; id: string | null };
 
@@ -78,13 +87,7 @@ export default function Admin() {
                 </button>
               ))}
             </div>
-            <div role="tabpanel">
-              {tab === "stats" && <StatsPanel />}
-              {tab === "funnel" && <FunnelPanel />}
-              {tab === "landing" && <LandingEditor />}
-              {tab === "plans" && <PlansEditor />}
-              {tab === "library" && <LibraryEditor />}
-            </div>
+            <div role="tabpanel">{PANELS[tab]()}</div>
           </>
         )}
       </main>

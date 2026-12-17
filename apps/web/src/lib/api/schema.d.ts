@@ -144,6 +144,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admin Audit
+         * @description The last changes made in the admin area, newest first.
+         */
+        get: operations["adminAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/library/completeness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Library Completeness */
+        get: operations["adminLibraryCompleteness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Health */
+        get: operations["adminHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/providers": {
         parameters: {
             query?: never;
@@ -1765,6 +1819,38 @@ export interface components {
             path: string;
             verdict: components["schemas"]["Verdict"];
         };
+        /** AuditEntry */
+        AuditEntry: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Actor */
+            actor: string | null;
+            /** Action */
+            action: string;
+            /** Target */
+            target: string;
+            /** Before */
+            before: {
+                [key: string]: unknown;
+            } | null;
+            /** After */
+            after: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** AuditList */
+        AuditList: {
+            /** Items */
+            items: components["schemas"]["AuditEntry"][];
+        };
         /** AuthProvidersOut */
         AuthProvidersOut: {
             /**
@@ -2039,6 +2125,11 @@ export interface components {
                 [key: string]: number;
             };
         };
+        /** CompletenessOut */
+        CompletenessOut: {
+            /** Items */
+            items: components["schemas"]["LawCompleteness"][];
+        };
         /** ContextFragment */
         ContextFragment: {
             /**
@@ -2284,6 +2375,67 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * HealthOut
+         * @description Measured now or counted in the database; `not_measured` names what nothing records.
+         */
+        HealthOut: {
+            /**
+             * Measured At
+             * Format: date-time
+             */
+            measured_at: string;
+            /** Database */
+            database: {
+                [key: string]: number | boolean;
+            };
+            /** Redis */
+            redis: {
+                [key: string]: number | boolean;
+            };
+            /** Reviews 24H */
+            reviews_24h: {
+                [key: string]: number;
+            };
+            /** Review Seconds Median 24H */
+            review_seconds_median_24h: number | null;
+            /** Review Seconds Max 24H */
+            review_seconds_max_24h: number | null;
+            /** Documents 24H */
+            documents_24h: {
+                [key: string]: number;
+            };
+            /** Answers 24H */
+            answers_24h: {
+                [key: string]: number;
+            };
+            /** Answer Ms P50 24H */
+            answer_ms_p50_24h: number | null;
+            /** Answer Ms P95 24H */
+            answer_ms_p95_24h: number | null;
+            /** Tokens 24H */
+            tokens_24h: {
+                [key: string]: number;
+            };
+            /** Stored Originals */
+            stored_originals: {
+                [key: string]: number;
+            };
+            /** Webhooks 24H */
+            webhooks_24h: {
+                [key: string]: number;
+            };
+            /** Process External Calls */
+            process_external_calls: {
+                [key: string]: number;
+            };
+            /** Process Circuit Open */
+            process_circuit_open: {
+                [key: string]: number;
+            };
+            /** Not Measured */
+            not_measured: string[];
+        };
         /** LandingIn */
         LandingIn: {
             /** Values */
@@ -2306,6 +2458,28 @@ export interface components {
             repealed: boolean;
             /** Amended On */
             amended_on?: string | null;
+        };
+        /** LawCompleteness */
+        LawCompleteness: {
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Loaded */
+            loaded: boolean;
+            /** Fragments */
+            fragments: number;
+            /** Repealed Fragments */
+            repealed_fragments: number;
+            /** Amended Fragments */
+            amended_fragments: number;
+            /** Latest Amendment In Text */
+            latest_amendment_in_text: string | null;
+            /** Missing */
+            missing: string[];
+            /** Checked At */
+            checked_at: string | null;
+            meta: components["schemas"]["LawMetaOut"];
         };
         /**
          * LawMetaOut
@@ -3720,6 +3894,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LawMetaOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    adminAudit: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    adminLibraryCompleteness: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompletenessOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    adminHealth: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthOut"];
                 };
             };
             /** @description Validation Error */
