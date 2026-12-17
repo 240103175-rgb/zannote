@@ -21,7 +21,7 @@ jobs:
         ports: ["6379:6379"]
     defaults: { run: { working-directory: apps/api } }
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4.2.0
       - run: uv sync --frozen
       - name: Lint (ruff, complexity <= 10), strict typing (mypy), dead code (vulture)
@@ -52,7 +52,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: apps/web } }
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json }
       - run: npm ci
@@ -66,7 +66,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: agents } }
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4.2.0
       - run: uv sync --frozen && uv run ruff check . && uv run mypy orchestrator oncall telegram_devbot && uv run pytest -q
 
@@ -82,7 +82,7 @@ jobs:
       redis: { image: "mirror.gcr.io/library/redis:7.4-alpine", ports: ["6379:6379"] }
     env: { ZN_ENV: local, ZN_LLM_MODE: fake, ZN_POLAR_MODE: fake, ZN_TELEGRAM_MODE: fake, ZN_ADMINS: e2e-admin@zannote.kz, ZN_REGISTER_LIMIT_PER_MINUTE: "200", ZN_ADMIN_LOGIN_LIMIT_PER_MINUTE: "200" }
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4.2.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json }
@@ -111,7 +111,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions: { contents: read, security-events: write }
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
       - name: Secret scan (full history)
         uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
@@ -154,7 +154,7 @@ jobs:
           - { name: web-prod, context: apps/web }
           - { name: oncall, context: agents }
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Docker Hub auth (auth.docker.io) kept timing out (500/504) on CI runners:
       # pull Docker Hub images through Google's mirror first, falling back to Docker Hub.
       - name: Docker Hub pull-through mirror
@@ -179,7 +179,7 @@ jobs:
   k8s-manifests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
       - name: helm lint + render + kubeconform schema validation
         run: |
@@ -201,7 +201,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: infra/terraform } }
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
         with: { terraform_wrapper: false }
       - name: terraform fmt (diff shown as annotations)
