@@ -38,3 +38,18 @@
 .header[data-tone="dark"] .nav [data-testid="lang-switch"] { background: rgba(221, 237, 229, 0.08); border-color: rgba(221, 237, 229, 0.18); }
 .header[data-tone="dark"] .nav [data-testid="lang-switch"] button { color: #cfe3d9; }
 .header[data-tone="dark"] .nav [data-testid="lang-switch"] button[aria-checked="true"] { background: #ddede5; color: #071c15; }
+
+/* #405: on a phone every header control is one 36px height; round ones are true circles */
+@media (max-width: 480px) {
+  .nav [data-testid="nav-search"], .nav [data-testid="user-menu"], .nav [data-testid="prefs-button"] {
+    box-sizing: border-box; width: 36px; height: 36px; min-height: 36px; padding: 0;
+    justify-content: center; gap: 0;
+  }
+  /* the avatar fills its button: no ring inside a ring */
+  .nav [data-testid="user-menu"] { border: 0; }
+  .nav [data-testid="user-menu"] > span:first-child { width: 36px; height: 36px; }
+  /* on the dark landing the search is outlined like the settings button */
+  .header[data-tone="dark"] .nav [data-testid="nav-search"] { background: transparent; color: #f6f1e4; border-color: rgba(246, 241, 228, 0.3); }
+  .nav [data-testid="lang-switch"] { height: 36px; box-sizing: border-box; }
+  .nav [data-testid="lang-switch"] button { min-height: 30px; }
+}
