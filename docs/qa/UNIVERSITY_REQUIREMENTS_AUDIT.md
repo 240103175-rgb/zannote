@@ -41,7 +41,7 @@ Checks re-run for this audit, today:
 | Area (weight) | Sections | ✅ | 🟡 | ◐ | ❌ | 👥 | Biggest gaps |
 |---|---|---|---|---|---|---|---|
 | Product validation (30 %) | §2 | 2 | 1 | 8 | 0 | 2 | Interview notes not in repo; 6 of 20 external users (≥ 14 more needed); no LOIs, no paid conversions; the gstack reviews ran after V1 |
-| AI-native development (40 %) | §3, §4 | 15 | 4 | 3 | 0 | 1 | Phone→dev pipeline never run end-to-end; 11 of 19 external skills have no usage evidence |
+| AI-native development (40 %) | §3, §4 | 16 | 4 | 2 | 0 | 1 | Phone→dev pipeline never run end-to-end; 3 of 19 external skill entries have no usage evidence |
 | Infrastructure (30 %) | §5, §6 | 13 | 0 | 6 | 0 | 1 | Load 10K–100K not run (capacity); alert never reached a phone (Telegram token placeholder); no backup restore; Terraform plan preview off by owner decision |
 
 ---
@@ -87,7 +87,7 @@ Checks re-run for this audit, today:
 | D6 | ADRs | ✅ | `docs/adr/0001`–`0007` | — | no |
 | D7 | Automated verification loops | ✅ | CI on every PR: ruff, mypy, vulture, pytest, invariants, contract, tsc, eslint, vitest, Playwright, gitleaks, Trivy (82 successful `ci` runs). Required before merge | — | no |
 | D8 | GitHub Issue traceability | ◐ | About 200 issues, 0 without labels, 196 merged PRs with `Closes #n`, plus the `issue-policy.yml` check. **3 commits on `main` have no issue:** `2421dc5 Initial commit`, `e4dc30b chore: initialize repository` (11.12) and `cf37014 Add files via upload` (16.12, a GitHub web upload). They are left as they are: history is not rewritten and no issue is back-dated | Mention them openly at the defense | no |
-| D9 | External skills: ≥ 10 installed **and** used | ◐ | **Installed:** all 19 entries (pinned SHAs in `.claude/skills.lock.yaml`), verified today by `install-skills.sh`. **Used, with evidence:** 8 — office-hours, plan-ceo-review, plan-design-review, plan-eng-review, webapp-testing, frontend-design (`docs/agents/SKILLS_INVENTORY.md`), plus supply-chain-risk-auditor and terraform-style-guide (17.12, PR #426, `docs/qa/skills-evidence/`: 15 missing Terraform descriptions fixed; advisory coverage limited by network, stated). The other 11 have no usage evidence, and none is claimed | Use 2+ more on real tasks and link the PR each produced | partly |
+| D9 | External skills: ≥ 10 installed **and** used | ✅ | **Installed:** all 19 entries (pinned SHAs in `.claude/skills.lock.yaml`), verified 17.12 by `install-skills.sh`. **Used, with evidence: 16 of 19** (`docs/agents/SKILLS_INVENTORY.md`, `docs/qa/skills-evidence/`): office-hours, plan-ceo-review, plan-design-review, plan-eng-review, webapp-testing, frontend-design; supply-chain-risk-auditor, terraform-style-guide (#426); semgrep, differential-review, test-driven-development, otel-collector (#432 — differential-review of #393 found a real billing bug #429, fixed test-first in #430); otel-instrumentation, k6-load-test (#436); systematic-debugging (#451); gstack review (#453). No evidence, not claimed: qa, terraform-test, terraform-skill | — | yes |
 | D10 | Custom skills (3) | ✅ | `.claude/skills/zannote-invariants`, `zannote-contract-drift`, `zannote-redteam`. Invariants run in CI and locally; drift runs in CI | — | no |
 | D11 | Orchestrator: persisted state, conditional transitions | ✅ | `agents/orchestrator/` (`store.py` SQLite run/event tables, `graph.py` `next_node()`); ADR-0004; `agents/tests/test_orchestrator.py` covers every edge and resume after restart — **28 tests pass today** | — | no |
 | D12 | Orchestrator: retry, token and cost budgets | ✅ (unit level) | `graph.Budget`: 4 Dev↔QA iterations, 400k tokens, $3 per run. Escalation tested in `test_orchestrator.py` | Never exercised by a real run | no |
@@ -198,7 +198,6 @@ If the Claude plan or the bot token is not available, D14 stays 👥. No run is 
 **Partial:**
 - gstack reviews (done, but after V1);
 - issue traceability (3 early commits);
-- external skills (19 installed, 8 used);
 - DEV/PROD separation (shared node);
 - Terraform plan previews;
 - FinOps tables;
