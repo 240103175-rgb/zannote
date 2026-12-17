@@ -11,17 +11,25 @@ from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import SessionDep, UserDep, require_role
 from app.integrations.fetcher import is_adilet
-from app.models import Chunk, Role, Source, SourceKind, SourceStatus
+from app.models import Chunk, Role, Source, SourceFile, SourceKind, SourceStatus
 from app.schemas import ChunkOut, SourceList, SourceOut, SourceTextIn, SourceUrlIn
 from app.services.ingestion import parse_docx, parse_pdf, sha256_text
 from app.workers.queue import enqueue_ingest
 
 router = APIRouter(prefix="/v1/notebooks/{notebook_id}", tags=["sources"])
 MAX_UPLOAD = 20 * 1024 * 1024
+FILE_MIME = {
+    SourceKind.pdf: "application/pdf",
+    SourceKind.docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+}
 
 
-async def _create(request: Request, session: SessionDep, source: Source) -> SourceOut:
+async def _create(
+    request: Request, session: SessionDep, source: Source, original: SourceFile | None = None
+) -> SourceOut:
     session.add(source)
+    if original is not None:
+        session.add(original)
     try:
         await session.commit()
     except IntegrityError as exc:
@@ -108,13 +116,22 @@ async def upload_source_file(
     if len(text.strip()) < 20:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "no_extractable_text")
     source = Source(
+        id=uuid.uuid4(),
         notebook_id=notebook_id,
         kind=kind,
         title=title or file.filename or "Документ",
         raw_text=text,
         content_sha256=sha256_text(text),
     )
-    return await _create(request, session, source)
+    # the file as uploaded (#352): the studio shows the real PDF, exports can give it back
+    original = SourceFile(
+        source_id=source.id,
+        filename=(file.filename or "document")[:300],
+        mime=FILE_MIME[kind],
+        size=len(data),
+        data=data,
+    )
+    return await _create(request, session, source, original)
 
 
 @router.post(
@@ -162,3 +179,30 @@ async def get_chunk(
     if chunk is None or chunk.notebook_id != notebook_id:  # IDOR guard
         raise HTTPException(status.HTTP_404_NOT_FOUND, "chunk_not_found")
     return ChunkOut.model_validate(chunk)
+
+
+@router.get(
+    "/sources/{source_id}/file",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}, "description": "The uploaded file"}},
+    operation_id="getSourceFile",
+)
+async def get_source_file(
+    notebook_id: uuid.UUID, source_id: uuid.UUID, user: UserDep, session: SessionDep
+) -> Response:
+    """The original uploaded PDF/DOCX, for notebook members only (never cached publicly)."""
+    await require_role(session, notebook_id, user, Role.viewer)
+    source = await session.get(Source, source_id)
+    stored = await session.get(SourceFile, source_id)
+    if source is None or source.notebook_id != notebook_id or stored is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "file_not_found")
+    ext = "pdf" if stored.mime == "application/pdf" else "docx"
+    return Response(
+        stored.data,
+        media_type=stored.mime,
+        headers={
+            "Content-Disposition": f'inline; filename="document.{ext}"',
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )

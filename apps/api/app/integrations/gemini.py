@@ -117,12 +117,22 @@ REVIEW_SCHEMA: dict[str, Any] = {
         "confidence": {"type": "STRING", "enum": ["high", "medium", "low"]},
         "consequences": {"type": "STRING"},
         "needs_info": {"type": "STRING"},
+        # #352: other acceptable wordings, e.g. one more balanced for the chosen side
+        "alternatives": {"type": "ARRAY", "items": {"type": "STRING"}},
     },
     "required": ["verdict", "explanation", "quote", "suggestion"],
 }
 
 
 EXTRA_KEYS = ("severity", "category", "confidence", "consequences", "needs_info")
+ALT_SEP = "\n\u241e\n"  # record separator: alternatives travel in Judgement.extra as one string
+
+
+def _alternatives(raw: object) -> dict[str, str]:
+    if not isinstance(raw, list):
+        return {}
+    alts = [str(a).strip()[:1500] for a in raw if str(a).strip()][:3]
+    return {"alternatives": ALT_SEP.join(alts)} if alts else {}
 
 
 @dataclass(frozen=True)
@@ -342,7 +352,8 @@ class GeminiLLM:
             int(usage.get("candidatesTokenCount", 0)),
             model,
             str(out.get("suggestion", "")),
-            {k: str(out[k])[:1000] for k in EXTRA_KEYS if out.get(k)},
+            {k: str(out[k])[:1000] for k in EXTRA_KEYS if out.get(k)}
+            | _alternatives(out.get("alternatives")),
         )
 
 

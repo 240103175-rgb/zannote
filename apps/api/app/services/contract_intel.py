@@ -237,6 +237,14 @@ TOPICS: dict[str, tuple[Topic, ...]] = {"employment": _EMPLOYMENT}
 KK_LETTERS = re.compile(r"[әғқңөұүһі]", re.I)
 
 
+def language_of(text: str) -> str:
+    """ru / kk / mixed by the share of Kazakh-only letters among Cyrillic ones."""
+    kk = len(KK_LETTERS.findall(text))
+    cyr = len(re.findall(r"[а-яёәғқңөұүһі]", text, re.I)) or 1
+    share = kk / cyr
+    return "kk" if share > 0.04 else ("mixed" if share > 0.008 else "ru")
+
+
 def missing_topics(contract_type: str | None, text: str) -> list[Topic]:
     return [t for t in TOPICS.get(contract_type or "", ()) if not t.present.search(text)]
 

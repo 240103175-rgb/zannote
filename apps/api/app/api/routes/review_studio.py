@@ -29,16 +29,20 @@ from app.schemas import (
     EventOut,
     ReviewDetailOut,
     ReviewList,
+    ReviewOut,
     ReviewPatch,
+    ReviewStatsOut,
     VersionDetailOut,
     VersionIn,
     VersionList,
     VersionOut,
     VersionRename,
 )
+from app.services import contract_stats
 from app.services import review as svc
 from app.services import review_export as export
 from app.services import workspace as ws
+from app.workers.queue import enqueue_review
 
 router = APIRouter(prefix="/v1/notebooks/{notebook_id}/reviews/{review_id}", tags=["reviews"])
 mine = APIRouter(prefix="/v1/reviews", tags=["reviews"])
@@ -71,12 +75,32 @@ async def _limit(request: Request, user: AppUser, per_minute: int) -> None:
     await enforce(request.app.state.redis, f"studio:{user.id}", per_minute)
 
 
+ReviewView = Literal["active", "favorites", "archived", "trash"]
+
+
 @mine.get("", response_model=ReviewList, operation_id="listMyReviews")
 async def list_my_reviews(
-    user: UserDep, session: SessionDep, limit: Annotated[int, Query(ge=1, le=100)] = 50
+    user: UserDep,
+    session: SessionDep,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    view: Annotated[ReviewView, Query()] = "active",
+    q: Annotated[str | None, Query(max_length=200)] = None,
+    contract_type: Annotated[str | None, Query(max_length=24)] = None,
 ) -> ReviewList:
     """Contract reviews from every notebook the user belongs to (the contracts dashboard)."""
-    return ReviewList(items=await svc.list_my_reviews(session, user.id, limit))
+    return ReviewList(
+        items=await svc.list_my_reviews(
+            session, user.id, limit, view=view, q=q, contract_type=contract_type
+        )
+    )
+
+
+@mine.get("/stats", response_model=ReviewStatsOut, operation_id="getReviewStats")
+async def review_stats(
+    user: UserDep, session: SessionDep, days: Annotated[int, Query(ge=0, le=3650)] = 30
+) -> ReviewStatsOut:
+    """Analytics of the user's own reviews, counted from stored findings; days=0 is all time."""
+    return await contract_stats.stats(session, user.id, days)
 
 
 @router.patch("", response_model=ReviewDetailOut, operation_id="patchReview")
@@ -87,16 +111,25 @@ async def patch_review(
     user: UserDep,
     session: SessionDep,
 ) -> ReviewDetailOut:
-    """Correct the contract type the review detected."""
+    """Correct the contract type, rename, star or archive the review."""
     await require_role(session, notebook_id, user, Role.editor)
     review = await _review(session, notebook_id, review_id)
-    old = review.contract_type
-    review.contract_type, review.type_confidence, review.type_set_by_user = (
-        body.contract_type,
-        "high",
-        True,
-    )
-    ws.record(session, review.id, user.id, "type", None, old=old, new=body.contract_type)
+    if body.contract_type is not None and body.contract_type != review.contract_type:
+        old = review.contract_type
+        review.contract_type, review.type_confidence, review.type_set_by_user = (
+            body.contract_type,
+            "high",
+            True,
+        )
+        ws.record(session, review.id, user.id, "type", None, old=old, new=body.contract_type)
+    if body.title is not None:
+        review.title = body.title.strip() or None
+        ws.record(session, review.id, user.id, "rename", None, new=review.title)
+    if body.favorite is not None:
+        review.favorite = body.favorite
+    if body.archived is not None:
+        review.archived_at = datetime.now(UTC) if body.archived else None
+        ws.record(session, review.id, user.id, "archive", None, new=body.archived)
     await session.commit()
     await session.refresh(review)
     return await svc.render_review(session, review)
@@ -132,6 +165,23 @@ async def get_draft(
     review = await _review(session, notebook_id, review_id)
     original = await ws.original_text(session, review)
     return DraftOut(original=original, draft=await ws.current_draft(session, review))
+
+
+async def _report_extras(
+    session: SessionDep, review: ContractReview, include: list[ReportPart] | None
+) -> export.ReportExtras:
+    inc = frozenset(include or export.REPORT_PARTS)
+    comments = [
+        (name, c.quote[:80] if c.quote else "", c.body)
+        for c, name in await ws.comments(session, review.id)
+        if "comments" in inc
+    ]
+    history = [
+        (e.created_at.strftime("%Y-%m-%d %H:%M"), name or "—", e.action)
+        for e, name in await ws.events(session, review.id, 200)
+        if "history" in inc
+    ]
+    return export.ReportExtras(inc, comments, history)
 
 
 def _version_out(v: ReviewVersion) -> VersionOut:
@@ -372,10 +422,82 @@ async def list_events(
     )
 
 
-ExportFormat = Literal["docx", "report", "csv"]
+@router.post("/cancel", response_model=ReviewOut, operation_id="cancelReview")
+async def cancel_review(
+    notebook_id: uuid.UUID, review_id: uuid.UUID, user: UserDep, session: SessionDep
+) -> ReviewOut:
+    """Stop a queued or running review; what it stored so far stays, the quota unit returns."""
+    await require_role(session, notebook_id, user, Role.editor)
+    review = await _review(session, notebook_id, review_id)
+    await svc.cancel_review(session, review)
+    ws.record(session, review.id, user.id, "cancel", None)
+    await session.commit()
+    await session.refresh(review)
+    return await svc.render_review(session, review)
+
+
+@router.post(
+    "/reanalyze", response_model=ReviewOut, status_code=202, operation_id="reanalyzeReview"
+)
+async def reanalyze(
+    notebook_id: uuid.UUID,
+    review_id: uuid.UUID,
+    request: Request,
+    user: UserDep,
+    session: SessionDep,
+    settings: SettingsDep,
+) -> ReviewOut:
+    """Run the same contract again with the same mode, side and focus (a new review)."""
+    await require_role(session, notebook_id, user, Role.editor)
+    await enforce(
+        request.app.state.redis, f"review:{user.id}", max(1, settings.rate_limit_per_minute // 6)
+    )
+    old = await _review(session, notebook_id, review_id)
+    new = await svc.start_review(
+        session,
+        notebook_id=notebook_id,
+        user_id=user.id,
+        source_id=old.source_id,
+        mode=old.mode,
+        perspective=old.perspective,
+        focus=old.focus,
+        contract_type=old.contract_type if old.type_set_by_user else None,
+    )
+    await enqueue_review(request.app, new.id)
+    return await svc.render_review(session, new)
+
+
+@router.delete("", status_code=204, operation_id="deleteReview")
+async def delete_review(
+    notebook_id: uuid.UUID, review_id: uuid.UUID, user: UserDep, session: SessionDep
+) -> Response:
+    """Move the review to the trash; the contract file and the notebook stay."""
+    await require_role(session, notebook_id, user, Role.editor)
+    review = await _review(session, notebook_id, review_id)
+    review.deleted_at = datetime.now(UTC)
+    ws.record(session, review.id, user.id, "delete", None)
+    await session.commit()
+    return Response(status_code=204)
+
+
+@router.post("/restore", response_model=ReviewOut, operation_id="restoreReview")
+async def restore_review(
+    notebook_id: uuid.UUID, review_id: uuid.UUID, user: UserDep, session: SessionDep
+) -> ReviewOut:
+    await require_role(session, notebook_id, user, Role.editor)
+    review = await _review(session, notebook_id, review_id)
+    review.deleted_at = None
+    ws.record(session, review.id, user.id, "restore_review", None)
+    await session.commit()
+    await session.refresh(review)
+    return await svc.render_review(session, review)
+
+
+ExportFormat = Literal["docx", "report", "csv", "xlsx"]
+ReportPart = Literal["summary", "findings", "suggestions", "citations", "comments", "history"]
 EXPORT_RESPONSES: dict[int | str, dict[str, object]] = {
     200: {
-        "content": {export.DOCX_MIME: {}, "text/csv": {}},
+        "content": {export.DOCX_MIME: {}, "text/csv": {}, export.XLSX_MIME: {}},
         "description": "The file to download",
     }
 }
@@ -393,9 +515,11 @@ async def export_review(
     settings: SettingsDep,
     format: Annotated[ExportFormat, Query()] = "docx",
     version: Annotated[int | None, Query(ge=1)] = None,
+    include: Annotated[list[ReportPart] | None, Query()] = None,
 ) -> Response:
-    """docx — the corrected contract (current draft or a version); report — the review report;
-    csv — the findings table."""
+    """docx — the corrected contract (current draft or a version), with no comments or
+    analysis in it; report — the review report with the parts in `include` (all by default);
+    csv / xlsx — the findings table."""
     await require_role(session, notebook_id, user, Role.viewer)
     await _limit(request, user, max(1, settings.rate_limit_per_minute // 3))
     review = await _review(session, notebook_id, review_id)
@@ -403,8 +527,12 @@ async def export_review(
     if format == "csv":
         data, mime = export.findings_csv(detail), export.CSV_MIME
         fname = export.filename(detail.source_title, "findings", "csv")
+    elif format == "xlsx":
+        data, mime = export.findings_xlsx(detail), export.XLSX_MIME
+        fname = export.filename(detail.source_title, "findings", "xlsx")
     elif format == "report":
-        data, mime = export.report_docx(detail), export.DOCX_MIME
+        extras = await _report_extras(session, review, include)
+        data, mime = export.report_docx(detail, extras), export.DOCX_MIME
         fname = export.filename(detail.source_title, "report", "docx")
     else:
         if version is not None:
