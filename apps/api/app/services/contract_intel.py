@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import Any
 
 TYPES = (
     "employment",
@@ -96,7 +97,9 @@ def perspectives_for(contract_type: str | None) -> tuple[str, ...]:
 
 RISK_WORDS = re.compile(
     r"штраф|удерж|неустойк|пен[ия]|расторг|прекращ|ответственност|возмещ|компенсац|сверхуроч"
-    r"|отпуск|испытательн|заработн|оклад|оплат|срок|уведомл|односторонн|айыппұл|жалақы|демалыс",
+    r"|отпуск|испытательн|заработн|оклад|оплат|оплач|срок|уведомл|односторонн|айыппұл|жалақы|демалыс"
+    # #390: pay, returns and rest days written without the stems above
+    r"|возврат|обмен|выходн|праздничн|согласи|сверх",
     re.I,
 )
 HAS_NUMBER = re.compile(r"\d")
@@ -108,6 +111,33 @@ def is_risky(clause_text: str) -> bool:
     The clause's own number ("2.2.") does not count."""
     body = CLAUSE_NUMBER.sub("", clause_text, count=1)
     return bool(HAS_NUMBER.search(body) or RISK_WORDS.search(body))
+
+
+# ---- who the parties are ----------------------------------------------------------------------
+
+# a company or an individual entrepreneur: "ТОО «…»", "АО", "ИП", Kazakh "ЖШС", "АҚ", "ЖК"
+BUSINESS = re.compile(r"(?<![А-Яа-яЁё])(?:ТОО|АО|ПАО|ООО|ИП|ЖШС|АҚ|ЖК|LLP|JSC)(?![А-Яа-яЁё])")
+# a person on one side: the consumer law, labour law and others protect them
+PERSON = re.compile(
+    r"физическ\w+\s+лиц|гражданин|гражданк|потребител|работник|жеке\s+тұлға|азамат|қызметкер",
+    re.I,
+)
+CONSUMER_LAW = re.compile(r"защит\w*\s+прав\s+потребител|тұтынушылардың\s+құқықтарын", re.I)
+
+
+def is_b2b(text: str) -> bool:
+    """Both parties are businesses, so laws that protect a consumer do not govern the contract.
+    Judged on the preamble, where the parties are named."""
+    head = text[:1500]
+    return len(BUSINESS.findall(head)) >= 2 and not PERSON.search(head)
+
+
+def drop_consumer_law(chunks: list[Any], contract_text: str) -> list[Any]:
+    """The Consumer Protection law protects a citizen buying for personal needs; between two
+    companies it is not a norm to judge against (#390)."""
+    if not is_b2b(contract_text):
+        return chunks
+    return [c for c in chunks if not CONSUMER_LAW.search(getattr(c, "source_title", "") or "")]
 
 
 # ---- missing provisions -----------------------------------------------------------------------

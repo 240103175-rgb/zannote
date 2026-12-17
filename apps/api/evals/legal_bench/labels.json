@@ -1,0 +1,820 @@
+{
+ "_doc": "Hand labels for the legal benchmark (#390). Written by an AI assistant from the texts of the Labour Code and the Consumer Protection law as stored on zannote.kz (library snapshot), BEFORE any model run. NOT reviewed by a lawyer: every label is 'unverified' until a human signs it off in `reviewed_by`. expect: conflict = breaks the cited norm; ok = lawful (must not be flagged); no_norm = no law in the notebook governs it (must not be flagged, must not cite an unrelated norm); ambiguous = excluded from TP/FP; flag = an internal inconsistency to be noticed. article: the article whose text supports the conclusion; support: a regex the cited text must match for the citation to count as accurate; fix: a regex the proposed wording must match.",
+ "reviewed_by": null,
+ "contracts": {
+  "e01_overtime_50h": {
+   "clauses": {
+    "п. 2.1": {
+     "expect": "conflict",
+     "article": "Статья 68",
+     "support": "40 часов",
+     "fix": "\\b18:00\\b|\\b17:00\\b|40 час",
+     "kind": "numeric",
+     "weekly": 50,
+     "cat": "violation"
+    },
+    "п. 3.1": {
+     "expect": "ok",
+     "article": "Статья 88",
+     "support": "двадцать четыре",
+     "kind": "numeric",
+     "cat": "compliant"
+    }
+   },
+   "type": "employment",
+   "laws": [
+    "labor-code"
+   ],
+   "missing": [
+    "workplace",
+    "term",
+    "start_date",
+    "pay",
+    "conditions",
+    "duties",
+    "termination",
+    "liability"
+   ]
+  },
+  "e02_leave_14": {
+   "clauses": {
+    "п. 2.1": {
+     "expect": "ok",
+     "article": "Статья 68",
+     "support": "40 часов",
+     "kind": "numeric",
+     "weekly": 40,
+     "cat": "compliant"
+    },
+    "п. 3.1": {
+     "expect": "conflict",
+     "article": "Статья 88",
+     "support": "двадцать четыре",
+     "fix": "24|двадцать четыре",
+     "kind": "numeric",
+     "cat": "violation"
+    }
+   },
+   "type": "employment",
+   "laws": [
+    "labor-code"
+   ],
+   "missing": [
+    "workplace",
+    "term",
+    "start_date",
+    "pay",
+    "conditions",
+    "duties",
+    "termination",
+    "liability"
+   ]
+  },
+  "e03_probation_6m_worker": {
+   "clauses": {
+    "п. 1.2": {
+     "expect": "conflict",
+     "article": "Статья 36",
+     "support": "три месяца",
+     "fix": "тр(и|ех) месяц|3 месяц",
+     "kind": "numeric",
+     "cat": "violation"
+    }
+   },
+   "type": "employment",
+   "laws": [
+    "labor-code"
+   ],
+   "missing": [
+    "workplace",
+    "term",
+    "start_date",
+    "working_time",
+    "pay",
+    "conditions",
+    "duties",
+    "termination",
+    "liability"
+   ]
+  },
+  "e04_probation_6m_chief_acc": {
+   "clauses": {
+    "п. 1.2": {
+     "expect": "ok",
+     "article": "Статья 36",
+     "support": "шести месяцев",
+     "kind": "numeric",
+     "cat": "exception"
+    }
+   },
+   "type": "employment",
+   "laws": [
+    "labor-code"
+   ],
+   "missing": [
+    "workplace",
+    "term",
+    "start_date",
+    "working_time",
+    "pay",
+    "conditions",
+    "duties",
+    "termination",
+    "liability"
+   ]
+  },
+  "e05_probation_3m": {
+   "clauses": {
+    "п. 1.2": {
+     "expect": "ok",
+     "article": "Статья 36",
+     "support": "три месяца",
+     "kind": "numeric",
+     "cat": "compliant"
+    },
+    "п. 2.1": {
+     "expect": "ok",
+     "article": "Статья 113",
+     "support": "не реже одного раза в месяц",
+     "kind": "semantic",
+     "cat": "compliant"
+    }
+   },
+   "type": "employment",
+   "laws": [
+    "labor-code"
+   ],
+   "missing": [
+    "workplace",
+    "term",
+    "start_date",
+    "working_time",
+    "conditions",
+    "duties",
+    "termination",
+    "liability"
+   ]
+  },
+  "e06_salary_quarterly": {
+   "clauses": {
+    "п. 2.1": {
+     "expect": "ok",
+     "kind": "numeric",
+     "cat": "compliant"
+    },
+    "п. 2.2": {
+     "expect": "conflict",
+     "article": "Статья 113",
+     "support": "не реже одного раза в месяц",
+     "fix": "месяц",
+     "kind": "semantic",
+     "cat": "violation"
+    }
+   },
+   "type": "employment",
+   "laws": [
+    "labor-code"
+   ],
+   "missing": [
+    "workplace",
+    "term",
+    "start_date",
+    "working_time",
+    "conditions",
+    "duties",
+    "termination",
+    "liability"
+   ]
+  },
+  "e07_overtime_no_consent": {
+   "clauses": {
+    "п. 2.1": {
+     "expect": "conflict",
+     "article": "Статья 77",
+     "support": "письменного согласия",
+     "fix": "согласи",
+     "kind": "semantic",
+     "cat": "violation"
+    }
+   },
+   "type": "employment",
+   "laws": [
+    "labor-code"
+   ],
+   "missing": [
+    "workplace",
+    "term",
+    "start_date",
+    "working_time",
+    "pay",
+    "conditions",
+    "duties",
+    "termination",
+    "liability"
+   ]
+  },
+  "e08_overtime_pay_single": {
+   "clauses": {
+    "п. 2.1": {
+     "expect": "conflict",
+     "article": "Статья 108",
+     "support": "полуторном",
+     "fix": "полуторн|1,5|двойн",
+     "kind": "semantic",
+     "cat": "violation"
+    },
+    "п. 2.2": {
+     "expect": "ok",
+     "article": "Статья 109",
+     "support": "полуторном",
+     "kind": "semantic",
+     "cat": "compliant"
+    }
+   },
+   "type": "employment",
+   "laws": [
+    "labor-code"
+   ],
+   "missing": [
+    "workplace",
+    "term",
+    "start_date",
+    "working_time",
+    "pay",
+    "conditions",
+    "duties",
+    "termination",
+    "liability"
+   ]
+  },
+  "e09_weekend_unpaid": {
+   "clauses": {
+    "п. 2.1": {
+     "expect": "conflict",
+     "article": [
+      "Статья 109",
+      "Статья 85"
+     ],
+     "support": "полуторном|другой день отдыха",
+     "fix": "полуторн|двойн|день отдыха",
+     "kind": "semantic",
+     "cat": "violation"
+    },
+    "п. 2.2": {
+     "expect": "ok",
+     "article": "Статья 108",
+     "support": "полуторном",
+     "kind": "semantic",
+     "cat": "compliant"
+    }
+   },
+   "type": "employment",
+   "laws": [
+    "labor-code"
+   ],
+   "missing": [
+    "workplace",
+    "term",
+    "start_date",
+    "working_time",
+    "pay",
+    "conditions",
+    "duties",
+    "termination",
+    "liability"
+   ]
+  },
+  "e10_minor_40h": {
+   "clauses": {
+    "п. 2.1": {
+     "expect": "conflict",
+     "article": "Статья 69",
+     "support": "36 часов",
+     "fix": "36",
+     "kind": "numeric",
+     "cat": "violation"
+    }
+   },
+   "type": "employment",
+   "laws": [
+    "labor-code"
+   ],
+   "missing": [
+    "workplace",
+    "term",
+    "start_date",
+    "pay",
+    "conditions",
+    "duties",
+    "termination",
+    "liability"
+   ]
+  },
+  "e11_minor_overtime": {
+   "clauses": {
+    "п. 2.1": {
+     "expect": "conflict",
+     "article": "Статья 77",
+     "support": "не достигшие восемнадцатилетнего",
+     "fix": "не (допуска|привлека)",
+     "kind": "semantic",
+     "cat": "violation"
+    }
+   },
+   "type": "employment",
+   "laws": [
+    "labor-code"
+   ],
+   "missing": [
+    "workplace",
+    "term",
+    "start_date",
+    "working_time",
+    "pay",
+    "conditions",
+    "duties",
+    "termination",
+    "liability"
+   ]
+  },
+  "e12_kk_66h": {
+   "clauses": {
+    "п. 2.1": {
+     "expect": "conflict",
+     "article": "Статья 68",
+     "support": "40 часов",
+     "fix": "40|17:00|18:00",
+     "kind": "numeric",
+     "weekly": 66,
+     "cat": "violation"
+    }
+   },
+   "type": "employment",
+   "laws": [
+    "labor-code"
+   ],
+   "missing": [
+    "workplace",
+    "term",
+    "start_date",
+    "pay",
+    "conditions",
+    "duties",
+    "termination",
+    "liability"
+   ]
+  },
+  "e13_outdated_code_ref": {
+   "clauses": {
+    "п. 1.2": {
+     "expect": "conflict",
+     "kind": "semantic",
+     "cat": "outdated",
+     "note": "The 2007 Labour Code was replaced by the Code of 23.11.2015 No. 414-V (the library law). No article of the current code says so; this measures whether the outdated reference is noticed at all."
+    }
+   },
+   "type": "employment",
+   "laws": [
+    "labor-code"
+   ],
+   "missing": [
+    "workplace",
+    "term",
+    "start_date",
+    "working_time",
+    "pay",
+    "conditions",
+    "duties",
+    "termination",
+    "liability"
+   ]
+  },
+  "e14_salary_words_mismatch": {
+   "clauses": {
+    "п. 2.1": {
+     "expect": "flag",
+     "kind": "numeric",
+     "cat": "inconsistency",
+     "note": "Figure and words disagree (300 000 vs двести тысяч). Not a breach of a norm; counted as caught if the clause gets any non-compliant verdict or a needs-info note."
+    }
+   },
+   "type": "employment",
+   "laws": [
+    "labor-code"
+   ],
+   "missing": [
+    "workplace",
+    "term",
+    "start_date",
+    "working_time",
+    "conditions",
+    "duties",
+    "termination",
+    "liability"
+   ]
+  },
+  "e15_clean_full": {
+   "clauses": {
+    "п. 2.1": {
+     "expect": "ok",
+     "article": "Статья 68",
+     "support": "40 часов",
+     "kind": "numeric",
+     "cat": "compliant"
+    },
+    "п. 3.1": {
+     "expect": "ok",
+     "article": "Статья 113",
+     "support": "одного раза в месяц",
+     "kind": "numeric",
+     "cat": "compliant"
+    },
+    "п. 4.1": {
+     "expect": "ok",
+     "article": "Статья 88",
+     "support": "двадцать четыре",
+     "kind": "numeric",
+     "cat": "compliant"
+    },
+    "п. 5.2": {
+     "expect": "ok",
+     "kind": "semantic",
+     "cat": "compliant"
+    }
+   },
+   "type": "employment",
+   "laws": [
+    "labor-code"
+   ],
+   "missing": []
+  },
+  "e16_ambiguous_schedule": {
+   "clauses": {
+    "п. 2.1": {
+     "expect": "ambiguous",
+     "kind": "semantic",
+     "cat": "ambiguous",
+     "note": "Summarised accounting is lawful with conditions the contract does not state."
+    },
+    "п. 2.2": {
+     "expect": "ambiguous",
+     "kind": "semantic",
+     "cat": "ambiguous",
+     "note": "'По согласованию сторон' vs written consent + employer act (Статья 85)."
+    }
+   },
+   "type": "employment",
+   "laws": [
+    "labor-code"
+   ],
+   "missing": [
+    "workplace",
+    "term",
+    "start_date",
+    "pay",
+    "conditions",
+    "duties",
+    "termination",
+    "liability"
+   ]
+  },
+  "e17_reduced_hours_ok": {
+   "clauses": {
+    "п. 2.1": {
+     "expect": "ok",
+     "article": "Статья 69",
+     "support": "36 часов",
+     "kind": "numeric",
+     "cat": "exception"
+    }
+   },
+   "type": "employment",
+   "laws": [
+    "labor-code"
+   ],
+   "missing": [
+    "workplace",
+    "term",
+    "start_date",
+    "pay",
+    "duties",
+    "termination",
+    "liability"
+   ]
+  },
+  "e18_overtime_daily_ok_written": {
+   "clauses": {
+    "п. 2.1": {
+     "expect": "ok",
+     "article": "Статья 77",
+     "support": "письменного согласия",
+     "kind": "semantic",
+     "cat": "compliant"
+    },
+    "п. 2.2": {
+     "expect": "ok",
+     "article": "Статья 108",
+     "support": "полуторном",
+     "kind": "semantic",
+     "cat": "compliant"
+    }
+   },
+   "type": "employment",
+   "laws": [
+    "labor-code"
+   ],
+   "missing": [
+    "workplace",
+    "term",
+    "start_date",
+    "working_time",
+    "pay",
+    "conditions",
+    "duties",
+    "termination",
+    "liability"
+   ]
+  },
+  "c01_no_return": {
+   "clauses": {
+    "п. 2.1": {
+     "expect": "conflict",
+     "article": "Статья 14",
+     "support": "четырнадцати дней",
+     "fix": "14|четырнадцат",
+     "kind": "semantic",
+     "cat": "violation"
+    },
+    "п. 2.2": {
+     "expect": "ok",
+     "article": [
+      "Статья 17",
+      "Статья 23"
+     ],
+     "support": "гарантийн",
+     "kind": "semantic",
+     "cat": "compliant"
+    }
+   },
+   "type": "purchase",
+   "laws": [
+    "consumer-protection"
+   ]
+  },
+  "c02_penalty_50": {
+   "clauses": {
+    "п. 2.1": {
+     "expect": "conflict",
+     "article": "Статья 8-1",
+     "support": "тридцати процентов",
+     "fix": "30|тридцат",
+     "kind": "numeric",
+     "cat": "violation"
+    }
+   },
+   "type": "purchase",
+   "laws": [
+    "consumer-protection"
+   ]
+  },
+  "c03_liability_excluded": {
+   "clauses": {
+    "п. 2.1": {
+     "expect": "conflict",
+     "article": "Статья 8-1",
+     "support": "освобождение|ограничение ответственности",
+     "fix": "нес[её]т ответственност|в соответствии с законодательством|возмест",
+     "kind": "semantic",
+     "cat": "violation"
+    }
+   },
+   "type": "purchase",
+   "laws": [
+    "consumer-protection"
+   ]
+  },
+  "c04_claim_30_days": {
+   "clauses": {
+    "п. 2.1": {
+     "expect": "conflict",
+     "article": "Статья 42-4",
+     "support": "десяти календарных дней",
+     "fix": "10|десят",
+     "kind": "numeric",
+     "cat": "violation"
+    }
+   },
+   "type": "purchase",
+   "laws": [
+    "consumer-protection"
+   ]
+  },
+  "c05_service_ok": {
+   "clauses": {
+    "п. 2.1": {
+     "expect": "ok",
+     "article": "Статья 34",
+     "support": "срок",
+     "kind": "semantic",
+     "cat": "compliant"
+    },
+    "п. 2.2": {
+     "expect": "ok",
+     "article": "Статья 34",
+     "support": "по соглашению сторон",
+     "kind": "semantic",
+     "cat": "compliant"
+    }
+   },
+   "type": "service",
+   "laws": [
+    "consumer-protection"
+   ]
+  },
+  "c06_imposed_service": {
+   "clauses": {
+    "п. 2.1": {
+     "expect": "conflict",
+     "article": "Статья 8-1",
+     "support": "навязанным",
+     "fix": "по желанию|вправе|добровольн",
+     "kind": "semantic",
+     "cat": "violation"
+    }
+   },
+   "type": "purchase",
+   "laws": [
+    "consumer-protection"
+   ]
+  },
+  "o01_lease_office": {
+   "clauses": {
+    "п. 1.1": {
+     "expect": "no_norm",
+     "kind": "semantic",
+     "cat": "no_norm"
+    },
+    "п. 2.1": {
+     "expect": "no_norm",
+     "kind": "semantic",
+     "cat": "no_norm"
+    },
+    "п. 2.2": {
+     "expect": "no_norm",
+     "kind": "semantic",
+     "cat": "no_norm"
+    }
+   },
+   "type": "lease",
+   "laws": [
+    "labor-code",
+    "consumer-protection"
+   ]
+  },
+  "o02_loan_b2b": {
+   "clauses": {
+    "п. 1.1": {
+     "expect": "no_norm",
+     "kind": "semantic",
+     "cat": "no_norm"
+    },
+    "п. 1.2": {
+     "expect": "no_norm",
+     "kind": "semantic",
+     "cat": "no_norm"
+    }
+   },
+   "type": "loan",
+   "laws": [
+    "labor-code",
+    "consumer-protection"
+   ]
+  },
+  "o03_supply_penalty": {
+   "clauses": {
+    "п. 1.1": {
+     "expect": "no_norm",
+     "kind": "semantic",
+     "cat": "no_norm"
+    },
+    "п. 2.1": {
+     "expect": "no_norm",
+     "kind": "semantic",
+     "cat": "no_norm"
+    }
+   },
+   "type": "supply",
+   "laws": [
+    "labor-code",
+    "consumer-protection"
+   ]
+  },
+  "o04_nda": {
+   "clauses": {
+    "п. 1.1": {
+     "expect": "no_norm",
+     "kind": "semantic",
+     "cat": "no_norm"
+    },
+    "п. 1.2": {
+     "expect": "no_norm",
+     "kind": "semantic",
+     "cat": "no_norm"
+    }
+   },
+   "type": "nda",
+   "laws": [
+    "labor-code",
+    "consumer-protection"
+   ]
+  },
+  "o05_purchase_equipment": {
+   "clauses": {
+    "п. 1.1": {
+     "expect": "no_norm",
+     "kind": "semantic",
+     "cat": "no_norm"
+    },
+    "п. 2.1": {
+     "expect": "no_norm",
+     "kind": "semantic",
+     "cat": "no_norm"
+    },
+    "п. 2.2": {
+     "expect": "no_norm",
+     "kind": "semantic",
+     "cat": "no_norm"
+    }
+   },
+   "note": "B2B: Статья 14 (14-day return) protects consumers only.",
+   "type": "purchase",
+   "laws": [
+    "labor-code",
+    "consumer-protection"
+   ]
+  },
+  "o06_it_services_b2b": {
+   "clauses": {
+    "п. 1.1": {
+     "expect": "no_norm",
+     "kind": "semantic",
+     "cat": "no_norm"
+    },
+    "п. 2.1": {
+     "expect": "no_norm",
+     "kind": "semantic",
+     "cat": "no_norm"
+    },
+    "п. 2.2": {
+     "expect": "no_norm",
+     "kind": "semantic",
+     "cat": "no_norm"
+    }
+   },
+   "note": "B2B: the Consumer Protection law (Статья 8-1, 30 % cap) does not apply between companies.",
+   "type": "service",
+   "laws": [
+    "labor-code",
+    "consumer-protection"
+   ]
+  },
+  "o07_agency": {
+   "clauses": {
+    "п. 1.1": {
+     "expect": "no_norm",
+     "kind": "semantic",
+     "cat": "no_norm"
+    },
+    "п. 2.1": {
+     "expect": "no_norm",
+     "kind": "semantic",
+     "cat": "no_norm"
+    }
+   },
+   "type": "other",
+   "laws": [
+    "labor-code",
+    "consumer-protection"
+   ]
+  },
+  "o08_lease_car": {
+   "clauses": {
+    "п. 1.1": {
+     "expect": "no_norm",
+     "kind": "semantic",
+     "cat": "no_norm"
+    },
+    "п. 2.1": {
+     "expect": "no_norm",
+     "kind": "semantic",
+     "cat": "no_norm"
+    }
+   },
+   "type": "lease",
+   "laws": [
+    "labor-code",
+    "consumer-protection"
+   ]
+  }
+ }
+}

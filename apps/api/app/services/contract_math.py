@@ -95,6 +95,17 @@ def _num(x: float) -> str:
     return str(int(x)) if float(x).is_integer() else f"{x:g}"
 
 
+# Kazakh numbers a break is written with (#390): "түскі үзіліс бір сағат", "жарты сағат"
+KK_BREAK = {"бір": 1, "екі": 2, "үш": 3, "он": 10, "жиырма": 20, "отыз": 30, "қырық": 40, "елу": 50}
+
+
+def _kk_number(words: list[str]) -> tuple[int, int] | None:
+    w = words[0].lower() if words else ""
+    if w == "жарты" and len(words) > 1 and words[1].lower().startswith("сағ"):
+        return 30, 0  # half an hour: minutes, and "сағат" must not multiply it
+    return (KK_BREAK[w], 1) if w in KK_BREAK else None
+
+
 def _break_minutes(text: str) -> int:
     """Minutes of the first break the text mentions; 0 when there is none."""
     m = BREAK_RX.search(text)
@@ -103,7 +114,10 @@ def _break_minutes(text: str) -> int:
     window = text[m.end() : m.end() + 90]
     words = [w.group() for w in WORD.finditer(window)]
     for i in range(len(words)):
-        num = parse_number(words[i:])
+        kk = _kk_number(words[i:])
+        if kk is not None and kk[1] == 0:
+            return kk[0]
+        num = parse_number(words[i:]) or kk
         if num is None:
             # "час" alone after the break word: one hour
             if words[i].lower().startswith("час"):

@@ -335,3 +335,41 @@ async def test_finding_decisions_and_notes_persist(client: Any) -> None:
     wrong_review = f"/v1/notebooks/{nb}/reviews/{uuid.uuid4()}/findings/{f['id']}"
     r = await client.patch(wrong_review, json={"decision": "dismissed"}, headers=h)
     assert r.status_code == 404 and r.json()["detail"] == "finding_not_found"
+
+
+CONSUMER_LAW = """Глава 6. Защита прав потребителей
+Статья 42-4. Обращение потребителя к продавцу
+2. Срок рассмотрения претензии потребителя не может превышать 10 дней.
+"""
+
+
+async def _claim_review(client: Any, h: dict[str, str], parties: str) -> dict[str, Any]:
+    nb = (await client.post("/v1/notebooks", json={"title": "Претензии"}, headers=h)).json()["id"]
+    await client.post(
+        f"/v1/notebooks/{nb}/sources/text",
+        json={"title": "Закон «О защите прав потребителей»", "text": CONSUMER_LAW},
+        headers=h,
+    )
+    text = (
+        f"ДОГОВОР КУПЛИ-ПРОДАЖИ № 4\n{parties} заключили настоящий договор.\n"
+        "2. Претензии\n2.1. Срок рассмотрения претензии покупателя составляет 30 дней.\n"
+    )
+    src = await client.post(
+        f"/v1/notebooks/{nb}/sources/text", json={"title": "Договор", "text": text}, headers=h
+    )
+    r = await client.post(
+        f"/v1/notebooks/{nb}/reviews", json={"source_id": src.json()["id"]}, headers=h
+    )
+    return dict(r.json())
+
+
+async def test_consumer_law_judges_a_consumer_contract_only(client: Any) -> None:
+    """#390: the benchmark caught the consumer law applied between two companies."""
+    h = await login(client)
+    b2c = await _claim_review(client, h, "ИП «Бета» (Продавец) и физическое лицо (Покупатель)")
+    clause = next(f for f in b2c["findings"] if f["kind"] == "clause")
+    assert clause["verdict"] == "conflict"
+    b2b = await _claim_review(client, h, "ТОО «Гамма» (Продавец) и ТОО «Дельта» (Покупатель)")
+    clause = next(f for f in b2b["findings"] if f["kind"] == "clause")
+    assert clause["verdict"] != "conflict"
+    assert not [c for s in clause["explanation"] for c in s["citations"]]
