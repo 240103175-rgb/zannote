@@ -15,7 +15,7 @@ Architecture overview: ![app](diagrams/1-application.png)
 | LLM-graded legal benchmark | `docs/qa/legal-bench/` | Offline grading of 56 clauses; expert review sheet prepared (`EXPERT_REVIEW.csv`), **expert scores not yet filled** |
 | Mom Test interviews | `docs/product/cusdev-log.md` | **0 / 15 recorded.** Not done yet |
 | Kill criteria (set before interviews) | `cusdev-synthesis.md` | Thresholds set (e.g. 0 LOIs after 30 contacts → kill H3); no results yet |
-| Anti-wrapper side-by-side | `anti-wrapper.md` | Template only, not run |
+| Anti-wrapper / kill-the-prompt | `anti-wrapper.md` | **Workflow comparison done** (17.12): 12 steps of the contract review job, each mapped to implemented code, a test and a screenshot. Steps 6–12 (decisions with undo, comments, versions, comparison, exports, team access, quotas) are state that a chat window does not keep. **The chatbot side-by-side is not run** (it needs interview questions and an LLM budget) |
 | Benchmark vs the Әділет bot | `benchmark-vs-adilet.md` | Template only, not run |
 | Fake door / checkout intent | Polar checkout | Owner tested the **sandbox** checkout by hand; no real visitors or payments |
 | Cold outreach | `outreach.md` | Not sent yet |
