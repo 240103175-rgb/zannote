@@ -388,27 +388,32 @@
 }
 .barTop { display: grid; gap: 6px; }
 .barNav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.barPos { font-size: var(--t-sm); font-weight: 600; margin-right: auto; order: -1; flex: 1 1 100%; }
+.barPos { font-size: var(--t-sm); font-weight: 600; white-space: nowrap; }
+.barNav > [data-testid="bar-source"] { margin-left: auto; }
 .barBtn {
   border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 8px;
-  padding: 4px 9px; font: inherit; font-size: var(--t-sm); cursor: pointer; min-height: 30px;
+  padding: 4px 10px; min-width: 32px; font: inherit; font-size: var(--t-sm); cursor: pointer; min-height: 30px;
 }
 .barBtn:hover { border-color: var(--sky); background: var(--sky-soft); }
 .barBtn:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
 .barStats { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--t-xs, 12px); color: var(--muted); }
 .barTrack { flex: 1 1 60px; min-width: 60px; height: 4px; border-radius: 999px; background: var(--track, var(--line)); overflow: hidden; }
 .barTrack i { display: block; height: 100%; background: var(--seal); }
-.barAuto { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
-.barMore { position: relative; }
+.barAuto { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap; }
+.reviewBar .decide { gap: 5px; }
+.reviewBar .decideBtn { padding: 5px 9px; font-size: 0.82rem; min-height: 32px; }
 .barMore > summary {
   list-style: none; cursor: pointer; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; min-height: 30px;
   display: inline-flex; align-items: center;
 }
 .barMore > summary::-webkit-details-marker { display: none; }
 .barMore > summary:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
+/* opens inside the bar (a popup would be clipped by the scrolling panel) */
+.barMore[open] { flex-basis: 100%; display: grid; gap: 4px; }
+.barMore[open] > summary { justify-self: start; }
 .barMenu {
-  position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 5; display: grid; min-width: 200px; padding: 4px;
-  background: var(--sheet); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px rgb(0 0 0 / 0.18);
+  display: flex; flex-wrap: wrap; gap: 2px; padding: 4px;
+  background: var(--canvas); border: 1px solid var(--line); border-radius: 10px;
 }
 .barMenu button { text-align: left; border: 0; background: transparent; color: var(--ink); padding: 8px 10px; border-radius: 6px; font: inherit; cursor: pointer; }
 .barMenu button:hover, .barMenu button:focus-visible { background: var(--sky-soft); }

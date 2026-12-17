@@ -80,6 +80,7 @@ function RightPanel({ ctx, tab, setTab, selected, rev, original, findings, selec
   findings: Finding[]; select: (id: string) => void;
 }) {
   const { t } = useT();
+  const ref = useFitToViewport();
   const body: Record<Tab, () => React.ReactNode> = {
     finding: () => (
       <>
@@ -92,12 +93,34 @@ function RightPanel({ ctx, tab, setTab, selected, rev, original, findings, selec
     activity: () => <ActivityPanel ctx={ctx} rev={rev} findings={findings} />,
   };
   return (
-    <aside className={styles.right} aria-label={t("st.inspector")}>
+    <aside className={styles.right} aria-label={t("st.inspector")} ref={ref}>
       <DrawerClose />
       <TabRow className={styles.tabs} labels={TAB_LABEL} value={tab} onChange={setTab} testid="studio-tab" />
       {body[tab]()}
     </aside>
   );
+}
+
+/**
+ * #404: on a desktop the panel is sticky, but until the page scrolls to it its bottom (and the
+ * decision bar pinned there) can sit below the screen. Its height follows the visible part.
+ */
+function useFitToViewport() {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const fit = () => {
+      const el = ref.current;
+      if (!el) return;
+      if (getComputedStyle(el.parentElement!).position !== "sticky") { el.style.maxHeight = ""; return; }
+      const top = Math.max(el.getBoundingClientRect().top, 72);
+      el.style.maxHeight = `${Math.max(320, window.innerHeight - top - 16)}px`;
+    };
+    fit();
+    window.addEventListener("scroll", fit, { passive: true });
+    window.addEventListener("resize", fit);
+    return () => { window.removeEventListener("scroll", fit); window.removeEventListener("resize", fit); };
+  }, []);
+  return ref;
 }
 
 /** On a tablet the right panel slides over the document; this closes it. */

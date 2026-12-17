@@ -66,11 +66,11 @@ function Progress({ ctx, f, auto, setAuto, onSource }: {
   return (
     <div className={styles.barTop}>
       <div className={styles.barNav}>
-        <button type="button" className={styles.barBtn} onClick={() => go(-1)} title={t("rb.prevTip")} data-testid="bar-prev">‹ {t("st.prev")}</button>
+        <button type="button" className={styles.barBtn} onClick={() => go(-1)} title={t("rb.prevTip")} aria-label={t("rb.prevTip")} data-testid="bar-prev">‹</button>
         <span className={styles.barPos} data-testid="bar-position" aria-live="polite">
           {t("rb.position", { n, total: ctx.findings.length })}
         </span>
-        <button type="button" className={styles.barBtn} onClick={() => go(1)} title={t("rb.nextTip")} data-testid="bar-next">{t("st.next")} ›</button>
+        <button type="button" className={styles.barBtn} onClick={() => go(1)} title={t("rb.nextTip")} aria-label={t("rb.nextTip")} data-testid="bar-next">›</button>
         {cite && <button type="button" className={styles.barBtn} onClick={() => onSource(cite)} title={t("rb.sourceTip")}
           data-testid="bar-source">§ {t("rb.source")}</button>}
       </div>

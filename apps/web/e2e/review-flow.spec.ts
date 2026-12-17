@@ -15,7 +15,7 @@ async function server(page: Page): Promise<Detail> {
 
 const inspector = (page: Page) => page.getByTestId("studio-inspector");
 
-test("the review bar stays in reach, keys work, undo survives a reload", async ({ page }) => {
+test("the review bar stays in reach, keys work, undo survives a reload", async ({ page }, info) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openStudio(page);
@@ -25,7 +25,10 @@ test("the review bar stays in reach, keys work, undo survives a reload", async (
 
   // the bar is on screen without scrolling the explanation, and does not hide it
   const bar = page.getByTestId("review-bar");
-  await expect(bar).toBeInViewport();
+  await expect(bar).toBeVisible();
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: info.outputPath("review-bar.png") });
+  await expect(bar).toBeInViewport({ ratio: 1 }); // the whole bar, before any scrolling
   await expect(page.getByTestId("studio-accept")).toBeInViewport();
   await expect(page.getByTestId("bar-stats")).toContainText(`Решено ${first.stats.issues_decided} из ${first.stats.issues}`);
   await expect(page.getByTestId("bar-position")).toContainText(`из ${first.findings.length}`);
@@ -33,6 +36,8 @@ test("the review bar stays in reach, keys work, undo survives a reload", async (
   // keyboard: "?" opens the reference, Esc closes it; J does nothing while typing
   await page.keyboard.press("?");
   await expect(page.getByTestId("shortcuts-dialog")).toBeVisible();
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: info.outputPath("shortcuts.png") });
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("shortcuts-dialog")).toHaveCount(0);
   await page.getByTestId("studio-search").focus();
@@ -96,6 +101,7 @@ test("sequential review moves on, and a finished review shows the server's numbe
   await expect(page.getByTestId("cx-deferred")).toHaveText(String(done.stats.by_decision.deferred));
   await expect(page.getByTestId("cx-open")).toHaveText("0");
   await expect(page.getByTestId("cx-unverified")).toHaveText(String(done.stats.unverified));
+  await page.waitForTimeout(700);
   await page.screenshot({ path: info.outputPath("review-complete.png") });
 
   // still there after a reload (server state), and it can be put away to keep reviewing
@@ -106,7 +112,7 @@ test("sequential review moves on, and a finished review shows the server's numbe
   await expect(inspector(page)).toBeVisible();
 });
 
-test("the bar fits a phone and the reference lists the keys", async ({ page }) => {
+test("the bar fits a phone and the reference lists the keys", async ({ page }, info) => {
   await openStudio(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByTestId("studio-pane-list").click();
@@ -118,4 +124,6 @@ test("the bar fits a phone and the reference lists the keys", async ({ page }) =
   await page.getByTestId("bar-more").locator("summary").click();
   await page.getByTestId("bar-shortcuts").click();
   await expect(page.getByTestId("shortcuts-dialog")).toContainText("Shift + A");
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: info.outputPath("review-bar-phone.png") });
 });
