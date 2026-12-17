@@ -1,0 +1,4 @@
+{
+  "baseline": [],
+  "third_party": ["https://github.com/trailofbits/semgrep-rules", "https://github.com/elttam/semgrep-rules"]
+}

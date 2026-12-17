@@ -20,16 +20,16 @@ produced. Fill the column as you use each skill; never pre-fill it.
 | 6 | `review` | garrytan/gstack @87de8cc | Pre-merge PR review | PR checklist | |
 | 7 | `webapp-testing` | [anthropics/skills](https://github.com/anthropics/skills) @c82f95b | Write/extend Playwright E2E | Orchestrator `dev` node (UI tasks) | `apps/web/e2e/` |
 | 8 | `frontend-design` | anthropics/skills @c82f95b | Visual direction for landing/workspace | Web | design tokens in `globals.css` |
-| 9 | `test-driven-development` | [obra/superpowers](https://github.com/obra/superpowers) @22f0b46 | Red→green discipline | Orchestrator `reproduce` node (bugs) | |
+| 9 | `test-driven-development` | [obra/superpowers](https://github.com/obra/superpowers) @22f0b46 | Red→green discipline | Orchestrator `reproduce` node (bugs) | PR #430: failing test first for #429, watched fail, then fixed (`docs/qa/skills-evidence/README.md`, #431) |
 | 10 | `systematic-debugging` | obra/superpowers @22f0b46 | Root-causing failures in QA loop | `dev` node retries | |
-| 11 | `semgrep` | [trailofbits/skills](https://github.com/trailofbits/skills) @c8b8821 | SAST rules + triage | CI `security` job, red-team node | |
-| 12 | `differential-review` | trailofbits/skills @c8b8821 | Security review of a diff | Red-team node | |
+| 11 | `semgrep` | [trailofbits/skills](https://github.com/trailofbits/skills) @c8b8821 | SAST rules + triage | CI `security` job, red-team node | `docs/qa/skills-evidence/semgrep-2026-12-17/` (17.12 run, ToB + elttam rules, 6 findings triaged as false positives; registry rules blocked here, run in CI; #431) |
+| 12 | `differential-review` | trailofbits/skills @c8b8821 | Security review of a diff | Red-team node | `docs/qa/skills-evidence/differential-review-pr393.md` (review of #393 → real bug #429, fixed in #430) |
 | 13 | `supply-chain-risk-auditor` | trailofbits/skills @c8b8821 | Dependency risk review | Monthly dependency PR | `docs/qa/skills-evidence/` (17.12 run on api + web, #425; advisory coverage limited by network, stated) |
 | 14 | `terraform-style-guide` | [hashicorp/agent-skills](https://github.com/hashicorp/agent-skills) @5e30fa5 | HCL conventions | `infra/terraform` | `docs/qa/skills-evidence/README.md` (17.12 checklist, #425 → 15 missing descriptions added; renames and lock file listed, not done) |
 | 15 | `terraform-test` | hashicorp/agent-skills @5e30fa5 | `terraform test` for modules | `infra/terraform/tests` | |
 | 16 | `terraform-skill` | [antonbabenko/terraform-skill](https://github.com/antonbabenko/terraform-skill) @f5a1959 | Module structure, state, CI | `infra/terraform` | |
 | 17 | `otel-instrumentation` | [dash0hq/agent-skills](https://github.com/dash0hq/agent-skills) @845df26 | Spans, metrics, log correlation | `apps/api/app/core/telemetry.py` | |
-| 18 | `otel-collector` | dash0hq/agent-skills @845df26 | Collector pipelines, sampling | `infra/observability/otel-collector.yaml` | |
+| 18 | `otel-collector` | dash0hq/agent-skills @845df26 | Collector pipelines, sampling | `infra/observability/otel-collector.values.yaml` | `docs/qa/skills-evidence/otel-collector-review.md` (17.12 review: 5 rules pass, 2 findings recorded, not applied; #431) |
 | 19 | `k6-browser-test` / `k6-playwright-converter` / `k6-load-test` | [grafana/xk6-subcommand-agent](https://github.com/grafana/xk6-subcommand-agent) @a331442 | Turn Playwright flows into k6/browser + protocol load scripts | `load-testing/` | |
 
 ## Custom skills built by the team (3)
