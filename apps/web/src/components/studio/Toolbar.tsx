@@ -13,6 +13,7 @@ import { heat, overall, RISKS, type Severity } from "@/lib/studio";
 import { Dialog } from "@/components/Dialog";
 import type { Ctx } from "./Studio";
 import { VIEWS, type View } from "./DocView";
+import { formatDate } from "./LawPanel";
 import styles from "./Studio.module.css";
 
 const TYPES = ["employment", "service", "lease", "purchase", "supply", "loan", "nda", "partnership", "contractor", "other"] as const;
@@ -369,12 +370,25 @@ function Facts({ review, findings }: { review: ReviewDetail; findings: Finding[]
       <div><dt>{t("st.ovOverall")}</dt><dd data-level={level} data-testid="studio-overall">{t(`st.overall.${level}` as Key)}</dd></div>
       <div><dt>{t("st.ovJurisdiction")}</dt><dd>{t("st.kz")}</dd></div>
       {review.language && <div><dt>{t("st.ovLanguage")}</dt><dd>{t(LANG[review.language]!)}</dd></div>}
+      <ContractDates review={review} />
       <div><dt>{t("st.ovClauses")}</dt><dd data-testid="studio-clauses">{st.clauses}{review.truncated ? "+" : ""}</dd></div>
       <div><dt>{t("st.ovAccepted")}</dt><dd>{(dec.accepted ?? 0) + (dec.edited ?? 0)}</dd></div>
       <div><dt>{t("st.ovRejected")}</dt><dd>{dec.dismissed ?? 0}</dd></div>
       <div><dt>{t("st.ovUnresolved")}</dt><dd data-testid="studio-unresolved">{st.issues_open}</dd></div>
       <p className={styles.small}>{t("st.overallRule")} {review.type_set_by_user ? t("st.typeByUserRule") : t("st.typeRule")}</p>
     </dl>
+  );
+}
+
+/** #398: the dates the contract states about itself; nothing is shown for a date it lacks. */
+function ContractDates({ review }: { review: ReviewDetail }) {
+  const { t, tag } = useT();
+  if (!review.signed_on && !review.starts_on) return null;
+  return (
+    <>
+      {review.signed_on && <div><dt>{t("st.ovSigned")}</dt><dd data-testid="studio-signed-on">{formatDate(review.signed_on, tag)}</dd></div>}
+      {review.starts_on && <div><dt>{t("st.ovStarts")}</dt><dd data-testid="studio-starts-on">{formatDate(review.starts_on, tag)}</dd></div>}
+    </>
   );
 }
 

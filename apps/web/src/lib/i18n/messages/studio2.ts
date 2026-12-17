@@ -206,4 +206,8 @@ export const studio2 = {
   "crumb.back": ["Назад", "Артқа", "Back"],
   "crumb.home": ["Кабинет", "Кабинет", "Dashboard"],
   "crumb.notebook": ["Блокнот", "Блокнот", "Notebook"],
+  // #398: dates the contract states about itself, compared with article amendment dates
+  "st.ovSigned": ["Дата договора", "Шарт күні", "Contract date"],
+  "st.ovStarts": ["Начало действия", "Күшіне енуі", "Starts"],
+  "st.amendedAfter": ["Статья изменена после даты договора ({signed}). На дату подписания могла действовать другая редакция; старых редакций в ZanNote нет — сверьте на adilet.zan.kz.", "Бап шарт күнінен ({signed}) кейін өзгертілген. Қол қойылған күні басқа редакция әрекет етуі мүмкін; ZanNote-та ескі редакциялар жоқ — adilet.zan.kz сайтында тексеріңіз.", "This article was amended after the contract date ({signed}). A different wording may have applied when it was signed; ZanNote has no past wordings — check adilet.zan.kz."],
 } as const;

@@ -439,6 +439,9 @@ class ReviewOut(BaseModel):
     source_kind: str | None = None
     has_file: bool = False
     language: Literal["ru", "kk", "mixed"] | None = None
+    # #398: dates the contract states about itself (detail view only; null = not written)
+    signed_on: date | None = None
+    starts_on: date | None = None
     prompt_tokens: int = 0
     completion_tokens: int = 0
 

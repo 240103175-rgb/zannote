@@ -91,6 +91,8 @@ async def test_review_flags_violations_with_cited_articles(client: Any) -> None:
     assert listed[0]["conflicts"] == 2 and listed[0]["source_title"] == "Трудовой договор № 17"
     again = (await client.get(f"/v1/notebooks/{nb}/reviews/{review['id']}", headers=h)).json()
     assert again["findings"] == review["findings"]
+    # #398: the contract names no dates, so none are made up
+    assert again["signed_on"] is None and again["starts_on"] is None
 
 
 async def test_review_needs_a_law_source(client: Any) -> None:
