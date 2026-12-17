@@ -43,6 +43,8 @@ export const workspace = {
   "src.processing": ["Читаем и делим на статьи…", "Оқып, баптарға бөліп жатырмыз…", "Reading and splitting into articles…"],
   "src.queued": ["В очереди…", "Кезекте…", "Queued…"],
   "src.retry": ["Сервис недоступен, повторим сами", "Қызмет қолжетімсіз, өзіміз қайталаймыз", "Service unavailable, we will retry"],
+  "src.retryFailed": ["Не удалось повторить обработку. Попробуйте ещё раз через минуту.", "Өңдеуді қайталау мүмкін болмады. Бір минуттан кейін қайталап көріңіз.", "Could not retry processing. Try again in a minute."],
+  "src.deleteFailed": ["Не удалось удалить документ. Попробуйте ещё раз.", "Құжатты жою мүмкін болмады. Қайталап көріңіз.", "Could not delete the document. Try again."],
   "src.failed": ["Не удалось обработать", "Өңделмеді", "Could not process"],
   "src.tabLibrary": ["Библиотека", "Кітапхана", "Library"],
   "src.tabLink": ["Ссылка", "Сілтеме", "Link"],

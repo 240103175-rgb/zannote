@@ -88,12 +88,21 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
   const onExample = useCallback((text: string) => setSeed({ text, n: Date.now() }), []);
 
   const deleteSource = useCallback(async (sourceId: string) => {
-    await api.DELETE("/v1/notebooks/{notebook_id}/sources/{source_id}", {
+    const { error } = await api.DELETE("/v1/notebooks/{notebook_id}/sources/{source_id}", {
       params: { path: { notebook_id: id, source_id: sourceId } },
     });
+    if (error) { toast(t("src.deleteFailed")); return; } // #365: never a silent no-op
     setSelected(null);
     await loadSources();
-  }, [id, loadSources]);
+  }, [id, loadSources, t]);
+
+  const retrySource = useCallback(async (sourceId: string) => {
+    const { error } = await api.POST("/v1/notebooks/{notebook_id}/sources/{source_id}/retry", {
+      params: { path: { notebook_id: id, source_id: sourceId } },
+    });
+    if (error) { toast(t("src.retryFailed")); return; }
+    await loadSources(); // queued again: the list polls until it is ready or fails
+  }, [id, loadSources, t]);
 
   if (missing) return <MissingNotebook />;
 
@@ -106,7 +115,7 @@ export default function Workspace({ params }: { params: Promise<{ id: string }> 
           <NotebookHeader nb={nb} setNb={setNb} canEdit={canEdit} editing={editingTitle} setEditing={setEditingTitle}
             onShare={() => setSharing(true)} onDelete={() => setDeleting(true)} />
           <SourcesPanel notebookId={id} sources={sources} loaded={ready} canEdit={canEdit}
-            onChange={loadSources} onDelete={deleteSource}
+            onChange={loadSources} onDelete={deleteSource} onRetry={retrySource}
             onReview={(sourceId) => { switchTab("review"); setPrefer({ id: sourceId, n: Date.now() }); }} />
         </aside>
 
