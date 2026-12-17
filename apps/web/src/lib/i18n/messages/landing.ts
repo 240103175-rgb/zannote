@@ -1,10 +1,10 @@
 /** Landing page, hero panels, the demo contract. [ru, kk, en] */
 export const landing = {
   // editable texts' defaults (#265): the admin's edits replace the Russian ones only
-  "ld.hero_title": ["Проверьте договор по закону РК.", "Шартты ҚР заңы бойынша тексеріңіз.", "Check your contract against Kazakhstan law."],
+  "ld.hero_title": ["Проверьте договор по законодательству РК.", "Шартты ҚР заңы бойынша тексеріңіз.", "Check your contract against Kazakhstan law."],
   "ld.hero_accent": ["Как дотошный юрист — только за минуту.", "Мұқият заңгер сияқты — бір минутта.", "Like a meticulous lawyer — in a minute."],
   "ld.hero_lede": [
-    "ZanNote читает ваш договор пункт за пунктом рядом с кодексом с adilet.zan.kz: обводит то, что нарушает закон, и пишет на полях, какая статья это запрещает.",
+    "ZanNote сверяет ваш договор пункт за пунктом с законами РК из adilet.zan.kz: отмечает то, что нарушает закон, и указывает на полях статью, которая это запрещает.",
     "ZanNote шартыңызды adilet.zan.kz сайтындағы кодекспен қатар тармақ бойынша оқиды: заңды бұзатын жерін белгілеп, оны қай бап тыйым салатынын жиегіне жазады.",
     "ZanNote reads your contract clause by clause next to the code from adilet.zan.kz: it circles what breaks the law and writes in the margin which article forbids it.",
   ],

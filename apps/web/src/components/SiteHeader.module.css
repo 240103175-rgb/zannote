@@ -38,3 +38,13 @@
 .header[data-tone="dark"] .nav [data-testid="lang-switch"] { background: rgba(221, 237, 229, 0.08); border-color: rgba(221, 237, 229, 0.18); }
 .header[data-tone="dark"] .nav [data-testid="lang-switch"] button { color: #cfe3d9; }
 .header[data-tone="dark"] .nav [data-testid="lang-switch"] button[aria-checked="true"] { background: #ddede5; color: #071c15; }
+
+/* #405: on a phone every header control is one 36px height; round ones are true circles */
+@media (max-width: 480px) {
+  .nav [data-testid="nav-search"], .nav [data-testid="user-menu"], .nav [data-testid="prefs-button"] {
+    box-sizing: border-box; width: 36px; height: 36px; min-height: 36px; padding: 0;
+    justify-content: center; gap: 0;
+  }
+  .nav [data-testid="lang-switch"] { height: 36px; box-sizing: border-box; }
+  .nav [data-testid="lang-switch"] button { min-height: 30px; }
+}
