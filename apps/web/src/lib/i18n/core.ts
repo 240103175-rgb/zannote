@@ -1,5 +1,6 @@
 /** Interface language (#323). Dictionaries are flat `key -> text`; `{name}` is a placeholder. */
 import { MESSAGES } from "./messages";
+import { fmtNumber } from "./format";
 
 export type Lang = "kk" | "ru" | "en";
 export type Key = keyof typeof MESSAGES;
@@ -37,7 +38,7 @@ export function makeT(lang: Lang): T {
 }
 
 export function formatNumber(lang: Lang, n: number): string {
-  return n.toLocaleString(LANG_TAG[lang]).replace(/[\u00a0\u202f]/g, " ");
+  return fmtNumber(LANG_TAG[lang], n);
 }
 
 /** Count + the right word form. ru: one|few|many; en: one|other; kk: one form (no agreement). */

@@ -16,6 +16,7 @@ import type { Key } from "@/lib/i18n/core";
 import { toast } from "@/lib/toast";
 import { contractRisk, sortReviews, type ReviewSort } from "@/lib/contracts";
 import styles from "./contracts.module.css";
+import { fmtDate } from "@/lib/i18n/format";
 
 const VIEWS = ["active", "favorites", "archived", "trash"] as const;
 type View = (typeof VIEWS)[number];
@@ -68,8 +69,8 @@ function Row({ r, tag, view, act }: { r: Review; tag: string; view: View; act: A
       <td>{t(`st.type.${r.contract_type ?? "other"}` as Key)}</td>
       <td><Risks r={r} /></td>
       <td>{st.issues ? `${st.issues_decided} / ${st.issues}` : "—"}</td>
-      <td>{new Date(r.created_at).toLocaleDateString(tag)}</td>
-      <td>{r.finished_at ? new Date(r.finished_at).toLocaleDateString(tag) : "—"}</td>
+      <td>{fmtDate(tag, r.created_at)}</td>
+      <td>{r.finished_at ? fmtDate(tag, r.finished_at) : "—"}</td>
       <td><RowMenu r={r} view={view} act={act} /></td>
     </tr>
   );

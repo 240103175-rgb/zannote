@@ -1,6 +1,7 @@
 /** The signed-in home (#290): links and labels for "needs attention" and recent activity. */
 import type { ActivityItem, AttentionItem, Dashboard } from "./api/client";
 import { makeT, makeTN, type T, type TN } from "./i18n/core";
+import { fmtDate } from "./i18n/format";
 
 const RU_T = makeT("ru");
 const RU_TN = makeTN("ru");
@@ -64,5 +65,5 @@ export function when(iso: string, now: Date = new Date(), tr: T = RU_T, tag = "r
   const days = Math.round((day(now) - day(t)) / 86400000);
   if (days === 0) return tr("when.today", { time });
   if (days === 1) return tr("when.yesterday", { time });
-  return t.toLocaleDateString(tag, { day: "numeric", month: "long" });
+  return fmtDate(tag, t, { day: "numeric", month: "long" });
 }

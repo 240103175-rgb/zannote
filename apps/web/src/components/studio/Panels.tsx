@@ -13,13 +13,14 @@ import { findingLabel } from "./NavList";
 import { statusKey, type Ctx } from "./Studio";
 import { download, exportPath } from "./Toolbar";
 import styles from "./Studio.module.css";
+import { fmtDate } from "@/lib/i18n/format";
 
 type Version = components["schemas"]["VersionOut"];
 type Comment = components["schemas"]["CommentOut"];
 type Event = components["schemas"]["EventOut"];
 
 function when(iso: string, tag: string): string {
-  return new Date(iso).toLocaleString(tag, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return fmtDate(tag, iso, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }, true);
 }
 
 function versionTitle(v: Version, t: T): string {

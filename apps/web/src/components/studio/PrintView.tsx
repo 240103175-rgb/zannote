@@ -9,6 +9,7 @@ import { byRisk, RISKS, sevOf } from "@/lib/studio";
 import { findingLabel } from "./NavList";
 import { statusKey } from "./Studio";
 import styles from "./Print.module.css";
+import { fmtDate } from "@/lib/i18n/format";
 
 type Comment = { id: string; author: string; body: string; quote?: string | null };
 type Event = { id: string; action: string; actor?: string | null; created_at: string };
@@ -78,14 +79,14 @@ function ReportSheet({ review, title, parts, comments, events }: {
     <article className={styles.sheet}>
       <h1>{t("st.reportTitle", { title })}</h1>
       <p className={styles.note}>{t("rv.disclaimer")}</p>
-      <p className={styles.meta}>{new Date().toLocaleDateString(tag)} · {t(`st.type.${review.contract_type ?? "other"}` as Key)} · {t(`st.mode.${review.mode}` as Key)}</p>
+      <p className={styles.meta}>{fmtDate(tag, new Date())} · {t(`st.type.${review.contract_type ?? "other"}` as Key)} · {t(`st.mode.${review.mode}` as Key)}</p>
       {parts.includes("summary") && <Summary review={review} />}
       {showFindings && <Findings review={review} parts={parts} />}
       {parts.includes("comments") && comments.length > 0 && (
         <section><h2>{t("st.tabComments")}</h2><ul>{comments.map((c) => <li key={c.id} data-content>{c.author}: {c.quote ? `«${c.quote.slice(0, 80)}» — ` : ""}{c.body}</li>)}</ul></section>
       )}
       {parts.includes("history") && events.length > 0 && (
-        <section><h2>{t("st.tabActivity")}</h2><ul>{events.map((e) => <li key={e.id}>{new Date(e.created_at).toLocaleString(tag)} · {e.actor ?? "—"} · {e.action}</li>)}</ul></section>
+        <section><h2>{t("st.tabActivity")}</h2><ul>{events.map((e) => <li key={e.id}>{fmtDate(tag, e.created_at, undefined, true)} · {e.actor ?? "—"} · {e.action}</li>)}</ul></section>
       )}
     </article>
   );

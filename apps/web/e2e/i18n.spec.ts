@@ -50,3 +50,15 @@ test("a signed-in user's language follows them to a new browser", async ({ page,
   await expect(p2.locator("html")).toHaveAttribute("lang", "en");
   await fresh.close();
 });
+
+/** #415: Kazakh numbers and dates do not depend on the browser's locale data (no hydration error). */
+test("Kazakh pricing hydrates without errors and writes 1 000", async ({ page, context }) => {
+  await context.addCookies([{ name: "zn_lang", value: "kk", url: process.env.E2E_BASE_URL ?? "http://localhost:3000" }]);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/pricing");
+  await page.waitForLoadState("networkidle");
+  await expect(page.locator("main")).toContainText("1 000");
+  await expect(page.locator("main")).not.toContainText("1,000");
+  expect(errors.filter((m) => /418|hydrat/i.test(m))).toEqual([]);
+});

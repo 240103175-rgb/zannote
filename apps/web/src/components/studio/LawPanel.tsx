@@ -9,12 +9,13 @@ import type { Key } from "@/lib/i18n/core";
 import { copyText as copy } from "@/lib/toast";
 import { ErrorLine } from "@/components/ErrorLine";
 import styles from "./Studio.module.css";
+import { fmtDate } from "@/lib/i18n/format";
 
 type Context = components["schemas"]["ChunkContextOut"];
 type Fragment = components["schemas"]["ContextFragment"];
 
 export function formatDate(iso: string, tag: string): string {
-  return new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString(tag, { day: "numeric", month: "long", year: "numeric" });
+  return fmtDate(tag, iso.length === 10 ? `${iso}T00:00:00` : iso, { day: "numeric", month: "long", year: "numeric" });
 }
 
 /**

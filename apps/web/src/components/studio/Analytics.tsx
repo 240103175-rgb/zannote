@@ -6,6 +6,7 @@ import type { components } from "@/lib/api/schema";
 import { useT } from "@/lib/i18n/client";
 import type { Key } from "@/lib/i18n/core";
 import styles from "./Analytics.module.css";
+import { fmtDate } from "@/lib/i18n/format";
 
 type Stats = components["schemas"]["ReviewStatsOut"];
 const RANGES = [7, 30, 90, 0] as const;
@@ -45,7 +46,7 @@ function Activity({ perDay }: { perDay: [string, number][] }) {
       {perDay.length === 0 ? <p className="muted">{t("st.anEmpty")}</p> : (
         <ol className={styles.columns} aria-label={t("st.anActivity")}>
           {perDay.slice(-30).map(([day, n]) => {
-            const label = `${new Date(day).toLocaleDateString(tag, { day: "numeric", month: "short" })}: ${n}`;
+            const label = `${fmtDate(tag, day, { day: "numeric", month: "short" })}: ${n}`;
             return <li key={day} title={label} aria-label={label}><span style={{ height: `${(100 * n) / max}%` }} /></li>;
           })}
         </ol>
