@@ -29,5 +29,11 @@ Commitment scale: 0 none / compliment · 1 follow-up call booked · 2 intro to c
 - **Video calls held by T1mleR, answers not written up yet:** 6 calls have a screenshot and 2 a recording.
   They are not counted above, because this log counts an interview only with the person's answers.
 - A lawyer contacted on Telegram answered no questions but introduced P01 (commitment 2, an intro).
-- Screenshots and recordings show people's faces and names, so they stay with the interviewer and are
-  not published in this public repository. They can be shown to the instructor on request.
+- Faces, names and meeting codes are covered in the screenshots below. The originals and the two
+  recordings stay with the interviewer and can be shown to the instructor on request.
+
+### Screenshots (covered)
+P01, written answers: [chat-P01](evidence/chat-P01.jpg) · intro to P01: [chat-intro](evidence/chat-intro.jpg)
+
+Calls, answers not written up: [1](evidence/call-1.jpg) · [2](evidence/call-2.jpg) ·
+[3](evidence/call-3.jpg) · [4](evidence/call-4.jpg) · [5](evidence/call-5.jpg) · [6](evidence/call-6.jpg)
