@@ -42,3 +42,23 @@ test("hero panels open real features; reduced motion hides nothing", async ({ pa
   expect(await page.locator('[data-reveal="waiting"]').count()).toBe(0);
   await expect(page.locator("#contract")).toHaveCSS("opacity", "1");
 });
+
+/** #414: on a phone the long word of the title is not split across lines without a hyphen. */
+test("phone title keeps every word whole", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto("/");
+  const split = await page.locator("h1#hero-h").evaluate((h1) => {
+    const node = [...h1.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && /\S/.test(n.textContent ?? ""))!;
+    const text = node.textContent ?? "";
+    const broken: string[] = [];
+    for (const m of text.matchAll(/\S+/g)) {
+      const r = document.createRange();
+      r.setStart(node, m.index!);
+      r.setEnd(node, m.index! + m[0].length);
+      const tops = new Set([...r.getClientRects()].map((c) => Math.round(c.top)));
+      if (tops.size > 1) broken.push(m[0]);
+    }
+    return broken;
+  });
+  expect(split).toEqual([]);
+});

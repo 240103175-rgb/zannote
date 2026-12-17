@@ -3,9 +3,9 @@ import type { MetadataRoute } from "next";
 /** "Add to Home Screen": name, icons and colours for the installed app. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "ZanNote — проверка договоров по закону РК",
+    name: "ZanNote — личное юридическое рабочее пространство",
     short_name: "ZanNote",
-    description: "Проверка договоров и ответы по законам РК со ссылкой на статью.",
+    description: "Проверка договоров, законы РК, блокноты и ответы со ссылкой на статью.",
     lang: "ru",
     start_url: "/app",
     scope: "/",
