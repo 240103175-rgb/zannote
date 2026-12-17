@@ -5,7 +5,7 @@ zannote.kz/env: {{ .Values.env }}
 {{- end }}
 
 {{- define "zn.image" -}}
-{{ .root.Values.image.registry }}/{{ .name }}:{{ .root.Values.image.tag }}
+{{ .root.Values.image.registry }}/{{ .name }}:{{ .root.Values.image.tag | toString }}
 {{- end }}
 
 {{- define "zn.envFrom" -}}
