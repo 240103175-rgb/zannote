@@ -69,12 +69,18 @@ test("studio: overview, arithmetic, source, edit, redline, missing provision, ve
   await expect(page.getByTestId("event").first()).toBeVisible();
 
   // export: a real file from the API
-  await page.getByTestId("studio-export").click();
-  const [csv] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-csv").click()]);
-  expect(csv.suggestedFilename()).toMatch(/\.csv$/);
-  await page.getByTestId("studio-export").click();
-  const [docx] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-docx").click()]);
-  expect(docx.suggestedFilename()).toMatch(/\.docx$/);
+  // the menu closes when the page shifts under it (the activity list still loading): retry the open
+  const download = async (id: string) => {
+    let file = "";
+    await expect(async () => {
+      if (!(await page.getByTestId(id).isVisible())) await page.getByTestId("studio-export").click();
+      const [d] = await Promise.all([page.waitForEvent("download", { timeout: 5_000 }), page.getByTestId(id).click({ timeout: 2_000 })]);
+      file = d.suggestedFilename();
+    }).toPass({ timeout: 30_000 });
+    return file;
+  };
+  expect(await download("export-csv")).toMatch(/\.csv$/);
+  expect(await download("export-docx")).toMatch(/\.docx$/);
 
   // the contracts dashboard lists it
   await page.goto("/app/contracts");
