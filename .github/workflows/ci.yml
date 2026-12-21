@@ -133,7 +133,7 @@ jobs:
           print(f"semgrep: {len(res)} findings, {blocking} blocking (ERROR)")
           sys.exit(1 if blocking else 0)
           PY
-      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         if: always() && hashFiles('semgrep.sarif') != ''
         with: { sarif_file: semgrep.sarif }
       - name: Dependency + IaC misconfig scan
