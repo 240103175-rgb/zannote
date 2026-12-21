@@ -32,5 +32,5 @@ jobs:
           kubectl -n zannote-prod exec -i "$POD" -c api -- env EXCLUDE_IDS="$EXCLUDE_IDS" python - < scripts/ci/metrics/user_metrics.py | tee out.txt
           grep '^USER_METRICS_JSON ' out.txt | cut -d' ' -f2- | python3 -m json.tool | tee metrics.json
           { echo '```json'; cat metrics.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: user-metrics, path: metrics.json }
