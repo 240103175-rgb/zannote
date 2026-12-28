@@ -1,11 +1,11 @@
-FROM ghcr.io/astral-sh/uv:0.5.11-python3.12-bookworm-slim AS build
+FROM ghcr.io/astral-sh/uv:0.9.30-python3.12-bookworm-slim AS build
 WORKDIR /app
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY oncall ./oncall
 
-FROM python:3.12-slim-bookworm
+FROM python:3.15-slim-bookworm
 RUN useradd --system --uid 10001 app
 WORKDIR /app
 COPY --from=build --chown=app /app /app
